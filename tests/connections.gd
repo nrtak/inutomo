@@ -123,7 +123,7 @@ func run() -> void:
 			break
 	await process_frame
 	await process_frame
-	check(game.life.connections.memory_breed=="Puppy" and game.life.connections.memory_name=="Mochi","The keepsake records the player's actual dog")
+	check(game.life.connections.memory_breed==game.breed and game.life.connections.memory_name=="Mochi","The keepsake records the player's actual dog")
 	check(game.life.daily.get("Discovery",0)==3,"All three mystery finds count as real discoveries")
 	var completed: Dictionary = game.life.connections.duplicate(true)
 	check(not IslandConnections.advance_mystery(game,4,"Puppy Club").ok and game.life.connections==completed,"The ending and reward cannot be duplicated")

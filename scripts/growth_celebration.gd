@@ -56,7 +56,7 @@ func refresh() -> void:
 		words.text="Look at %s! I think today is a big day. Shall we find out together?" % Game.puppy_name
 		return
 	if Game.pending_stage=="Adult":
-		words.text="%s is all grown up! A %s! I remember when those paws were hardly bigger than my thumb." % [Game.puppy_name,Game.breed]
+		words.text="%s is all grown up! I remember when those paws were hardly bigger than my thumb." % Game.puppy_name
 		if Game.life.picture_pages.has("growth"):
 			var strip=preload("res://scripts/memory_strip.gd").new()
 			portrait.get_parent().add_child(strip)

@@ -24,6 +24,8 @@ var pinch_span = 0.0
 var pinch_zoom = 1.0
 var pinch_anchor = Vector2.ZERO
 var pan_hint: Label
+var locate: Button
+var explored=false
 var signs: Dictionary = {}
 const LANDMARKS = {
  "Home":Rect2(.145,.16,.15,.15),"Puppy Club":Rect2(.455,.07,.17,.24),
@@ -159,6 +161,8 @@ func _ready() -> void:
  map_dog.include_actor_scale_in_width_limit = true
  map_dog.z_index = 1
  canvas.add_child(map_dog)
+ # The map ink shader already filters the miniature silhouette in screen space.
+ map_dog.sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
  map_dog.sleep_material.set_shader_parameter("small_sprite",true)
  map_dog.style_material.set_shader_parameter("small_sprite",true)
  map_dog.set_process(false)
@@ -170,8 +174,23 @@ func _ready() -> void:
  pan_hint.custom_minimum_size=Vector2(320,30)
  pan_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
  pan_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ pan_hint.add_theme_constant_override("outline_size",4)
+ pan_hint.add_theme_color_override("font_outline_color",Color("fff6e5"))
  add_child(pan_hint)
+ locate=UI.button("Find my dog",center_on_dog,Color("fff6e5"))
+ locate.custom_minimum_size=Vector2(155,64)
+ locate.add_theme_font_size_override("font_size",22)
+ add_child(locate)
  call_deferred("place_pins")
+
+func center_on_dog() -> void:
+ if travelling or not map_rect.has_area(): return
+ pointers.clear()
+ can_tap=false
+ var draw_size=map_rect.size/zoom_level
+ zoom_level=1.0
+ view_origin=canvas.size*.5-FOOT_POINTS[foot_location(selected)]*draw_size
+ place_pins()
 
 func pan_input(event: InputEvent) -> void:
  if travelling or event.device == InputEvent.DEVICE_ID_EMULATION or not map_rect.has_area():
@@ -224,6 +243,7 @@ func move_pointer(id: int, point: Vector2) -> void:
    can_tap=false
    previous=press_position
   view_origin+=point-previous
+ explored=true
  place_pins()
 
 func end_pointer(id: int, point: Vector2, canceled: bool) -> void:
@@ -274,8 +294,13 @@ func place_pins() -> void:
   previous_view_size=canvas.size
  view_origin=view_origin.clamp(-overflow,Vector2.ZERO)
  map_rect=Rect2(view_origin,drawn_size)
- pan_hint.visible=portrait
- pan_hint.position=Vector2(safe.left,safe.top+84)
+ if portrait and not explored:
+  pan_hint.text="Swipe left for more places · Pinch to zoom" if FOOT_POINTS[foot_location(selected)].x<.5 else "Swipe right for more places · Pinch to zoom"
+ pan_hint.visible=portrait and not explored and not travelling
+ pan_hint.position=Vector2(safe.left,canvas.size.y-safe.bottom-pan_hint.size.y-8)
+ var foot=map_rect.position+FOOT_POINTS[foot_location(selected)]*drawn_size
+ locate.visible=portrait and not travelling and (zoom_level>1.01 or not Rect2(Vector2.ZERO,canvas.size).grow(-70).has_point(foot))
+ locate.position=canvas.size-Vector2(safe.right,safe.bottom)-locate.size
  map_image.position = map_rect.position
  map_image.size = map_rect.size
  for place in pins:
@@ -316,6 +341,8 @@ func travel_to(place: String) -> void:
   host.visit(place)
   return
  travelling = true
+ locate.hide()
+ pan_hint.hide()
  travel_clock = 0
  var length = 0.0
  for index in range(1,travel_path.size()):

@@ -17,6 +17,7 @@ var beach_content: VBoxContainer
 var talk_button: Button
 var plans_mode = false
 var secondary_store: VBoxContainer
+var shell_patch: TextureButton
 
 static func plans_title(place: String) -> String:
  return {"Vet Clinic":"Care & health records","Shop":"Care & shop plans","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Club events & stories"}.get(place,place+" plans")
@@ -152,7 +153,7 @@ func _ready() -> void:
    add_choice("Training", preload("res://assets/manga/ui/training_treat.svg"), host.request_page.bind("Moment:Recall"), Color("f9d8e2"))
    feedback.text = "Three throws. Earn island coins."
   "Beach":
-   add_primary("Find shells", beach_picture(0), host.request_page.bind("Moment:Beach"), Color("f9d8e2"))
+   add_primary("Find shells", beach_picture(0), open_shell_hunt.bind(false), Color("f9d8e2"))
    add_primary("Beach cleanup", beach_picture(1), host.open_beach_activity.bind("Cleanup"), Color("c8eddd"))
    add_primary("Sand fetch", beach_picture(2), host.open_beach_activity.bind("Sand Fetch"), Color("c2ecf4"))
    add_choice("Resume Walk" if Game.has_outing("Walk") else "Go for a walk", preload("res://assets/manga/ui/beach_leaf.svg"), host.start_activity.bind("Walk"),BeachStyle.PAPER)
@@ -213,11 +214,56 @@ func _ready() -> void:
   return
  show_greeting()
  host.habitat.present_location_dog()
+ if location=="Beach": add_shell_patch()
  if not Game.resting:
   host.habitat.puppy.napping=false
   host.habitat.puppy.notice_point(host.habitat.puppy.position-Vector2(100,0))
  if location != "Beach": host.resized.connect(arrange_beach)
  arrange_beach.call_deferred()
+
+func add_shell_patch() -> void:
+ var greeting=host.world_host.get_node("LocationGreeting")
+ shell_patch=TextureButton.new()
+ shell_patch.name="ShellInSand"
+ shell_patch.tooltip_text="Look in the sand"
+ shell_patch.accessibility_name="Look in the sand"
+ shell_patch.material=UI.art_cutout()
+ shell_patch.size=Vector2(92,88)
+ greeting.add_child(shell_patch)
+ var shell=MomentArt.prop("Shell")
+ shell_patch.draw.connect(func():
+  var area=Rect2(Vector2(17,24),Vector2(58,38))
+  shell_patch.draw_texture_rect_region(shell,area,Rect2(Vector2.ZERO,shell.get_size()*Vector2(1,.58)))
+  shell_patch.draw_polyline(PackedVector2Array([Vector2(10,59),Vector2(30,62),Vector2(62,62),Vector2(82,58)]),Color("c6a079"),2.0,true)
+ )
+ var dog=host.habitat.puppy
+ var arrange_patch=func():
+  if not is_instance_valid(dog) or not is_instance_valid(shell_patch) or not shell_patch.is_inside_tree(): return
+  var paws=dog.global_position-greeting.global_position
+  shell_patch.position=paws+Vector2(dog.portrait_width*.43,-26)-shell_patch.size*.5
+ greeting.resized.connect(func(): arrange_patch.call_deferred())
+ arrange_patch.call_deferred()
+ shell_patch.visible=Game.can_explore()
+ shell_patch.pressed.connect(open_shell_hunt.bind(true))
+ var cue=shell_patch.create_tween()
+ cue.tween_interval(1.3)
+ cue.tween_callback(shell_cue.bind("Tilt",.85))
+ cue.tween_interval(1.0)
+ cue.tween_callback(shell_cue.bind("Sniff",2.0))
+
+func shell_cue(pose: String, duration: float) -> void:
+ if is_instance_valid(shell_patch) and shell_patch.is_visible_in_tree() and Game.paused_at<=0 and not is_instance_valid(host.navigation_overlay) and Game.can_explore():
+  var dog=host.habitat.puppy
+  dog.notice_point(shell_patch.global_position+shell_patch.size*.5)
+  dog.begin_expression(pose,duration)
+
+func open_shell_hunt(from_sand: bool) -> void:
+ if host.page!="Beach" or not Game.can_explore() or Game.paused_at>0: return
+ host.request_page("Moment:Beach")
+ var hunt=host.world_host.get_node_or_null("IslandMomentView")
+ if is_instance_valid(hunt):
+  hunt.uncover_on_arrival=from_sand
+  hunt.begin()
 
 func organize_actions() -> void:
  var all=primary_actions.get_children()+choices.get_children()
@@ -350,6 +396,7 @@ func arrange_beach() -> void:
 
 func refresh() -> void:
  var blocked = Game.activity_block_reason()
+ if is_instance_valid(shell_patch): shell_patch.visible=blocked.is_empty()
  unavailable.text = blocked + "." if not blocked.is_empty() else ""
  unavailable.visible = location in ["Park", "Beach", "Puppy Club"] and not blocked.is_empty()
  for button in primary_actions.get_children() + choices.get_children():
@@ -475,7 +522,7 @@ func show_greeting() -> void:
  var person = people[location]
  var greeting = load("res://scripts/location_greeting.gd").new()
  greeting.texture = person[0]
- greeting.scene_style = "Beach" if location == "Beach" else "Anime"
+ greeting.scene_style = location
  greeting.character_name = person[1]
  var visits = maxi(1 if Game.life.friends.has(person[1]) else 0,int(host.arrival_visits.get(location, 0)))
  greeting.duration = 6.0 if visits == 0 else 3.5

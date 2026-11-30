@@ -79,7 +79,10 @@ static func beach_action(game: Node, kind: String, choice: int = 0) -> String:
   game.coins += earned
   game.remember("Enjoyed " + kind.to_lower() + " with Kai at the Beach.")
   reply += (" You earned %d " % earned)+("coin." if earned == 1 else "coins.") if earned > 0 else " Your coin purse is full."
-  game.get_node("/root/Sound").feedback("discovery")
+  if kind=="Shells" and "Pearl shell" not in game.life.keepsakes:
+   IslandLife.discover(game,1,"Beach")
+  else:
+   game.get_node("/root/Sound").feedback("discovery")
  game.care_performed.emit("Play" if kind == "Sand Fetch" else "Sniff")
  game.changed.emit()
  game.save_game()

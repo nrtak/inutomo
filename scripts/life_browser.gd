@@ -399,9 +399,17 @@ func friend_conversation(person: String, portrait: Texture2D, asking_favor: bool
 
 func finds() -> void:
 	content.add_child(UI.label("Beach keepsakes", 27, UI.TEAL))
-	content.add_child(UI.hint_label("Discover them on a Walk. Collected treasures appear at Home.", 23))
+	content.add_child(UI.hint_label("Look for treasures on a walk or follow your dog's nose at the Beach.", 23))
 	for index in IslandLife.KEEPSAKES.size():
 		var item: String = IslandLife.KEEPSAKES[index]
+		if item=="Pearl shell" and item in Game.life.keepsakes:
+			content.add_child(UI.hint_label(IslandMoments.shell_memory(Game),23))
+			var placed: bool=Game.life.moments.shell_on_display
+			tile("Put shell away" if placed else "Place shell at Home",MomentArt.prop("Shell"),func():
+				IslandMoments.display_shell(Game,not placed)
+				render()
+			)
+			continue
 		tile(item if item in Game.life.keepsakes else "Still to discover", load("res://assets/manga/ui/" + IslandLife.KEEPSAKE_ICONS[index] + ".svg"), host.show_page.bind("Beach"), Color("c2ecf4"))
 
 func decorating() -> void:

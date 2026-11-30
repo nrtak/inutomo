@@ -10,7 +10,7 @@ func run() -> void:
 	var game = root.get_node("Game")
 	game.set_process(false)
 	game.storage_path = "user://growth_test.json"
-	game.breed = "Puppy"
+	check(game.breed=="Shiba Inu" and game.is_puppy(),"A new dog starts as a tiny Shiba Inu")
 	game.points = 40
 	game.active_seconds = 0
 	game.collection = []
@@ -19,7 +19,7 @@ func run() -> void:
 	game.intro_seen = true
 	game.last_growth_visit = "2032-04-01"
 	game.advance(7200, false)
-	check(game.active_seconds == 0 and game.breed == "Puppy", "Offline time cannot rush growth")
+	check(game.active_seconds == 0 and game.is_puppy(), "Offline time cannot rush growth")
 	game.advance(599)
 	check(game.stage_index() == 0, "Repeated care cannot skip the tiny stage")
 	game.advance(1)
@@ -37,21 +37,21 @@ func run() -> void:
 	check(game.stage_index() == 2, "Growing stage requires thirty active minutes")
 	game.points = 39
 	game.advance(1800)
-	check(game.breed == "Puppy", "Time alone does not replace care")
+	check(game.is_puppy(), "Time alone does not replace care")
 	game.grow("A little care.")
 	game.save_game()
 	game.load_game()
-	check(game.breed=="Puppy" and game.pending_stage=="","An eligible puppy survives a save and same-day reload unchanged")
+	check(game.is_puppy() and game.pending_stage=="","An eligible puppy survives a save and same-day reload unchanged")
 	game.begin_growth_visit("2032-04-02")
 	game.begin_growth_visit("2032-04-03")
 	check(game.pending_stage=="","A backward clock and repeat visit cannot trigger evolution")
 	game.begin_growth_visit("2032-04-04")
 	game.load_game()
-	check(game.pending_stage=="Adult" and game.breed=="Puppy","Closing before the reveal keeps the invitation and puppy")
+	check(game.pending_stage=="Adult" and game.is_puppy(),"Closing before the reveal keeps the invitation and puppy")
 	game.reveal_growth()
 	game.load_game()
 	game.reveal_growth()
-	check(game.breed == "Golden Retriever" and game.collection.size() == 1, "Both growth requirements unlock adulthood")
+	check(not game.is_puppy() and game.breed=="Shiba Inu" and game.collection.size() == 1, "Both growth requirements unlock adulthood")
 	game.advance(100)
 	check(game.collection.size() == 1, "Adulthood is awarded only once")
 	check(game.save_game(), "New growth progress saves")
@@ -64,6 +64,20 @@ func run() -> void:
 	old_save.erase("last_growth_visit")
 	old_save.erase("active_seconds")
 	check(game.valid_save(old_save), "Older saves remain valid")
+	for old_breed in ["Puppy","Golden Retriever","Toy Poodle","Shiba Inu"]:
+		old_save.breed=old_breed
+		old_save.points=20
+		old_save.active_seconds=1800
+		old_save.pending_stage=""
+		var file=FileAccess.open(game.storage_path,FileAccess.WRITE)
+		file.store_string(JSON.stringify(old_save))
+		file.close()
+		game.load_game()
+		check(game.breed=="Shiba Inu" and game.growth_stage()==("Growing puppy" if old_breed=="Puppy" else "Adult"),"Legacy dog keeps its age on becoming a Shiba: "+old_breed)
+		check(game.points==20 and game.active_seconds==1800 and game.puppy_name==old_save.name and game.coins==old_save.coins,"Conversion preserves care, name and currency")
+		game.save_game()
+		game.load_game()
+		check(game.is_puppy()==(old_breed=="Puppy"),"Reopening a converted save preserves its stage")
 	old_save.active_seconds = -1
 	check(not game.valid_save(old_save), "Malformed growth time is rejected")
 	for suffix in ["", ".tmp", ".bak"]:

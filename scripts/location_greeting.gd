@@ -52,15 +52,34 @@ func _ready() -> void:
   tail.add_child(contour)
  var arrange = func():
   var edges = UI.safe_insets(24)
+  if scene_style=="Beach":
+   if size.y>size.x:
+    portrait.texture=MomentArt.resident("Kai")
+    portrait.set_process(false)
+   elif not portrait.is_processing():
+    portrait.configure(texture)
+    portrait.set_process(true)
   if size.y>size.x:
-   var art_size=atlas.get_size()
-   portrait.size=art_size*minf(size.x*.2/art_size.x,190.0/art_size.y)
-   var left=edges.left+portrait.size.x+16
+   var art_size=portrait.texture.get_size()
+   var speaker_width=minf(size.x*.25,size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-260)
+   portrait.size=art_size*minf(maxf(76,speaker_width)/art_size.x,clampf(size.y*.20,190,270)/art_size.y)
+   var speaker_left: float=edges.left
+   if scene_style=="Shop":
+    var available=size.x-edges.right-BeachStyle.column_width(size,edges)-32-portrait.size.x-230
+    speaker_left=clampf(Art.shop_counter(size).x,edges.left,maxf(edges.left,available))
+   var left=speaker_left+portrait.size.x+16
    var width=size.x-edges.right-BeachStyle.column_width(size,edges)-16-left
+   width=minf(360,width)
    bubble.custom_minimum_size.x=width
    bubble.position=Vector2(left,edges.top+92)
    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
    portrait.position=Vector2(edges.left,bubble.position.y+maxf(0,bubble.size.y*.4-portrait.size.y*.23))
+   if scene_style=="Shop":
+    portrait.position=Vector2(speaker_left,Art.shop_counter(size).y-portrait.size.y)
+    bubble.position.y=maxf(edges.top+92,portrait.position.y+portrait.size.y*.23-bubble.size.y*.4)
+   elif scene_style=="Beach":
+    portrait.position.y=size.y*.565-portrait.size.y
+    bubble.position.y=portrait.position.y+portrait.size.y*.23-bubble.size.y*.4
    tail.rotation=PI*.5
    tail.position=Vector2(2,bubble.size.y*.4)
    return

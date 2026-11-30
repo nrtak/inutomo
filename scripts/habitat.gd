@@ -29,6 +29,9 @@ var welcome_roll_ready = false
 var ball_dragging = false
 var ball_origin = Vector2(610,578)
 var cinematic = false
+var custom_scenery = false
+var beach_scene_name = ""
+var shell_display: Sprite2D
 var moment_input: Callable
 
 func _ready() -> void:
@@ -36,6 +39,7 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	background = TextureRect.new()
+	if location=="Beach" and location_presentation: beach_scene_name="Beach Arrival"
 	background.texture = BeachStyle.BACKGROUND if location == "Beach" and location_presentation else Art.BACKGROUNDS.get(location, Art.HOME)
 	Daylight.apply_to(background, "Beach Arrival" if location == "Beach" and location_presentation else location)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -68,7 +72,7 @@ func _ready() -> void:
 	if location=="Home" and Game.items.get(Game.life.bed,0)>0:
 		puppy.bed_barrier = Rect2(IslandLife.home_point(Game,"Rest")+Vector2(-132,-62),Vector2(264,124))
 	puppy.position = WalkArea.SPAWNS.get(location, WalkArea.SPAWNS.Home)
-	if location=="Home" and Game.breed!="Puppy" and not Game.resting:
+	if location=="Home" and not Game.is_puppy() and not Game.resting:
 		puppy.position = Vector2(640,600)
 	if location == "Home" and Game.resting and not Game.life.bed.is_empty():
 		puppy.position.x = [550.0, 650.0, 760.0][Game.life.spot]
@@ -92,6 +96,14 @@ func _ready() -> void:
 		show_playmate()
 
 func use_scenery(texture: Texture2D, scene_name: String) -> void:
+	custom_scenery = true
+	beach_scene_name = scene_name if texture==BeachStyle.BACKGROUND else ""
+	if not beach_scene_name.is_empty() and size.y>size.x:
+		set_backdrop(BeachStyle.PORTRAIT_BACKGROUND,"Beach Portrait")
+		return
+	set_backdrop(texture, scene_name)
+
+func set_backdrop(texture: Texture2D, scene_name: String) -> void:
 	background.texture=texture
 	Daylight.refresh_weather()
 	background.material=Daylight.material_for(scene_name)
@@ -134,11 +146,28 @@ func add_home_decor() -> void:
 		keepsake.texture = load("res://assets/manga/ui/" + IslandLife.KEEPSAKE_ICONS[maxi(0, kind)] + ".svg")
 		keepsake.scale = Vector2.ONE * 0.35
 		keepsake.position = Vector2(1050 + index * 18, 400)
+		if Game.life.keepsakes[index]=="Pearl shell":
+			shell_display=keepsake
+			keepsake.name="HomePearlShell"
+			keepsake.texture=MomentArt.prop("Shell")
+			keepsake.material=UI.art_cutout()
 		world.add_child(keepsake)
 
 func _resize_world() -> void:
 	if size.x<=0 or size.y<=0: return
 	if world:
+		if not beach_scene_name.is_empty():
+			var tall=size.y>size.x
+			var beach_art=BeachStyle.PORTRAIT_BACKGROUND if tall else BeachStyle.BACKGROUND
+			if background.texture!=beach_art:
+				set_backdrop(beach_art,"Beach Portrait" if tall else beach_scene_name)
+		var portrait_room = not custom_scenery and size.y>size.x and ((location=="Home" and not cinematic) or (location=="Shop" and location_presentation))
+		if not custom_scenery and location in ["Home","Shop"]:
+			var illustration: Texture2D = Art.BACKGROUNDS[location]
+			if portrait_room:
+				illustration = Art.HOME_PORTRAIT if location=="Home" else Art.SHOP_PORTRAIT
+			if background.texture!=illustration:
+				set_backdrop(illustration,location+" Portrait" if portrait_room else location)
 		if size.y>size.x and location_presentation:
 			world.scale=Vector2.ONE
 			world.position=Vector2.ZERO
@@ -207,7 +236,7 @@ func _resize_world() -> void:
 				visible_floor=PackedVector2Array([Vector2(left+half,0),Vector2(right-half,0),Vector2(right-half,floor_bottom),Vector2(left+half,floor_bottom)])
 				if decor_sprites.has("Feed"):
 					var bowl=decor_sprites.Feed
-					bowl.position=Vector2(left+50,580)
+					bowl.position=Vector2(left+50,minf(565,floor_bottom-32))
 					bowl.scale=Vector2.ONE*(75.0/bowl.texture.get_width())
 					decor_targets.Feed=bowl.position
 					puppy.feeding_spot=bowl.position+Vector2(puppy.screen_width_limit*0.5+63,20)
@@ -224,9 +253,16 @@ func _resize_world() -> void:
 			elif puppy.move_speed>0:
 				puppy.set_walk_pose()
 			else:
-				puppy.set_pose(Game.resting or (Game.breed=="Puppy" and puppy.napping))
+				puppy.set_pose(Game.resting or (Game.is_puppy() and puppy.napping))
 		if not (size.y>size.x and (cinematic or location!="Home")):
 			background.position.y = maxf(0,-world.position.y/factor) if location in ["Lighthouse","Keeper’s Cottage"] else 0.0
+		if portrait_room:
+			background.position = -world.position/factor
+			background.size = size/factor
+		if is_instance_valid(shell_display):
+			shell_display.visible=Game.life.moments.shell_on_display and not cinematic
+			shell_display.position=(size*Vector2(.88,.70)-world.position)/factor
+			shell_display.scale=Vector2.ONE*70.0/(factor*shell_display.texture.get_width())
 		if is_instance_valid(restoration):
 			restoration.position = background.position
 		fit_location_dog_width()
@@ -278,6 +314,10 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		if location == "Home":
+			if is_instance_valid(shell_display) and shell_display.visible and shell_display.get_rect().grow(10.0/(world.scale.x*shell_display.scale.x)).has_point(shell_display.to_local(world.to_global(point))):
+				Game.say(IslandMoments.shell_memory(Game))
+				accept_event()
+				return
 			for action in decor_targets:
 				if decor_contains(action, point):
 					interact_decor(action)

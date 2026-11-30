@@ -15,7 +15,8 @@ func run():
  game.health = PuppyHealth.fresh()
  game.life = IslandLife.fresh()
  game.resting = false
- game.breed = "Puppy"
+ game.breed = GrowthRoutes.PLAYER_BREED
+ game.last_stage="Tiny puppy"
  game.points = 0
  game.active_seconds = 0
  game.set_reduce_motion(true)
@@ -88,7 +89,8 @@ func run():
  check(game.coins == coins,"Showing results twice cannot award twice")
  fetch.finished.emit()
  check(main.page == "Park","Completion returns to the activity origin")
- game.breed = "Puppy"
+ game.breed = GrowthRoutes.PLAYER_BREED
+ game.last_stage="Tiny puppy"
  game.points = 4
  game.active_seconds = 300
  var milestone = game.growth_milestone()
@@ -96,8 +98,10 @@ func run():
  game.points = 8
  check(game.growth_milestone().progress < 100,"Care alone cannot skip the time requirement")
  game.breed = "Shiba Inu"
+ game.last_stage = "Adult"
  check(game.growth_milestone().progress == 100,"Adults have a completed growth journey")
- game.breed = "Puppy"
+ game.breed = GrowthRoutes.PLAYER_BREED
+ game.last_stage="Tiny puppy"
  UI.safe_override = {"left":105,"right":105,"top":20,"bottom":25}
  for dimensions in [Vector2i(1280,720),Vector2i(1558,720),Vector2i(1152,648)]:
   var phone = SubViewport.new()

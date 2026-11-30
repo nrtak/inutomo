@@ -18,7 +18,7 @@ func export_assets() -> void:
 		failure = picture.save_png(target.path_join(name + ".png")) != OK or failure
 	var game = root.get_node("Game")
 	game.set_process(false)
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
 	game.life.accessory = ""
 	failure = WidgetState.artwork_image(game).save_png(target.path_join("PreviewDog.png")) != OK or failure
 	print("Widget artwork export ", "FAILED" if failure else "passed")

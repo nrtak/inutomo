@@ -18,7 +18,7 @@ func run() -> void:
 	game.pending_stage = ""
 	game.points = 0
 	game.active_seconds = 0
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
 	game.resting = false
 	check(ProjectSettings.get_setting("application/run/main_scene")=="res://scenes/launch.tscn","App launches through the saved-game entry screen")
 	change_scene_to_file("res://scenes/launch.tscn")
@@ -54,10 +54,10 @@ func run() -> void:
 	check(not is_instance_valid(current_scene.intro_overlay), "Welcome closes")
 	check(game.is_processing(), "Needs resume after welcome")
 	var puppy = current_scene.habitat.puppy
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
 	game.resting = false
 	puppy._process(0)
-	check(puppy.napping and puppy.sprite.texture == Art.PUPPY_SLEEP, "Starting puppy begins asleep")
+	check(puppy.napping and puppy.sprite.texture == Art.SLEEP_TEXTURES["Shiba Inu"], "Starting puppy begins asleep")
 	var nap_position: Vector2 = puppy.position
 	var sleeping_frames = 0
 	for tick in 1200:
@@ -87,7 +87,9 @@ func run() -> void:
 	puppy.settle_time = 0
 	# This size check measures growth independently of the Home camera's headroom.
 	puppy.home_interactions = false
+	puppy.screen_width_limit=INF
 	game.breed = "Shiba Inu"
+	game.last_stage = "Adult"
 	puppy._process(0.1)
 	check(is_equal_approx(puppy.sprite.region_rect.size.y * puppy.base_scale, 320), "Adult size stays unchanged")
 	current_scene.show_intro()

@@ -18,6 +18,9 @@ func update_light() -> void:
  var brightness=exposure*(1.0-cover*0.16)
  modulate=Color.WHITE.lerp(tone,0.35)*Color(brightness,brightness,brightness,1)
 const LANES = {
+ "Beach Portrait":[Vector4(.28,.44,.72,.44)],
+ "Home Portrait":[Vector4(.25,.49,.72,.49)],
+ "Shop Portrait":[Vector4(.67,.241,.87,.241)],
  "Moment:Home":[Vector4(0.53,0.43,0.77,0.43)],
  "Moment:Recall":[Vector4(0.45,0.39,0.67,0.39)],
  "Moment:Beach":[Vector4(0.31,0.43,0.76,0.43)],

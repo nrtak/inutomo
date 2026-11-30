@@ -50,7 +50,7 @@ static func check_friend_page(game: Node, buddy: String) -> void:
 
 static func recover_pages(game: Node) -> void:
 	# Older saves know the milestones, but did not record their calendar dates.
-	if game.breed!="Puppy": keep_page(game,"growth","",true)
+	if not game.is_puppy(): keep_page(game,"growth","",true)
 	if game.life.story.get("beacon_checked",false): keep_page(game,"beacon","",true)
 	for buddy in game.life.adventure.buddies:
 		if IslandAdventure.buddy_level(IslandAdventure.buddy_visits(game,buddy))=="Best friends":

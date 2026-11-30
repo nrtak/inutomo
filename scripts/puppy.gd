@@ -12,7 +12,8 @@ var route_barriers: Array[Rect2] = []
 var motion_velocity = Vector2.ZERO
 var target = Vector2(640, 550):
 	set(value):
-		target = WalkArea.destination(walk_area, barriers, value)
+		# A location portrait stands in screen coordinates, outside the walkable world.
+		target = value if location_portrait else WalkArea.destination(walk_area, barriers, value)
 var bounds = Rect2(390, 510, 460, 40)
 var mood = "Sniffing the sea breeze"
 var clock = 0.0
@@ -30,6 +31,7 @@ var nap_remaining = 65.0
 var awake_remaining = 0.0
 var napping = true
 var current_breed = ""
+var puppy_size = true
 var visible_size: Vector2 = Vector2.ONE
 var pose_bounds: Dictionary = {}
 var walk_texture: Texture2D
@@ -91,6 +93,7 @@ func _ready() -> void:
 	shadow.scale = Vector2(1.5, 1)
 	add_child(shadow)
 	sprite = Sprite2D.new()
+	sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sleep_material = ShaderMaterial.new()
 	sleep_material.shader = preload("res://scripts/sleep_cutout.gdshader")
 	style_material = ShaderMaterial.new()
@@ -111,8 +114,9 @@ func _ready() -> void:
 
 func set_breed() -> void:
 	current_breed = Game.breed
+	puppy_size = Game.is_puppy()
 	prepare_walk_frames()
-	var baby = Game.breed == "Puppy"
+	var baby = Game.is_puppy()
 	if not baby: napping = false
 	shadow.scale = Vector2(0.85, 0.65) if baby else Vector2(1.5, 1)
 	reaction_icon.position = Vector2(75, -100) if baby else Vector2(125, -180)
@@ -140,7 +144,7 @@ func set_pose(asleep: bool) -> void:
 		visible_size = visible_rect.size
 	var growth = Game.growth_fraction()
 	if asleep:
-		base_scale = (lerpf(200, 290, growth) if Game.breed == "Puppy" else Art.sleeping_width(Game.breed)) / visible_size.x
+		base_scale = (lerpf(200, 290, growth) if Game.is_puppy() else Art.sleeping_width(Game.breed)) / visible_size.x
 	else:
 		base_scale = awake_height() / visible_size.y
 	sprite.scale = Vector2.ONE * base_scale
@@ -160,7 +164,7 @@ func fit_screen_width() -> void:
 func request_move(point: Vector2) -> void:
 	if controlled or Game.resting:
 		return
-	if Game.breed == "Puppy":
+	if Game.is_puppy():
 		wake_briefly()
 		target = position + (point - position).limit_length(45)
 	else:
@@ -178,12 +182,12 @@ func wake_briefly() -> void:
 	napping = false
 
 func awake_height() -> float:
-	var height = lerpf(180,280,Game.growth_fraction()) if Game.breed=="Puppy" else Art.adult_height(Game.breed)
+	var height = lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
 	# Home's closer camera uses perspective so taller dogs stay below the HUD.
 	return minf(height,maxf(120,position.y-home_headroom)) if home_interactions else height
 
 func begin_expression(kind: String, duration: float = 2.0) -> bool:
-	if Game.resting or PuppyHealth.unwell(Game) or (Game.breed=="Puppy" and napping) or not pending_decor_action.is_empty(): return false
+	if Game.resting or PuppyHealth.unwell(Game) or (Game.is_puppy() and napping) or not pending_decor_action.is_empty(): return false
 	expression_kind = kind
 	expression_time = duration
 	expression_clock = 0
@@ -192,7 +196,7 @@ func begin_expression(kind: String, duration: float = 2.0) -> bool:
 
 func welcome_player(away_seconds: float = 0.0) -> void:
 	if Game.resting or PuppyHealth.unwell(Game): return
-	if Game.breed=="Puppy" and napping and away_seconds<1800:
+	if Game.is_puppy() and napping and away_seconds<1800:
 		react_to_care("Pet")
 	else:
 		wake_briefly()
@@ -279,7 +283,7 @@ func beside_bowl() -> Vector2:
 
 func sleep_overlaps_bowl() -> bool:
 	var size_px: Vector2 = Art.SLEEP_TEXTURES[Game.breed].get_size()
-	var width = lerpf(200,290,Game.growth_fraction()) if Game.breed=="Puppy" else Art.sleeping_width(Game.breed)
+	var width = lerpf(200,290,Game.growth_fraction()) if Game.is_puppy() else Art.sleeping_width(Game.breed)
 	var footprint = size_px*(minf(width,screen_width_limit)/size_px.x)
 	return bowl_bounds().intersects(Rect2(position-Vector2(footprint.x*0.5,footprint.y),footprint))
 
@@ -416,7 +420,7 @@ func _animate(delta: float) -> void:
 	if Game.paused_at > 0:
 		return
 	sprite.position.x = 0
-	if current_breed!=Game.breed:
+	if current_breed!=Game.breed or puppy_size!=Game.is_puppy():
 		expression_time = 0
 		set_breed()
 	if dressed_walk != outfit_equipped():
@@ -445,7 +449,7 @@ func _animate(delta: float) -> void:
 		sprite.region_enabled = false
 		visible_size = sprite.texture.get_size()
 		sprite.offset = Vector2(0,-visible_size.y*0.5)
-		base_scale = (illustrated_width if illustrated_width > 0 else (260.0 if Game.breed == "Puppy" else 300.0))/visible_size.x
+		base_scale = (illustrated_width if illustrated_width > 0 else (260.0 if Game.is_puppy() else 300.0))/visible_size.x
 		if illustrated_height > 0:
 			base_scale = minf(base_scale,illustrated_height/visible_size.y)
 		sprite.scale = Vector2.ONE*base_scale
@@ -527,7 +531,7 @@ func _animate(delta: float) -> void:
 	decision -= delta
 	if current_breed != Game.breed:
 		set_breed()
-	var baby = Game.breed == "Puppy"
+	var baby = Game.is_puppy()
 	var was_napping = napping
 	if sleepy_reaction and reaction_time > 0:
 		napping = true
@@ -688,7 +692,7 @@ func advance_walk(delta: float) -> bool:
 	var waypoint = route_points[0]
 	var distance = position.distance_to(waypoint)
 	var direction = (waypoint-position).normalized()
-	var desired_speed = lerpf(45,100,Game.growth_fraction()) if Game.breed=="Puppy" and not controlled else 150.0
+	var desired_speed = lerpf(45,100,Game.growth_fraction()) if Game.is_puppy() and not controlled else 150.0
 	if fetch_running: desired_speed = 210.0
 	if controlled and activity_speed>0: desired_speed=activity_speed
 	if not controlled and PuppyHealth.unwell(Game):
@@ -722,7 +726,7 @@ func outfit_equipped() -> bool:
 	return Goods.ITEMS.has(accessory) and Goods.ITEMS[accessory].has("color") and (not preview_accessory.is_empty() or Game.items.get(accessory,0)>0)
 
 func stride_length() -> float:
-	return 64.0 if Game.breed == "Puppy" else (84.0 if Game.breed=="Dachshund" else 104.0)
+	return 64.0 if Game.is_puppy() else (84.0 if Game.breed=="Dachshund" else 104.0)
 
 func set_walk_pose() -> void:
 	if fetch_running:
@@ -732,7 +736,6 @@ func set_walk_pose() -> void:
 		if run_view!="side":
 			set_run_pose(run_view)
 			return
-	var baby = Game.breed == "Puppy"
 	var frame_index = int(fmod(stride_distance / stride_length(), 1.0) * walk_frames.size())
 	sprite.texture = walk_texture
 	sprite.region_enabled = true
@@ -832,7 +835,7 @@ func react_to_care(kind: String) -> void:
 				reaction_time = 0
 				decision = 20
 				return
-	sleepy_reaction = kind in ["Pet", "Treat"] and ((Game.breed == "Puppy" and napping) or Game.resting)
+	sleepy_reaction = kind in ["Pet", "Treat"] and ((Game.is_puppy() and napping) or Game.resting)
 	if not sleepy_reaction:
 		wake_briefly()
 	reaction_kind = kind

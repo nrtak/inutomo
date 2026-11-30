@@ -548,7 +548,7 @@ func _update_needs() -> void:
 		meter_labels[key].text = str(int(Game.needs[key]))
 		meter_labels[key].tooltip_text = "%s: %d" % [key, int(Game.needs[key])]
 	name_label.text = Game.puppy_name
-	age_label.text = Game.growth_stage() if Game.breed == "Puppy" else Game.breed
+	age_label.text = Game.growth_stage()
 	age_label.add_theme_font_size_override("font_size",20 if age_label.text.length()>14 else 24)
 	days_label.text = "Days played: %d" % Game.days_played()
 	health_badge.visible = page == "Home" and PuppyHealth.unwell(Game)
@@ -573,7 +573,7 @@ func update_navigation() -> void:
 	camera_button.icon = preload("res://assets/manga/ui/beach_camera.svg")
 	var header = menu_button.get_parent()
 	# Keep map controls together on the left, clear of the distant tower.
-	var compact_header = page in ["Island","Lighthouse"]
+	var compact_header = size.x>=size.y and page in ["Island","Lighthouse"]
 	header.move_child(menu_button,page_label.get_index()+1 if compact_header else header.get_child_count()-1)
 	page_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if compact_header else Control.SIZE_EXPAND_FILL
 	var camera_parent = menu_button.get_parent()
@@ -596,7 +596,7 @@ func update_navigation() -> void:
 	if page == "Life:Welcome Day":
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
-	page_label.text = {"Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dogs"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
+	page_label.text = {"Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
 	daily_button.visible = page == "Home"
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
@@ -900,7 +900,7 @@ func visit(place: String) -> void:
 		"Lighthouse (Later)", "Lighthouse": show_page("Lighthouse")
 	show_arrival(place)
 
-func page_panel() -> VBoxContainer:
+func page_panel(compact: bool=false) -> VBoxContainer:
 	var bg = TextureRect.new()
 	bg.texture = Art.HOME
 	Daylight.apply_to(bg)
@@ -911,10 +911,10 @@ func page_panel() -> VBoxContainer:
 	world_host.add_child(bg)
 	var inset = MarginContainer.new()
 	inset.add_theme_constant_override("margin_left", 0)
-	inset.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = Control.SIZE_SHRINK_CENTER if compact else Control.SIZE_EXPAND_FILL
 	body.add_child(inset)
 	var panel = UI.card()
-	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER if compact else Control.SIZE_EXPAND_FILL
 	inset.add_child(panel)
 	var col = UI.column(12)
 	panel.add_child(col)
@@ -947,7 +947,7 @@ func journal_page() -> void:
 		strip.illustrate(key,page_memory)
 		strip.hide()
 	var milestone = Game.growth_milestone()
-	content.add_child(UI.label("Next milestone: "+milestone.name if Game.breed == "Puppy" else "Your grown-up companion",26,UI.TEAL))
+	content.add_child(UI.label("Next milestone: "+milestone.name if Game.is_puppy() else "Your grown-up companion",26,UI.TEAL))
 	var milestone_bar = ProgressBar.new()
 	milestone_bar.custom_minimum_size.y = 24
 	milestone_bar.value = milestone.progress
@@ -973,14 +973,6 @@ func journal_page() -> void:
 		content.add_child(button)
 	if Game.first_day.values().count(true) == 3:
 		content.add_child(UI.label("You're settling in! Keep making little memories together.", 22, UI.TEAL))
-	var prediction = "Breed is still a mystery. Share games, walks, training and scent discoveries."
-	if Game.breed != "Puppy":
-		prediction = "Grown into: " + Game.breed
-	elif GrowthRoutes.scores(Game).values().any(func(value):return value>0):
-		prediction = "Likely breed: " + Game.prediction() + ". Still growing!"
-	content.add_child(UI.label(prediction, 26, UI.TEAL))
-	for breed in GrowthRoutes.scores(Game):
-		content.add_child(UI.label(breed+": "+GrowthRoutes.HINTS[breed]+" · %d shared moments" % GrowthRoutes.scores(Game)[breed],22))
 	content.add_child(UI.label("Growth needs care and time in the game. Time away does not rush growth. Memory times show hours and minutes together.", 21))
 	content.add_child(UI.label("Health: " + PuppyHealth.status(Game), 25, UI.TEAL))
 	if PuppyHealth.unwell(Game):
@@ -1006,42 +998,26 @@ func journal_page() -> void:
 		content.add_child(UI.label("• " + str(entry), 22))
 
 func dogs_page() -> void:
-	var col = page_panel()
-	col.add_child(UI.label("My Dogs", 30))
-	var details = UI.button("Personality, Wardrobe and Photos", show_page.bind("Life"), Color("f9d8e2"))
-	details.custom_minimum_size.y = 64
-	col.add_child(details)
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(scroll)
-	var row = GridContainer.new()
-	row.columns = 3
-	row.add_theme_constant_override("h_separation",12)
-	row.add_theme_constant_override("v_separation",12)
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(row)
-	for dog_breed in GrowthRoutes.BREEDS:
-		var unlocked = dog_breed == "Puppy"
-		for dog in Game.collection:
-			if dog.breed == dog_breed:
-				unlocked = true
-		var dog_col = UI.column(8)
-		dog_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(dog_col)
-		var portrait = TextureRect.new()
-		portrait.texture = Art.PUPPIES[dog_breed]
-		portrait.material = UI.art_cutout()
-		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		portrait.custom_minimum_size = Vector2(0, 130)
-		portrait.modulate = Color.WHITE if unlocked else Color(0.35, 0.35, 0.35, 0.4)
-		dog_col.add_child(portrait)
-		var name_label = UI.label(dog_breed + ("\n" + Game.puppy_name if unlocked else "\nUndiscovered"), 22)
-		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		dog_col.add_child(name_label)
-	col.add_child(UI.label("One puppy, one growth path. More adoptions will arrive later.", 21))
+	var col = page_panel(true)
+	col.add_child(UI.label(Game.puppy_name, 30))
+	var picture=TextureRect.new()
+	var dressed=Game.items.get(Game.life.accessory,0)>0 and Goods.ITEMS.get(Game.life.accessory,{}).has("color")
+	picture.texture=(Art.DRESSED_PUPPIES if dressed else Art.PUPPIES)[Game.breed]
+	picture.material=UI.art_cutout()
+	if dressed:
+		var ink=ShaderMaterial.new()
+		ink.shader=preload("res://scripts/dog_style.gdshader")
+		ink.set_shader_parameter("recolor",true)
+		ink.set_shader_parameter("bandana",Goods.ITEMS[Game.life.accessory].color)
+		picture.material=ink
+	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.custom_minimum_size.y=clampf(size.y*.23,150,320)
+	col.add_child(picture)
+	col.add_child(UI.label(Game.breed+" · "+Game.growth_stage(),24,UI.TEAL))
+	col.add_child(UI.button("Growth Journal",show_page.bind("Journal"),Color("c8eddd")))
+	col.add_child(UI.button("Personality, Wardrobe and Photos",show_page.bind("Life"),Color("f9d8e2")))
 
 func show_intro() -> void:
 	if is_instance_valid(intro_overlay):
@@ -1287,7 +1263,7 @@ func open_navigation() -> void:
 		pictures.Photo=preload("res://assets/manga/ui/camera.svg")
 		tile_colors.Photo=Color("f9d8e2")
 	for destination in destinations:
-		var label = {"Menu": "Title screen", "Life": "Dog & home", "Life:Events": "Events"}.get(destination, destination)
+		var label = {"Menu": "Title screen", "My Dogs":"My Dog", "Life": "Dog & home", "Life:Events": "Events"}.get(destination, destination)
 		if destination=="Photo": label="Take photo"
 		var button = UI.picture_button(label, pictures[destination], func():
 			close_navigation()

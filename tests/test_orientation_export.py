@@ -8,14 +8,15 @@ branding = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(branding)
 
 class OrientationExportTests(unittest.TestCase):
-    def test_iphone_and_ipad_support_both_orientations(self):
+    def test_iphone_and_ipad_stay_upright(self):
         source = plistlib.dumps({'CFBundlePackageType':'APPL', 'UISupportedInterfaceOrientations':['UIInterfaceOrientationLandscapeLeft']})
         result = plistlib.loads(branding.branded_plist(source, ios=True))
         for key in ('UISupportedInterfaceOrientations','UISupportedInterfaceOrientations~ipad'):
-            self.assertEqual(len(result[key]),4)
-            self.assertIn('UIInterfaceOrientationPortrait', result[key])
-            self.assertIn('UIInterfaceOrientationLandscapeLeft', result[key])
-            self.assertIn('UIInterfaceOrientationLandscapeRight', result[key])
+            self.assertEqual(result[key], ['UIInterfaceOrientationPortrait'])
+
+    def test_godot_requests_upright_portrait(self):
+        config = (Path(__file__).resolve().parents[1] / "project.godot").read_text()
+        self.assertIn("window/handheld/orientation=1", config.splitlines())
 
     def test_macos_and_extensions_keep_their_own_settings(self):
         source = plistlib.dumps({'CFBundlePackageType':'APPL'})

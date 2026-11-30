@@ -9,7 +9,7 @@ func illustrate(kind: String, page: Dictionary) -> void:
 	var picture=Art.PUPPIES[page.breed] if accessory.is_empty() else Art.DRESSED_PUPPIES[page.breed]
 	match kind:
 		"growth":
-			panel(Art.HOME,Art.PUPPIES.Puppy,"First day home",true)
+			panel(Art.HOME,Art.PUPPIES[GrowthRoutes.PLAYER_BREED] if page.breed==GrowthRoutes.PLAYER_BREED else Art.PUPPIES.Puppy,"First day home",true)
 			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora"),accessory)
 		"buddy":
 			panel(Art.BACKGROUNDS["Puppy Club"],Art.PUPPIES[IslandAdventure.BUDDIES[page.buddy].breed],"Hello, "+page.buddy,true)

@@ -252,7 +252,7 @@ func run() -> void:
    main.open_navigation()
    var choices = main.navigation_overlay.find_children("*", "Button", true, false)
    for choice in choices:
-    if choice.text == destination:
+    if choice.text == ("My Dog" if destination=="My Dogs" else destination):
      choice.pressed.emit()
      break
    await process_frame

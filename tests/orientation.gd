@@ -84,6 +84,7 @@ func run():
 		game.changed.emit()
 		check(main.travel.position==travel_position,"Needs updates do not move the portrait navigation row")
 		if dimensions.y>dimensions.x:
+			check(main.habitat.background.texture==Art.HOME_PORTRAIT,"Home uses the illustrated portrait terrace")
 			check(main.habitat.background.get_global_rect().grow(0.1).encloses(Rect2(Vector2.ZERO,Vector2(dimensions))),"Home scenery fills the portrait screen beneath the safe area")
 			check(main.needs_card.get_global_rect().position.y>=main.identity_card.get_global_rect().end.y,"Portrait needs have their own row")
 			var previous: Control
@@ -103,6 +104,10 @@ func run():
 				check(main.body.get_child(0).get_global_rect().end.x<=dimensions.x-19,page+" content fits horizontally")
 			if dimensions.y>dimensions.x and page in main.LOCATION_PAGES:
 				var dog=main.habitat.puppy
+				if page=="Beach":
+					main.body.get_child(0).shell_cue("Sniff",2)
+					dog._process(.1)
+					check(dog.expression_time>0 and dog.sprite.texture==MomentArt.dog(game.breed,"Sniff",dog.outfit_equipped()),"The portrait Shiba lowers its nose to the shell")
 				dog._process(0)
 				var bounds=dog.sprite.get_global_transform()*dog.sprite.get_rect()
 				check(bounds.size.x>100 and bounds.size.y>100,"Location dog remains visible in portrait")
@@ -115,6 +120,8 @@ func run():
 					check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
 					check(bubble.get_global_rect().end.x<main.body.get_child(0).beach_scroll.global_position.x,"The greeting clears the activity buttons")
 				if page=="Shop":
+					check(main.habitat.background.texture==Art.SHOP_PORTRAIT,"The portrait shop uses June's counter")
+					check(absf(greeting.get_child(0).get_rect().end.y-Art.shop_counter(greeting.size).y)<1.0,"June meets the counter on arrival")
 					main.body.get_child(0).talk_to_june()
 					await settle()
 					var talk=main.resident_overlay
@@ -128,6 +135,15 @@ func run():
 					var close_button=bubble.find_children("*","Button",true,false)[0]
 					close_button.pressed.emit()
 					await settle()
+	main.current_place="Home"
+	main.show_page("Island")
+	await settle()
+	var island=main.world_host.get_child(-1)
+	island.view_origin.x=-island.map_rect.size.x
+	island.place_pins()
+	check(island.locate.visible,"A player who pans away can find their dog again")
+	island.locate.pressed.emit()
+	check(not island.locate.visible and absf(island.map_dog.position.x-view.size.x*.5)<1,"Find my dog returns to the current place at normal zoom")
 	main.show_page("Park")
 	view.size=Vector2i(720,1558)
 	game.life.bowl=true

@@ -23,7 +23,8 @@ func run() -> void:
 	var widgets = root.get_node("Widgets")
 	game.set_process(false)
 	game.storage_path = "user://widget_test.json"
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.points = 0
 	game.active_seconds = 0
 	game.resting = false
@@ -41,7 +42,7 @@ func run() -> void:
 	check(state.needs == [40.0,50.0,60.0,70.0], "Widget care order matches its four icons")
 	check(not state.has("name") and not state.has("puppy_name"), "Widget does not export dog names or unrelated save details")
 	check(not state.has("coins") and not state.has("health"), "Shared widget data is limited to its display")
-	check(state.breed == "Puppy" and state.stage == "Tiny puppy", "Widget shares the current growth stage")
+	check(state.breed == "Shiba Inu" and state.stage == "Tiny puppy", "Widget shares the current growth stage")
 	var image = Image.new()
 	check(image.load_png_from_buffer(Marshalls.base64_to_raw(state.artwork)) == OK, "Shared dog art is a usable transparent PNG")
 	check(image.get_size() == Vector2i(384,384), "Widget art has a bounded memory footprint")
@@ -61,15 +62,11 @@ func run() -> void:
 	game.items.CoralBandana = 0
 	game.save_game()
 	check(fake.calls.back().snapshot.artwork == normal, "Unowned accessories cannot leak into the widget")
-	for breed in GrowthRoutes.HINTS:
-		game.breed = breed
-		game.save_game()
-		state = fake.calls.back().snapshot
-		check(state.breed == breed and state.stage == "Adult" and state.growth == 1.0, "Widget uses the actual evolved dog: " + breed)
-		check(state.artwork != normal, "Adult breeds never reuse a generic puppy portrait")
-		image.load_png_from_buffer(Marshalls.base64_to_raw(state.artwork))
-		bounds = image.get_used_rect()
-		check(bounds.position.x > 0 and bounds.position.y > 0 and bounds.end.x < 384 and bounds.end.y < 384, "Adult paws and ears stay within the canvas: " + breed)
+	game.last_stage="Adult"
+	game.save_game()
+	state = fake.calls.back().snapshot
+	check(state.breed=="Shiba Inu" and state.stage=="Adult" and state.growth==1.0,"Widget shows the same Shiba through adulthood")
+	check(state.artwork==normal,"Adult widget keeps the player's recognizable Shiba portrait")
 	var before = fake.calls.size()
 	game.coins = -1
 	check(not game.save_game() and fake.calls.size() == before, "Rejected saves never replace good widget state")
@@ -77,7 +74,8 @@ func run() -> void:
 	fake.succeed = false
 	check(game.save_game() and not widgets.last_error.is_empty(), "Widget storage failure cannot prevent the game save")
 	fake.succeed = true
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.resting = true
 	game.items.CloudBed = 1
 	game.paused_at = Time.get_unix_time_from_system()

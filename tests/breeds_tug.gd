@@ -7,7 +7,8 @@ func check(value: bool, message: String):
 		failures += 1
 
 func check_new_routes(game: Node):
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.life = IslandLife.fresh()
 	game.walks = 0
 	game.fetches = 0
@@ -19,7 +20,7 @@ func check_new_routes(game: Node):
 	IslandActivities.beach_action(game,"Shells",1)
 	check(game.life.growth_paths.Beagle==0,"Incorrect shell choices cannot encourage Beagle growth")
 	IslandActivities.beach_action(game,"Shells",0)
-	check(game.life.growth_paths.Beagle==1 and game.prediction()=="Beagle","A completed beach activity encourages Beagle growth")
+	check(game.life.growth_paths.Beagle==1 and game.breed=="Shiba Inu","A completed beach activity records beach play for the Shiba")
 	IslandActivities.beach_action(game,"Shells",0)
 	game.cooldowns.clear()
 	IslandActivities.beach_action(game,"Cleanup",0)
@@ -37,7 +38,7 @@ func check_new_routes(game: Node):
 		IslandLife.playdate_step(game)
 	game.cooldowns.clear()
 	IslandLife.playdate_step(game)
-	check(game.life.growth_paths.Corgi==3 and game.prediction()=="Corgi","A finished playdate encourages Corgi growth without repeat rewards")
+	check(game.life.growth_paths.Corgi==3 and game.breed=="Shiba Inu","A finished playdate records shared play for the Shiba without repeat rewards")
 	game.action("Care")
 	game.action("Care")
 	check(game.life.growth_paths["Toy Poodle"]==1,"Successful brushing encourages Toy Poodle growth once during its cooldown")
@@ -62,10 +63,10 @@ func check_new_routes(game: Node):
 	game.needs.Cleanliness = 40
 	game.cooldowns.clear()
 	game.action("Care")
-	check(game.prediction()=="Toy Poodle","Grooming can become the leading growth route")
+	check(game.breed=="Shiba Inu","Repeated grooming keeps the player’s Shiba")
 	var legacy = IslandLife.normalized({"growth_paths":{"Dachshund":4,"Miniature Collie":2}})
 	check(legacy.growth_paths.Dachshund==4 and legacy.growth_paths["Miniature Collie"]==2 and legacy.growth_paths.Beagle==0 and legacy.growth_paths.Corgi==0 and legacy.growth_paths["Toy Poodle"]==0,"Existing breed interests survive migration and new routes start at zero")
-	game.breed = "Golden Retriever"
+	game.last_stage = "Adult"
 	var previous = game.life.growth_paths.duplicate()
 	GrowthRoutes.record(game,"Beach")
 	GrowthRoutes.record(game,"Playdate")
@@ -113,8 +114,8 @@ func check_phones(game: Node):
 		main.show_page("My Dogs")
 		await process_frame
 		await process_frame
-		var footer = main.body.find_children("*","Label",true,false).filter(func(label):return label.text.begins_with("One puppy"))[0]
-		check(footer.get_global_rect().end.y<=dimensions.y-25,"The expanded collection keeps its footer visible and scrolls the breed grid")
+		var labels=main.body.find_children("*","Label",true,false)
+		check(not labels.any(func(label): return "Undiscovered" in label.text),"The single dog profile has no locked breed cards")
 		view.queue_free()
 		await process_frame
 	UI.safe_override = {}
@@ -131,19 +132,20 @@ func run():
 	game.pending_stage = ""
 	game.paused_at = 0
 	game.resting = false
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.points = 0
 	game.active_seconds = 0
 	game.walks = 0
 	game.fetches = 0
 	game.cooldowns.clear()
-	check(game.prediction()=="Golden Retriever","Original zero-activity growth route stays compatible")
+	check(game.breed=="Shiba Inu","Every puppy starts as a Shiba Inu")
 	game.walks = 2
-	check(game.prediction()=="Shiba Inu","Walks still favor Shiba Inu")
+	check(game.breed=="Shiba Inu","Coastal walks keep the same breed")
 	for i in 3: GrowthRoutes.record(game,"Scent")
-	check(game.prediction()=="Dachshund","Scent discoveries open the Dachshund growth route")
+	check(game.breed=="Shiba Inu","Discoveries preserve the Shiba breed")
 	for i in 4: GrowthRoutes.record(game,"Training")
-	check(game.prediction()=="Miniature Collie","Training opens the Miniature Collie growth route")
+	check(game.breed=="Shiba Inu","Training preserves the Shiba breed")
 	check(not GrowthRoutes.valid({"Dachshund":-1}) and not GrowthRoutes.valid({"Miniature Collie":0.5}),"Malformed growth interests are rejected")
 	check(IslandLife.valid({}) and IslandLife.normalized({}).growth_paths==GrowthRoutes.fresh(),"Old saves migrate without adding an accessory or inventing breed progress")
 	check_new_routes(game)
@@ -174,11 +176,12 @@ func run():
 			check(Art.trick_frames(breed,command).size()>=3,"Every breed keeps all trick animations")
 		check(game.save_game(),"All breed saves validate: "+breed)
 		game.load_game()
-		check(game.breed==breed and game.life.accessory.is_empty(),"Saved breeds remain bare-necked after reload")
+		check(game.breed=="Shiba Inu" and game.life.accessory.is_empty(),"Legacy breed saves load as a bare-necked Shiba")
 		check(WidgetState.artwork_image(game).get_size()==Vector2i(384,384),"Widgets can render each breed")
 		dog.queue_free()
 		await process_frame
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.life = IslandLife.fresh()
 	game.points = 0
 	game.active_seconds = 0
@@ -227,7 +230,7 @@ func run():
 	home_dog.target = home_dog.position
 	home_dog.begin_expression("Tilt")
 	home_dog._process(0.1)
-	check(home_dog.sprite.texture==Art.expression_texture("Puppy","Tilt") and home_dog.position==home_dog.target,"A head tilt uses real artwork without sliding the dog")
+	check(home_dog.sprite.texture==Art.expression_texture(game.breed,"Tilt") and home_dog.position==home_dog.target,"A head tilt uses real artwork without sliding the dog")
 	home_dog.react_to_care("Care")
 	check(home_dog.expression_time==0 and home_dog.reaction_kind=="Care","A care action interrupts an idle expression immediately")
 	main.queue_free()
@@ -237,7 +240,7 @@ func run():
 	await check_phones(game)
 	game.set_process(false)
 	for target in GrowthRoutes.fresh():
-		game.breed = "Puppy"
+		game.breed = GrowthRoutes.PLAYER_BREED
 		game.life = IslandLife.fresh()
 		game.life.growth_paths[target] = 100
 		game.points = game.EVOLUTION_POINTS
@@ -247,6 +250,6 @@ func run():
 		game.last_growth_visit="2032-04-01"
 		game.begin_growth_visit("2032-04-02")
 		game.reveal_growth()
-		check(game.breed==target and game.collection.back().breed==target,"Each added breed evolves and enters My Dogs: "+target)
+		check(game.breed=="Shiba Inu" and game.collection.back().breed=="Shiba Inu","Legacy interests still lead to a grown Shiba: "+target)
 	print("Breed, expression and tug checks: ","PASS" if failures==0 else "FAIL")
 	quit(0 if failures==0 else 1)

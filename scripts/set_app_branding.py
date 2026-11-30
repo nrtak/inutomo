@@ -13,8 +13,7 @@ def branded_plist(data, ios=False):
     info['CFBundleDisplayName'] = NAME
     info['CFBundleName'] = NAME
     if ios:
-        orientations = ['UIInterfaceOrientationPortrait', 'UIInterfaceOrientationLandscapeLeft',
-                        'UIInterfaceOrientationLandscapeRight', 'UIInterfaceOrientationPortraitUpsideDown']
+        orientations = ['UIInterfaceOrientationPortrait']
         info['UISupportedInterfaceOrientations'] = orientations
         info['UISupportedInterfaceOrientations~ipad'] = orientations
     return plistlib.dumps(info, fmt=plistlib.FMT_XML)

@@ -21,9 +21,9 @@ static func bowl_barrier(game: Node) -> Rect2:
 static func feeding_point(game: Node) -> Vector2:
 	# Leave room for sitting, walking and the wider sleeping pose beside the bowl.
 	var breed: String = game.breed
-	var height = lerpf(180,280,game.growth_fraction()) if breed == "Puppy" else Art.adult_height(breed)
+	var height = lerpf(180,280,game.growth_fraction()) if game.is_puppy() else Art.adult_height(breed)
 	var awake_width = Art.PUPPIES[breed].get_width()*height/Art.PUPPIES[breed].get_height()
-	var width = maxf(awake_width,lerpf(200,290,game.growth_fraction()) if breed == "Puppy" else Art.sleeping_width(breed))
+	var width = maxf(awake_width,lerpf(200,290,game.growth_fraction()) if game.is_puppy() else Art.sleeping_width(breed))
 	for region in Art.WALK_REGIONS[breed]:
 		width = maxf(width,region.size.x*height/float(Art.WALK_HEIGHTS[breed]))
 	var clearance = width*0.5+55.0+18.0
@@ -225,11 +225,14 @@ static func deliver_parcel(game: Node, place: String) -> String:
 	game.save_game()
 	return person + " received the parcel. Thank you! " + coin_reward_text(earned) + bonus
 
-static func discover(game: Node, index: int) -> void:
+static func discover(game: Node, index: int, place: String = "Seashell cove") -> void:
 	game.get_node("/root/Sound").feedback("discovery")
 	var item: String = KEEPSAKES[clampi(index, 0, 2)]
 	if item not in game.life.keepsakes:
 		game.life.keepsakes.append(item)
+		if item=="Pearl shell":
+			game.life.moments.shell_day=game.days_played()
+			game.life.moments.shell_place=place
 		game.remember("Collected a " + item.to_lower() + " for Home.")
 	IslandMemories.unlock(game,"first_find")
 
@@ -369,6 +372,8 @@ static func normalized(data: Dictionary) -> Dictionary:
 	result.adventure = IslandAdventure.normalized(result.adventure)
 	result.welcome_day = WelcomeDay.normalized(result.welcome_day)
 	result.moments = IslandMoments.normalized(result.moments)
+	if "Pearl shell" in result.keepsakes and not data.get("moments",{}).has("shell_on_display"):
+		result.moments.shell_on_display=true
 	result.connections = IslandConnections.normalized(result.connections)
 	result.beach = IslandActivities.normalized(result.beach)
 	result.festivals = IslandFestivals.normalized(result.festivals)

@@ -20,6 +20,7 @@ var residents: Array[Sprite2D] = []
 var return_point = Vector2(610,610)
 var nudge_clock=0.0
 var nudge_finished=false
+var uncover_on_arrival=false
 
 func _ready() -> void:
 	name = "IslandMomentView"
@@ -61,7 +62,7 @@ func _ready() -> void:
 		habitat.playmate_name.visible = false
 	match kind:
 		"Recall": add_resident("Ben", Vector2(250,620), 370)
-		"Beach": add_resident("Kai", Vector2(235,640), 360)
+		"Beach": add_resident("Kai", Vector2(300 if size.y>size.x else 235,640), 360)
 		"Cottage": add_resident("Ren", Vector2(250,640), 360, true)
 		"Lighthouse":
 			dog.position = Vector2(570,640)
@@ -129,6 +130,11 @@ func refresh() -> void:
 	content.add_child(UI.label(IslandMoments.TITLES[kind],25,UI.TEAL))
 	last_block = IslandMoments.block_reason(Game, kind)
 	if phase == "done":
+		if kind=="Beach" and not Game.life.moments.shell_on_display:
+			add_button("Place shell at Home",MomentArt.prop("Shell"),func():
+				IslandMoments.display_shell(Game,true)
+				host.request_page("Home")
+			)
 		add_button("Take a photo", preload("res://assets/manga/ui/camera.svg"), host.open_photo_mode)
 		if kind in ["Home","Recall","Beach"]:
 			add_button("Play together again",preload("res://assets/manga/ui/heart.svg"),restart)
@@ -215,6 +221,7 @@ func finish() -> void:
 
 func restart() -> void:
 	phase = "waiting"
+	uncover_on_arrival=false
 	if kind == "Home": host.habitat.puppy.illustrated_pose = "Bow"
 	if kind == "Recall":
 		host.habitat.puppy.position = Vector2(880,630)
@@ -288,7 +295,12 @@ func _process(delta: float) -> void:
 			phase = "ready"
 			dog.illustrated_pose = "Sniff"
 			prop.visible = true
-			if kind == "Beach": show_momo_sniff()
+			if kind == "Beach":
+				show_momo_sniff()
+				if uncover_on_arrival:
+					uncover_on_arrival=false
+					finish()
+					return
 			refresh()
 		else: finish()
 	if kind == "Beach" and phase == "outbound":

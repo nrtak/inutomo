@@ -72,7 +72,7 @@ func run() -> void:
 	game.intro_seen = true
 	game.pending_stage = ""
 	game.last_stage = "Tiny puppy"
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
 	game.points = 8
 	game.active_seconds = 600
 	game.collection = []
@@ -110,9 +110,9 @@ func run() -> void:
 	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	main._process(0)
 	event=main.stage_overlay
-	check(is_instance_valid(event) and game.breed=="Puppy","A new day's resume in the shop opens Nora's invitation with the original puppy")
+	check(is_instance_valid(event) and game.is_puppy(),"A new day's resume in the shop opens Nora's invitation with the original puppy")
 	event.next_button.pressed.emit()
-	check(game.breed=="Toy Poodle" and event.portrait.texture==Art.PUPPIES["Toy Poodle"] and event.words.text.contains("Toy Poodle"),"The chosen reveal introduces the breed by name and artwork")
+	check(game.breed=="Shiba Inu" and event.portrait.texture==Art.PUPPIES["Shiba Inu"] and event.words.text.contains("all grown up"),"Nora celebrates adulthood with the same Shiba regardless of past activities")
 	check(game.life.picture_pages.growth.name==game.puppy_name and game.life.picture_pages.growth.day==IslandLife.today() and event.sparkles.is_visible_in_tree(),"Nora's illustrated page records the dog and celebration date")
 	event.next_button.pressed.emit()
 	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)

@@ -6,6 +6,15 @@ static var REACTIONS: Dictionary = preload("res://assets/manga/puppies/reactions
 
 # Stable slots: replace these textures with layered production artwork.
 const HOME = preload("res://assets/manga/backgrounds/home_anime.png")
+const HOME_PORTRAIT = preload("res://assets/manga/backgrounds/home_portrait.png")
+const SHOP_PORTRAIT = preload("res://assets/manga/backgrounds/shop_portrait.png")
+
+# The back edge of the illustrated counter, in the portrait artwork's coordinates.
+static func shop_counter(view: Vector2) -> Vector2:
+	var source = SHOP_PORTRAIT.get_size()
+	var drawn = source * maxf(view.x/source.x, view.y/source.y)
+	return (view-drawn)*0.5 + drawn*Vector2(0.22, 0.385)
+
 const PARK = preload("res://assets/manga/backgrounds/park_anime.png")
 const BEACH = preload("res://assets/manga/backgrounds/beach_anime.png")
 const ISLAND = preload("res://assets/manga/backgrounds/island_anime_connected.png")

@@ -5,7 +5,7 @@ const PLACES = {"Home":"Home", "Recall":"Park", "Beach":"Beach", "Cottage":"Keep
 const TITLES = {"Home":"Little moments together", "Recall":"Learning with Ben", "Beach":"A discovery with friends", "Cottage":"A little help for Ren", "Lighthouse":"A light for everyone"}
 
 static func fresh() -> Dictionary:
-	return {"home":0, "recall":0, "shell":false, "glass":false, "gathered":false}
+	return {"home":0, "recall":0, "shell":false, "shell_day":0, "shell_place":"", "shell_on_display":false, "glass":false, "gathered":false}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary:
@@ -13,7 +13,9 @@ static func valid(data: Variant) -> bool:
 	for key in ["home", "recall"]:
 		if not IslandAdventure.integer(data.get(key, 0), 1000):
 			return false
-	for key in ["shell", "glass", "gathered"]:
+	if not IslandAdventure.integer(data.get("shell_day",0),36500) or data.get("shell_place","") not in ["","Beach","Seashell cove"]:
+		return false
+	for key in ["shell", "shell_on_display", "glass", "gathered"]:
 		if not data.get(key, false) is bool:
 			return false
 	return true
@@ -24,7 +26,18 @@ static func normalized(data: Dictionary) -> Dictionary:
 		if data.has(key): state[key] = data[key]
 	state.home = int(state.home)
 	state.recall = int(state.recall)
+	state.shell_day = int(state.shell_day)
 	return state
+
+static func shell_memory(game: Node) -> String:
+	var state: Dictionary=game.life.moments
+	if state.shell_day==0: return "The pearl shell from your island adventures."
+	return "Your first pearl shell. Found at %s on day %d together." % ["the Beach" if state.shell_place=="Beach" else "Seashell Cove",state.shell_day]
+
+static func display_shell(game: Node, placed: bool) -> void:
+	if "Pearl shell" not in game.life.keepsakes: return
+	game.life.moments.shell_on_display=placed
+	game.save_game()
 
 static func block_reason(game: Node, kind: String) -> String:
 	if kind not in PLACES:
@@ -63,11 +76,14 @@ static func complete(game: Node, kind: String) -> Dictionary:
 				state.shell = true
 				GrowthRoutes.record(game,"Beach")
 				IslandAdventure.record_buddy_visit(game,"Momo")
-				IslandLife.discover(game, 1)
+				IslandLife.discover(game, 1, "Beach")
 				game.remember("Followed a scent with Momo and Kai to a pearl shell.")
+				message = "See those ridges? You two uncovered a pearl shell! Want to take it home?"
+			else:
+				var lines=["There's that pink edge again. You two know where to look!","See the ridges fanning out? You can spot them even under a little sand."]
+				message=lines[int(game.life.daily.get("Discovery",0))%lines.size()]
 			IslandLife.record(game, "Discovery")
 			IslandAdventure.record_task(game, "Beach")
-			message = "A pearl shell! Momo found it with " + game.puppy_name + "."
 		"Cottage":
 			if not state.glass:
 				state.glass = true

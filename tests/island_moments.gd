@@ -54,7 +54,7 @@ func run() -> void:
 	check(game.pet_puppy() and actor.napping and actor.sleepy_reaction, "Petting gives a sleeping puppy a gentle reaction")
 	actor._process(0.1)
 	check(actor.reaction_icon.visible and actor.napping, "A sleeping puppy shows affection without leaving the nap")
-	check(actor.sprite.region_rect == Rect2(Art.PUPPY_SLEEP_REGION), "Sleeping paws use the opaque artwork baseline instead of faint padding")
+	check(actor.sprite.region_rect == Rect2(Art.SLEEP_REGIONS[game.breed]), "Sleeping paws use the opaque artwork baseline instead of faint padding")
 	game.resting = true
 	game.items.Treat = 1
 	game.cooldowns.erase("Goods")
@@ -71,6 +71,7 @@ func run() -> void:
 	for kind in ["Pet", "Treat", "Sniff", "Sit"]:
 		actor.react_to_care(kind)
 		check(actor.reaction_icon.texture != null, "Each new reaction has an icon")
+	game.last_stage="Adult"
 	for breed in ["Shiba Inu", "Golden Retriever"]:
 		game.breed = breed
 		game.resting = true

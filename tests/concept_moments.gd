@@ -17,6 +17,38 @@ func simulate(view: Control, dog: Node) -> void:
 		view._process(1.0/60)
 		if view.phase in ["ready","done"]: break
 
+func check_shoreline(game: Node, main: Control) -> void:
+	game.life=IslandLife.fresh()
+	game.cooldowns.clear()
+	game.needs.Energy=95
+	main.show_page("Beach")
+	await process_frame
+	var patch=main.world_host.get_node("LocationGreeting/ShellInSand")
+	game.resting=true
+	main.body.get_child(0).refresh()
+	check(not patch.visible,"A resting dog leaves the sand undisturbed")
+	game.resting=false
+	main.body.get_child(0).refresh()
+	patch.pressed.emit()
+	var hunt=main.world_host.get_node("IslandMomentView")
+	simulate(hunt,main.habitat.puppy)
+	check(hunt.phase=="done" and hunt.prop.visible,"Touching the sand uncovers the shell in the shared hunt")
+	var day=game.days_played()
+	check(game.life.moments.shell_place=="Beach" and game.life.moments.shell_day==day,"The first find remembers where and when it happened")
+	hunt.content.get_child(1).pressed.emit()
+	check(main.page=="Home" and main.habitat.shell_display.visible,"The placement button displays the keepsake at Home")
+	game.load_game()
+	check(game.life.moments.shell_on_display and str(day) in IslandMoments.shell_memory(game),"The shell's placement and memory survive reload")
+	IslandMoments.display_shell(game,false)
+	main.show_page("Home")
+	check(not main.habitat.shell_display.visible,"Putting the shell away hides the decoration")
+	game.life=IslandLife.fresh()
+	IslandLife.discover(game,1)
+	IslandLife.discover(game,1,"Beach")
+	check(game.life.moments.shell_place=="Seashell cove","A second find preserves the original place")
+	var old=IslandLife.normalized({"keepsakes":["Pearl shell"]})
+	check(old.moments.shell_on_display and old.moments.shell_day==0,"Older keepsakes retain their display without inventing a discovery day")
+
 func run() -> void:
 	var game = root.get_node("Game")
 	game.set_process(false)
@@ -216,6 +248,7 @@ func run() -> void:
 		viewport.queue_free()
 		await process_frame
 	UI.safe_override = {}
+	await check_shoreline(game,main)
 	main.queue_free()
 	await process_frame
 	for suffix in ["", ".bak", ".tmp"]:

@@ -21,7 +21,8 @@ func run() -> void:
 	game.needs = {"Hunger": 40.0, "Happiness": 40.0, "Energy": 70.0, "Cleanliness": 40.0}
 	game.points = 0
 	game.active_seconds = 0
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.walks = 0
 	game.fetches = 0
 	game.collection = []
@@ -38,9 +39,9 @@ func run() -> void:
 	check(game.needs.Energy > 75, "Rest restores energy over time")
 	game.action("Rest")
 	game.finish_activity("Walk")
-	check(game.prediction() == "Shiba Inu", "Walks favor Shiba")
+	check(game.breed == "Shiba Inu", "A walk keeps the Shiba puppy")
 	game.finish_activity("Fetch", 3)
-	check(game.prediction() == "Golden Retriever", "Fetch and tie favor Golden")
+	check(game.breed == "Shiba Inu", "Playing Fetch keeps the same Shiba puppy")
 	game.walks = 10
 	game.points = game.EVOLUTION_POINTS - 1
 	game.active_seconds = game.EVOLUTION_SECONDS
@@ -64,7 +65,8 @@ func run() -> void:
 	game.points = 0
 	game.load_game()
 	check(game.points == saved_points, "Corrupt save recovers from backup")
-	game.breed = "Puppy"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.last_stage="Tiny puppy"
 	game.points = game.EVOLUTION_POINTS - 1
 	game.active_seconds = game.EVOLUTION_SECONDS
 	game.walks = 0
@@ -73,7 +75,7 @@ func run() -> void:
 	game.pending_stage=""
 	game.begin_growth_visit("2032-01-03")
 	game.reveal_growth()
-	check(game.breed == "Golden Retriever", "Golden evolution")
+	check(game.breed == "Shiba Inu", "The Shiba reaches adulthood after Fetch")
 	game.advance(100000)
 	for value in game.needs.values():
 		check(value >= 0 and value <= 100, "Needs stay within bounds")

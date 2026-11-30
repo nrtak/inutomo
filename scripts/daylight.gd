@@ -19,8 +19,11 @@ var location_materials: Dictionary = {}
 var current_weather = ""
 var weather_clock = 0.0
 var weather_transition: Tween
-const SKY_HEIGHTS = {"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
+const SKY_HEIGHTS = {"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
 const MOTION = {
+ "Beach Portrait":[Vector4(.15,.425,.84,.077)],
+ "Home Portrait":[Vector4(.16,.474,.64,.058)],
+ "Shop Portrait":[Vector4(.65,.237,.22,.030)],
  "Moment:Home":[Vector4(0.06,0.37,0.90,0.19)],
  "Moment:Recall":[Vector4(0.36,0.34,0.48,0.13),Vector4.ZERO,Vector4.ZERO,Vector4(0.855,0.36,0.06,0.13)],
  "Moment:Beach":[Vector4(0,0.35,1,0.34)],
@@ -41,6 +44,9 @@ const MOTION = {
 }
 # Treetop-only masks: no flowers, ground cover, bushes, or indoor plants.
 const TREE_TOPS = {
+ "Beach Portrait":[Vector4(0,0,.25,.17),Vector4.ZERO],
+ "Home Portrait":[Vector4.ZERO,Vector4(.76,0,.24,.13)],
+ "Shop Portrait":[Vector4(.58,.115,.14,.062),Vector4(.84,.113,.11,.058)],
  "Moment:Home":[Vector4.ZERO,Vector4(0.78,0.0,0.22,0.16)],
  "Moment:Recall":[Vector4(0.24,0,0.17,0.18),Vector4(0.86,0,0.14,0.17)],
  "Moment:Beach":[Vector4(0,0,0.28,0.20),Vector4(0.84,0,0.16,0.18)],
@@ -59,6 +65,9 @@ const TREE_TOPS = {
  "Lighthouse":[Vector4(0.0,0.0,0.30,0.25),Vector4(0.92,0.12,0.08,0.15)]
 }
 const LIGHTS = {
+	"Beach Portrait":[Vector4(.042,.487,.045,.04),Vector4(.15,.58,.26,.15),Vector4.ZERO,Vector4.ZERO],
+	"Home Portrait":[Vector4(.896,.548,.073,.05),Vector4(.81,.663,.22,.12),Vector4.ZERO,Vector4.ZERO],
+	"Shop Portrait":[Vector4(.30,.32,.36,.25),Vector4(.76,.35,.22,.14),Vector4(.52,.73,.47,.22),Vector4.ZERO],
 	"Moment:Home": [Vector4(0.82, 0.50, 0.10, 0.18), Vector4(0.84, 0.77, 0.25, 0.22), Vector4(0.12, 0.42, 0.22, 0.38), Vector4.ZERO],
 	"Moment:Beach": [Vector4(0.10,0.28,0.05,0.12),Vector4(0.30,0.76,0.55,0.45),Vector4.ZERO,Vector4.ZERO],
 	"Moment:Lighthouse": [Vector4(0.63,0.16,0.045,0.10),Vector4(0.12,0.64,0.14,0.27),Vector4(0.92,0.64,0.14,0.27),Vector4(0.50,0.83,0.43,0.30)],

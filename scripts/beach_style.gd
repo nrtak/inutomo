@@ -2,6 +2,7 @@ class_name BeachStyle
 extends RefCounted
 
 const BACKGROUND = preload("res://assets/manga/backgrounds/beach_arrival.png")
+const PORTRAIT_BACKGROUND = preload("res://assets/manga/backgrounds/beach_portrait.png")
 const KAI = preload("res://assets/manga/characters/kai_idle_sheet.png")
 const INK = Color("603e29")
 const PAPER = Color("fff6e5")

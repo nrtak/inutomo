@@ -37,7 +37,7 @@ var life = IslandLife.fresh()
 var health = PuppyHealth.fresh()
 var walking = PuppySteps.fresh()
 var last_food = ""
-var breed = "Puppy"
+var breed = GrowthRoutes.PLAYER_BREED
 var points = 0
 var fetches = 0
 var walks = 0
@@ -353,13 +353,11 @@ func clinic_groom() -> String:
 	save_game()
 	return "Fresh and fluffy! Cleanliness restored."
 
-func prediction() -> String:
-	return GrowthRoutes.prediction(self)
+func is_puppy() -> bool:
+	return last_stage != "Adult"
 
 func stage_index() -> int:
-	if breed != "Puppy":
-		return 3
-	return clampi(STAGE_NAMES.find(last_stage),0,2)
+	return STAGE_NAMES.find(last_stage)
 
 func earned_stage_index() -> int:
 	for index in [3, 2, 1]:
@@ -371,12 +369,12 @@ func growth_stage() -> String:
 	return STAGE_NAMES[stage_index()]
 
 func growth_fraction() -> float:
-	if breed != "Puppy":
+	if not is_puppy():
 		return 1.0
 	return minf(clampf(float(points) / EVOLUTION_POINTS, 0, 1), clampf(active_seconds / EVOLUTION_SECONDS, 0, 1))
 
 func next_growth_hint() -> String:
-	if breed != "Puppy":
+	if not is_puppy():
 		return "Keep making little memories together."
 	var next = stage_index() + 1
 	var care_left = maxi(0, STAGE_POINTS[next] - points)
@@ -398,7 +396,7 @@ func begin_growth_visit(date: String = "") -> void:
 	if date.is_empty(): date=Time.get_date_string_from_system(false)
 	if not LocalDate.valid(date) or date<=last_growth_visit: return
 	last_growth_visit=date
-	if intro_seen and breed=="Puppy" and pending_stage.is_empty() and earned_stage_index()>stage_index():
+	if intro_seen and is_puppy() and pending_stage.is_empty() and earned_stage_index()>stage_index():
 		pending_stage=STAGE_NAMES[earned_stage_index()]
 	if intro_seen or name_chosen:
 		save_game()
@@ -407,10 +405,9 @@ func reveal_growth() -> void:
 	if pending_stage.is_empty() or pending_stage==growth_stage(): return
 	if STAGE_NAMES.find(pending_stage)<=stage_index(): return
 	if pending_stage=="Adult":
-		breed = prediction()
 		collection.append({"name": puppy_name, "breed": breed})
 		IslandMemories.keep_page(self,"growth")
-		remember("Mochi grew into a " + breed + "!")
+		remember("Mochi reached adulthood!")
 	else:
 		remember("Nora celebrated Mochi becoming a " + pending_stage.to_lower() + ".")
 	last_stage=pending_stage
@@ -606,7 +603,7 @@ func load_game() -> void:
 	haptics_enabled = data.get("haptics_enabled", true)
 	set_reduce_motion(data.get("reduce_motion", false), false)
 	pending_stage = data.get("pending_stage", "")
-	breed = data.breed
+	breed = GrowthRoutes.PLAYER_BREED
 	points = mini(int(data.points), 100000)
 	fetches = mini(int(data.fetches), 100000)
 	walks = mini(int(data.walks), 100000)
@@ -618,7 +615,7 @@ func load_game() -> void:
 	age_seconds = float(data.age_seconds)
 	active_seconds = float(data.get("active_seconds", 0.0))
 	# Older saves already displayed the stage earned under the immediate-growth rules.
-	last_stage = data.get("growth_stage","Adult" if breed!="Puppy" else STAGE_NAMES[mini(2,earned_stage_index())])
+	last_stage = data.get("growth_stage","Adult" if data.breed!="Puppy" else STAGE_NAMES[mini(2,earned_stage_index())])
 	if not pending_stage.is_empty() and STAGE_NAMES.find(pending_stage)<stage_index():
 		pending_stage=""
 	collection = data.collection.slice(0, 32)
@@ -692,13 +689,13 @@ func set_reduce_motion(enabled: bool, persist: bool = true) -> void:
 
 func is_puppy_napping() -> bool:
 	var actor = nap_actor.get_ref() if nap_actor != null else null
-	return resting or (breed == "Puppy" and is_instance_valid(actor) and not actor.location_portrait and actor.napping)
+	return resting or (is_puppy() and is_instance_valid(actor) and not actor.location_portrait and actor.napping)
 
 func outing_result(before: Dictionary) -> String:
 	return "%d coins earned.\nHappiness +%d.\nGrowth: +%d care moment." % [maxi(0,coins-int(before.coins)),maxi(0,roundi(needs.Happiness-float(before.happiness))),maxi(0,points-int(before.points))]
 
 func growth_milestone() -> Dictionary:
-	if breed != "Puppy":
+	if not is_puppy():
 		return {"name":"Adult", "progress":100.0, "hint":"All grown up! Keep sharing care, outings, and island memories."}
 	var current = stage_index()
 	var next = current+1
