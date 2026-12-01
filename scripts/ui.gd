@@ -162,16 +162,16 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 			panel.offset_right=-safe.right-(stage.size.x-width)*.5
 			panel.offset_left=panel.offset_right-width
 			var height=panel.get_combined_minimum_size().y
-			var factor=minf(stage.size.x*.92/image_size.x,maxf(1,stage.size.y-height-36)/image_size.y)
+			var factor=minf(stage.size.x*.92/image_size.x,maxf(1,stage.size.y-safe.bottom-height-36)/image_size.y)
 			portrait.size=image_size*factor
-			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,stage.size.y-portrait.size.y+2)
+			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,stage.size.y-safe.bottom-portrait.size.y)
 			panel.offset_bottom=stage.position.y+portrait.position.y-12
 			panel.offset_top=panel.offset_bottom-height
 			tail.position=Vector2(width*.52,panel.size.y)
 			return
 		var factor = minf(stage.size.x * 0.50 / image_size.x, maxf(1,stage.size.y - 84) / image_size.y)
 		portrait.size = image_size * factor
-		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, stage.size.y - portrait.size.y + 2)
+		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, stage.size.y - portrait.size.y)
 		var bubble_width = minf(500, stage.size.x * 0.47)
 		panel.offset_top = safe.top + 20
 		panel.offset_right = -safe.right - 56

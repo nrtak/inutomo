@@ -12,6 +12,7 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	for name in ["Momo","Pippin"]:
 		var dog=Sprite2D.new()
+		dog.visible=not (name=="Momo" and Game.life.moments.shell)
 		dog.set_meta("breed",IslandAdventure.BUDDIES[name].breed)
 		dog.texture=Art.PUPPIES[dog.get_meta("breed")]
 		dog.material=UI.art_cutout()

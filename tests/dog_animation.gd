@@ -63,7 +63,9 @@ func run():
 			for i in deltas.size():
 				dog._process(deltas[i])
 				var rect: Array = poses[i]
-				check(dog.sprite.texture==Art.run_sheet(breed) and dog.sprite.region_enabled and dog.sprite.region_rect==Rect2(rect[0],rect[1],rect[2],rect[3]),breed+" greets with the matching drawn leg pose "+str(i))
+				if breed=="Shiba Inu":
+					check(dog.sprite.texture==(dog.CONTACT_DRESSED if dressed else dog.CONTACT_BARE) and dog.sprite.region_rect==dog.CONTACT_BOUNDS[i],"The Shiba uses the drawn jump sequence")
+				else: check(dog.sprite.texture==Art.run_sheet(breed) and dog.sprite.region_enabled and dog.sprite.region_rect==Rect2(rect[0],rect[1],rect[2],rect[3]),breed+" greets with the matching drawn leg pose "+str(i))
 				check((dog.sprite.position.y<0) == (i in [1,2]),breed+" leaves the ground after push-off and lands on its paws")
 				check(dog.position.y+dog.sprite.position.y-dog.sprite.get_rect().size.y*dog.sprite.scale.y>=dog.home_headroom-0.01,breed+" stays below the Home controls during the greeting")
 		game.set_reduce_motion(true,false)

@@ -104,6 +104,44 @@ func run():
 	main.go_back()
 	await settle()
 	check(main.page=="Plans:Vet Clinic","Health history returns to the vet's grouped care page")
+	game.breed="Shiba Inu"
+	game.active_outing={}
+	game.saved_outings={}
+	main.show_page("Park")
+	await settle()
+	var arrival=main.world_host.get_node("LocationGreeting/FetchInvitation")
+	check(arrival.visible and arrival.get_global_rect().has_area(),"The Park ball is available on arrival")
+	arrival.pressed.emit()
+	await settle()
+	check(main.page=="Fetch" and main.body.get_child(0).rolling and main.body.get_child(0).rounds==1,"Tapping the ball rolls the first fetch")
+	main.show_page("Park")
+	await settle()
+	check(main.world_host.get_node_or_null("LocationGreeting/FetchInvitation")==null,"A saved game offers Resume Fetch without starting a throw")
+	game.life.moments.shell=true
+	main.show_page("Puppy Club")
+	await settle()
+	check(main.habitat.companion_name()=="Momo" and not main.world_host.get_node("ClubNeighbors").dogs[0].visible,"The familiar Momo steps forward only once")
+	var room=main.habitat
+	var friend_rect=room.playmate.get_global_transform()*room.playmate.get_rect()
+	check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(friend_rect),"Momo's greeting fits the portrait stage")
+	game.items.Toy=1
+	game.life.toy="Toy"
+	game.needs.Energy=90
+	main.show_page("Home")
+	await settle()
+	room=main.habitat
+	var puppy=room.puppy
+	var shelf=room.home_toy.position
+	check(puppy.begin_toy_visit(),"A placed toy starts a voluntary visit")
+	var carried=false
+	for frame in 1200:
+		puppy._process(1.0/60)
+		room._process(1.0/60)
+		carried=carried or puppy.carrying_toy
+		if carried and not puppy.carrying_toy: break
+	check(carried and not puppy.carrying_toy and room.home_toy.visible and shelf.distance_to(room.home_toy.position)>2,"The Shiba picks up the toy and leaves it at the delivery spot")
+	game.needs.Energy=38
+	check(puppy.begin_toy_visit() and puppy.pending_decor_action=="ToyNap","A tired Shiba can rest beside the placed toy")
 	main.queue_free()
 	view.queue_free()
 	await process_frame

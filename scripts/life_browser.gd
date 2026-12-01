@@ -470,6 +470,10 @@ func move_bed(index: int) -> void:
 	host.show_page("Life:Home")
 
 func club_plans() -> void:
+	var featured_id=IslandFestivals.featured()
+	var featured=IslandFestivals.EVENTS[featured_id]
+	if featured.place=="Puppy Club":
+		tile(featured.name,load("res://assets/manga/ui/"+featured.icon+".svg"),host.request_page.bind("Festival:"+featured_id),Color("fff0bd"))
 	tile("Island Welcome Day",preload("res://assets/manga/ui/heart.svg"),host.request_page.bind("Life:Welcome Day"),Color("f9d8e2"))
 	tile("Neighbor festivals",preload("res://assets/manga/ui/sunset.svg"),host.request_page.bind("Life:Events"),Color("fff0bd"))
 	if Game.life.connections.mystery<5:

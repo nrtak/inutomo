@@ -49,7 +49,21 @@ var pet_material: ShaderMaterial
 var preview_accessory = ""
 var trick_command = ""
 var trick_elapsed = 0.0
+signal toy_delivered(point: Vector2)
+var toy_spot = Vector2(INF, INF)
 var carrying_toy = false
+var contact_frame = 0
+var pickup_frame = 6
+var arrival_frame = -1
+var arrival_offset = 0.0
+const CONTACT_BARE = preload("res://assets/manga/puppies/shiba_interaction_bare.png")
+const CONTACT_DRESSED = preload("res://assets/manga/puppies/shiba_interaction_dressed.png")
+# Each cell shares a baseline for the paws. Bounds include the antialiased outline.
+const CONTACT_BOUNDS = [
+ Rect2(46,70,302,279), Rect2(410,15,283,334), Rect2(778,0,273,297), Rect2(1129,58,295,294),
+ Rect2(28,403,302,288), Rect2(390,402,310,290), Rect2(755,402,301,292), Rect2(1116,402,309,292),
+ Rect2(15,752,341,293), Rect2(380,752,339,293), Rect2(733,751,352,294), Rect2(1106,751,340,294)
+]
 var discovery_time = 0.0
 var command_delay = 0.0
 var home_interactions = false
@@ -173,7 +187,7 @@ func request_move(point: Vector2) -> void:
 	if reaction_kind in ["Feed","Pet","Play"]:
 		reaction_time = 0
 		action_item_time = 0
-	carrying_toy = false
+	put_toy_down()
 	decision = 4.0
 
 func wake_briefly() -> void:
@@ -205,6 +219,7 @@ func welcome_player(away_seconds: float = 0.0) -> void:
 		reaction_time = 0
 		pending_decor_action = ""
 		trick_command = ""
+		put_toy_down()
 		welcome_hops = 3 if away_seconds>=7200 else (2 if away_seconds>=1800 else 1)
 		var duration = 1.2+welcome_hops*0.6
 		begin_expression("Greet",duration)
@@ -213,6 +228,12 @@ func welcome_player(away_seconds: float = 0.0) -> void:
 		mood = "So happy you're back!" if away_seconds>=1800 else "Happy to see you"
 
 func show_expression() -> void:
+	if expression_kind=="ToyNap":
+		set_pose(true)
+		sprite.position=Vector2.ZERO
+		sprite.rotation=0
+		reaction_icon.hide()
+		return
 	if welcome_duration>0 and not Game.reduce_motion:
 		var elapsed = welcome_duration-expression_time-0.2
 		if elapsed >= 0 and elapsed < welcome_hops*0.6:
@@ -224,7 +245,10 @@ func show_expression() -> void:
 			sprite.flip_h = false
 			sprite.rotation = 0
 			# Gather, push off, reach forward, then plant the paws before the next bound.
-			show_run_frame("toward",int(phase*4),height)
+			if Game.breed=="Shiba Inu":
+				show_contact_frame(int(phase*4),height)
+			else:
+				show_run_frame("toward",int(phase*4),height)
 			var flight = clampf((phase-0.25)/0.55,0,1)
 			sprite.position = Vector2(0,-lift*4*flight*(1-flight))
 			reaction_icon.visible = false
@@ -425,6 +449,11 @@ func _animate(delta: float) -> void:
 		set_breed()
 	if dressed_walk != outfit_equipped():
 		prepare_walk_frames()
+	if location_portrait and arrival_frame>=0 and not Game.resting and not Game.reduce_motion and Game.breed=="Shiba Inu":
+		sprite.flip_h=false
+		show_contact_frame(arrival_frame,minf(portrait_height,portrait_width)*.83 if presentation_style=="Beach" else awake_height())
+		sprite.position.x=arrival_offset/maxf(.01,scale.x)
+		return
 	if expression_time>0:
 		if Game.resting or PuppyHealth.unwell(Game) or position.distance_to(target)>1:
 			expression_time = 0
@@ -434,7 +463,10 @@ func _animate(delta: float) -> void:
 			return
 	if controlled and fetch_mouth_down:
 		var facing_left = sprite.flip_h
-		show_reaction_pose("Sniff")
+		if Game.breed=="Shiba Inu":
+			show_contact_frame(pickup_frame,awake_height()*fetch_perspective())
+		else:
+			show_reaction_pose("Sniff")
 		sprite.flip_h = facing_left
 		return
 	if not illustrated_pose.is_empty() and not Game.resting and not PuppyHealth.unwell(Game):
@@ -498,10 +530,10 @@ func _animate(delta: float) -> void:
 		return
 	if Game.resting or PuppyHealth.unwell(Game):
 		command_delay = 0
-		if pending_decor_action in ["ToyVisit", "ToyReturn"]:
+		if pending_decor_action in ["ToyVisit", "ToyReturn", "ToyNap"]:
 			target = position
 			pending_decor_action = ""
-			carrying_toy = false
+			put_toy_down()
 	discovery_time = maxf(0, discovery_time - delta)
 	if command_delay > 0:
 		command_delay = maxf(0, command_delay-delta)
@@ -511,7 +543,12 @@ func _animate(delta: float) -> void:
 	if not pending_decor_action.is_empty() and position.distance_to(target) < 2:
 		var action = pending_decor_action
 		pending_decor_action = ""
-		if action == "ToyVisit":
+		if action == "ToyNap":
+			begin_expression("ToyNap",4.0)
+			mood="Curled up beside a favorite toy"
+			show_expression()
+			return
+		elif action == "ToyVisit":
 			carrying_toy = true
 			reaction_icon.texture = Goods.picture(Game.life.toy)
 			reaction_icon.scale = Vector2.ONE * (45.0 / reaction_icon.texture.get_width())
@@ -520,7 +557,7 @@ func _animate(delta: float) -> void:
 			pending_decor_action = "ToyReturn"
 			decision = 30
 		else:
-			carrying_toy = false
+			put_toy_down()
 			arriving_at_decor = true
 			react_to_care("Play" if action == "ToyReturn" else action)
 			arriving_at_decor = false
@@ -648,8 +685,6 @@ func _animate(delta: float) -> void:
 			mood = {"Curious": "Sniffing for a new discovery", "Cuddly": "Looking for a gentle pat", "Playful": "Looking for a favorite toy"}[IslandLife.personality(Game)]
 	if advance_walk(delta):
 		var direction = motion_velocity.normalized()
-		if carrying_toy:
-			reaction_icon.position = Vector2(-45 if direction.x < 0 else 45, -65)
 		if footfall_distance >= stride_length() * 0.5:
 			footfall_distance = fmod(footfall_distance, stride_length() * 0.5)
 			Sound.play_effect("step", -22)
@@ -657,6 +692,8 @@ func _animate(delta: float) -> void:
 		if absf(direction.x)>0.12:
 			sprite.flip_h = direction.x < 0
 		set_walk_pose()
+		if carrying_toy:
+			reaction_icon.position=to_local(get_parent().to_global(fetch_muzzle()))
 		var phase = stride_distance / stride_length() * TAU
 		sprite.position.y = 0 if Game.reduce_motion else -absf(sin(phase)) * 0.7
 		sprite.rotation = 0 if Game.reduce_motion else sin(phase) * 0.005
@@ -728,7 +765,30 @@ func outfit_equipped() -> bool:
 func stride_length() -> float:
 	return 64.0 if Game.is_puppy() else (84.0 if Game.breed=="Dachshund" else 104.0)
 
+func show_contact_frame(frame: int, height: float) -> void:
+	contact_frame=frame
+	var dressed=outfit_equipped()
+	sprite.texture=CONTACT_DRESSED if dressed else CONTACT_BARE
+	sprite.region_enabled=true
+	sprite.region_rect=CONTACT_BOUNDS[frame]
+	visible_size=sprite.region_rect.size
+	sprite.offset=Vector2(0,-visible_size.y*.5)
+	sprite.material=style_material if dressed else sleep_material
+	if dressed:
+		var accessory=preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
+		style_material.set_shader_parameter("bandana",Goods.ITEMS[accessory].color)
+		style_material.set_shader_parameter("recolor",true)
+		style_material.set_shader_parameter("sleeping_cutout",false)
+	base_scale=height/334.0
+	sprite.position=Vector2.ZERO
+	sprite.rotation=0
+	sprite.scale=Vector2.ONE*base_scale
+	fit_screen_width()
+
 func set_walk_pose() -> void:
+	if Game.breed=="Shiba Inu" and (returning_ball or carrying_toy):
+		show_contact_frame(8+int(fposmod(stride_distance/stride_length(),1.0)*4),awake_height()*fetch_perspective())
+		return
 	if fetch_running:
 		var direction = motion_velocity.normalized()
 		run_view = "toward" if direction.y>0.18 else ("away" if direction.y < -0.18 else "side")
@@ -769,6 +829,11 @@ func fetch_muzzle() -> Vector2:
 	var points: Vector4 = FETCH_MUZZLES[Game.breed]
 	var uv = Vector2(points.x,points.y) if run_view=="side" else Vector2(points.z,points.w)
 	if fetch_mouth_down: uv = SNIFF_MUZZLES[Game.breed]
+	if sprite.texture==CONTACT_BARE or sprite.texture==CONTACT_DRESSED:
+		uv=Vector2(.92,.39)
+		if contact_frame==6: uv=Vector2(.84,.83)
+		elif contact_frame==5: uv=Vector2(.83,.67)
+		elif contact_frame==7: uv=Vector2(.91,.52)
 	if sprite.flip_h: uv.x = 1.0-uv.x
 	var rect = sprite.get_rect()
 	return get_parent().to_local(sprite.to_global(rect.position+rect.size*uv))
@@ -806,9 +871,9 @@ func react_to_care(kind: String) -> void:
 	command_delay = 0
 	if not arriving_at_decor:
 		pending_decor_action = ""
-		carrying_toy = false
+		put_toy_down()
 	if home_interactions and not arriving_at_decor and ((kind == "Feed" and Game.life.bowl) or (kind == "Play" and Game.items.get(Game.life.toy, 0) > 0)):
-		var point = meal_approach() if kind=="Feed" else IslandLife.home_point(Game,kind)
+		var point = meal_approach() if kind=="Feed" else (toy_spot if toy_spot.is_finite() else IslandLife.home_point(Game,kind))
 		var destination = WalkArea.destination(walk_area,active_barriers(),point)
 		if position.distance_to(destination) > 2:
 			wake_briefly()
@@ -904,16 +969,28 @@ func react_to_discovery() -> void:
 	elif not Game.resting:
 		begin_expression("Sniff",1.3)
 
+func put_toy_down() -> void:
+	if carrying_toy:
+		carrying_toy=false
+		toy_delivered.emit(position+Vector2(-1 if sprite.flip_h else 1,0)*visible_size.x*base_scale*.35)
+
 func begin_toy_visit() -> bool:
 	if not home_interactions or controlled or not Game.can_explore() or Game.items.get(Game.life.toy,0) <= 0 or not pending_decor_action.is_empty():
 		return false
 	wake_briefly()
 	awake_remaining = maxf(awake_remaining,30)
 	reaction_time = 0
-	target = WalkArea.nearest(walk_area,IslandLife.home_point(Game,"Play"))
+	target = WalkArea.nearest(walk_area,toy_spot if toy_spot.is_finite() else IslandLife.home_point(Game,"Play"))
 	pending_decor_action = "ToyVisit"
 	decision = 30
 	mood = "Fetching a toy to share"
+	if Game.needs.Energy<45:
+		var space=minf(screen_width_limit*.5,100.0)
+		var left=WalkArea.destination(walk_area,active_barriers(),target-Vector2(space,0))
+		var right=WalkArea.destination(walk_area,active_barriers(),target+Vector2(space,0))
+		target=left if left.distance_to(target)>right.distance_to(target) else right
+		pending_decor_action="ToyNap"
+		mood="Finding a cozy spot beside a favorite toy"
 	return true
 
 func show_trick_pose() -> void:

@@ -115,10 +115,12 @@ func run() -> void:
 	check(main.body.get_child(0).category == "Accessories", "Shop shelf opens its goods")
 	main.go_back()
 	check(main.page == "Shop", "Goods return to their Shop location")
-	for resident in ["Nora", "Ben", "June", "Leah", "Owen"]:
-		main.show_page({"Nora": "Puppy Club", "Ben": "Park", "June": "Shop", "Leah": "Vet Clinic", "Owen": "Beach"}[resident])
+	var locations={"Nora":"Puppy Club","Ben":"Park","June":"Shop","Leah":"Vet Clinic","Owen":"Harbor","Kai":"Beach","Ren":"Keeper’s Cottage"}
+	for resident in locations:
+		main.show_page(locations[resident])
 		var hub = main.body.get_child(0)
-		hub.call({"Nora": "talk_to_nora", "Ben": "talk_to_ben", "June": "talk_to_june", "Leah": "checkup", "Owen": "talk_to_owen"}[resident])
+		check(hub.talk_button.text=="Talk to "+resident,"The location introduces its own resident")
+		hub.talk_button.pressed.emit()
 		check(is_instance_valid(main.resident_overlay), resident + " opens a resident dialogue")
 		check(main.resident_overlay.find_children("ConversationCharacter", "Control", true, false).size() == 1, "Residents use a large borderless portrait stage")
 		check(main.resident_overlay.find_children("ConversationText", "PanelContainer", true, false).size() == 1 and not main.hud.visible, "Each conversation has one text panel and hides the HUD")
@@ -126,7 +128,7 @@ func run() -> void:
 		await process_frame
 		var portrait_stage = main.resident_overlay.find_children("ConversationCharacter", "Control", true, false)[0]
 		var portrait = portrait_stage.get_child(0)
-		check(portrait.get_global_rect().end.y >= main.get_viewport_rect().size.y, resident + " portrait continues beyond the screen edge")
+		check(main.get_viewport_rect().grow(.1).encloses(portrait.get_global_rect()), resident + " portrait fits entirely within the screen")
 		check(portrait.position.y >= -1 and portrait.position.x >= -1, resident + " artwork fits inside its stage")
 		check(main.resident_overlay.find_children("SpeechTail", "Polygon2D", true, false).size() == 1, resident + " has a manga speech-bubble tail")
 		var speech_panel = main.resident_overlay.find_children("ConversationText", "PanelContainer", true, false)[0]

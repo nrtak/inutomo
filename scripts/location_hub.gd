@@ -18,11 +18,14 @@ var talk_button: Button
 var plans_mode = false
 var secondary_store: VBoxContainer
 var shell_patch: TextureButton
+var invitation_ball: TextureButton
+var arrival_clock=0.0
 
 static func plans_title(place: String) -> String:
- return {"Vet Clinic":"Care & health records","Shop":"Care & shop plans","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Club events & stories"}.get(place,place+" plans")
+ return {"Vet Clinic":"Care & health records","Shop":"Care & shop plans","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Neighbor requests"}.get(place,place+" plans")
 
 func _ready() -> void:
+ set_process(false)
  set_meta("screen_layout_manual",true)
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_theme_constant_override("separation", 8)
@@ -202,6 +205,10 @@ func _ready() -> void:
   var mystery = IslandConnections.mystery_step(Game)
   var button = add_choice(mystery.button,load("res://assets/manga/ui/"+mystery.icon+".svg"),mystery_action,Color("fff0bd"))
   button.set_meta("mystery",true)
+ var featured_id=IslandFestivals.featured()
+ var featured=IslandFestivals.EVENTS[featured_id]
+ if location==featured.place and location!="Puppy Club":
+  add_choice(featured.name,load("res://assets/manga/ui/"+featured.icon+".svg"),host.request_page.bind("Festival:"+featured_id),Color("fff0bd"))
  if IslandSurprises.ready_at(Game,location):
   var request=IslandSurprises.REQUESTS[Game.life.surprises.kind]
   add_choice("Return "+request.object,load("res://assets/manga/ui/"+request.icon+".svg"),complete_neighbor_request,Color("c8eddd"))
@@ -215,11 +222,86 @@ func _ready() -> void:
  show_greeting()
  host.habitat.present_location_dog()
  if location=="Beach": add_shell_patch()
+ if location=="Park" and not Game.has_outing("Fetch"):
+  add_invitation_ball()
+ elif location=="Puppy Club" and Game.life.moments.shell:
+  host.habitat.visiting_buddy="Momo"
+  host.habitat.show_playmate()
+ if is_instance_valid(invitation_ball) or (location=="Puppy Club" and Game.life.moments.shell):
+  set_process(true)
+  host.resized.connect(set_process.bind(true))
  if not Game.resting:
   host.habitat.puppy.napping=false
   host.habitat.puppy.notice_point(host.habitat.puppy.position-Vector2(100,0))
  if location != "Beach": host.resized.connect(arrange_beach)
  arrange_beach.call_deferred()
+
+func add_invitation_ball() -> void:
+ var greeting=host.world_host.get_node("LocationGreeting")
+ invitation_ball=TextureButton.new()
+ invitation_ball.name="FetchInvitation"
+ invitation_ball.texture_normal=Goods.picture("Toy")
+ invitation_ball.ignore_texture_size=true
+ invitation_ball.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+ invitation_ball.tooltip_text="Roll the ball"
+ invitation_ball.accessibility_name="Roll the ball to "+Game.puppy_name
+ invitation_ball.size=Vector2(76,76)
+ invitation_ball.material=UI.art_cutout()
+ greeting.add_child(invitation_ball)
+ invitation_ball.visible=Game.can_explore()
+ invitation_ball.pressed.connect(func():
+  if host.has_open_overlay() or not Game.can_explore(): return
+  host.start_activity("Fetch")
+  if host.page=="Fetch": host.body.get_child(0).roll_invitation_ball()
+ )
+
+func _process(delta: float) -> void:
+ if plans_mode or not is_instance_valid(host) or not is_instance_valid(host.habitat) or host.page!=location: return
+ if Game.paused_at>0 or host.has_open_overlay(): return
+ var room=host.habitat
+ var dog=room.puppy
+ if location=="Park" and not Game.can_explore():
+  dog.arrival_frame=-1
+  if is_instance_valid(invitation_ball): invitation_ball.hide()
+  set_process(false)
+  return
+ arrival_clock+=delta
+ if location=="Park" and is_instance_valid(invitation_ball):
+  var paws=room.get_global_transform().affine_inverse()*dog.global_position
+  invitation_ball.show()
+  var lane_right=room.size.x-UI.safe_insets(24).right-BeachStyle.column_width(room.size,UI.safe_insets(24))
+  var resting_point=Vector2(clampf(paws.x+room.size.x*.12,44,maxf(44,lane_right-44)),paws.y-8)
+  if arrival_clock<1.45 and not Game.reduce_motion and Game.breed=="Shiba Inu":
+   dog.arrival_frame=6 if arrival_clock<.50 else 8+int((arrival_clock-.50)*8)%4
+   dog.arrival_offset=(1-smoothstep(.50,1.45,arrival_clock))*32.0
+   var mouth=room.get_global_transform().affine_inverse()*room.world.to_global(dog.fetch_muzzle())
+   invitation_ball.position=mouth.lerp(resting_point,smoothstep(.18,.54,arrival_clock))-invitation_ball.size*.5
+  else:
+   dog.arrival_frame=-1
+   invitation_ball.position=resting_point-invitation_ball.size*.5
+   set_process(false)
+ elif location=="Puppy Club" and is_instance_valid(room.playmate):
+  var friend=room.playmate
+  var position_on_screen=room.size*Vector2(.18,.85) if room.size.y>room.size.x else room.size*Vector2(.58,.92)
+  var end=room.world.to_local(room.get_global_transform()*position_on_screen)
+  var weight=1.0 if Game.reduce_motion or not Game.can_explore() else smoothstep(0,1.6,arrival_clock)
+  var factor=maxf(.01,room.world.scale.x)
+  if weight<1:
+   room.show_buddy_walk(end-Vector2(room.size.x*.035/factor,0),end,weight)
+  else:
+   var bow=MomentArt.dog("Shiba Inu","Bow",true)
+   friend.texture=bow if arrival_clock<3.5 else Art.DRESSED_PUPPIES["Shiba Inu"]
+   friend.region_enabled=false
+   friend.flip_h=false
+   friend.position=end
+   friend.offset=Vector2(0,-friend.texture.get_height()*.5)
+  var art_size=friend.get_rect().size
+  friend.scale=Vector2.ONE*minf(room.size.x*.23/art_size.x,room.size.y*.18/art_size.y)/factor
+  var drawn=room.get_global_transform().affine_inverse()*friend.get_global_transform()*friend.get_rect()
+  var edges=UI.safe_insets(20)
+  friend.position.x+=(clampf(drawn.position.x,edges.left,maxf(edges.left,room.size.x-edges.right-drawn.size.x))-drawn.position.x)/factor
+  room.playmate_name.hide()
+  if arrival_clock>=3.5: set_process(false)
 
 func add_shell_patch() -> void:
  var greeting=host.world_host.get_node("LocationGreeting")
@@ -307,7 +389,9 @@ func organize_actions() -> void:
  else:
   for button in main: button.reparent(primary_actions)
   for button in compact: button.reparent(choices)
-  if not extra.is_empty():
+  if extra.size()==1:
+   extra[0].reparent(choices)
+  elif not extra.is_empty():
    var action=host.request_page.bind("Plans:"+location)
    if main.size()<3: add_primary(plans_title(location),preload("res://assets/manga/ui/menu_journal.svg"),action,Color("fff0bd"))
    else: add_choice(plans_title(location),preload("res://assets/manga/ui/menu_journal.svg"),action,Color("fff0bd"))
@@ -396,6 +480,7 @@ func arrange_beach() -> void:
 
 func refresh() -> void:
  var blocked = Game.activity_block_reason()
+ if is_instance_valid(invitation_ball) and invitation_ball.visible!=blocked.is_empty(): set_process(true)
  if is_instance_valid(shell_patch): shell_patch.visible=blocked.is_empty()
  unavailable.text = blocked + "." if not blocked.is_empty() else ""
  unavailable.visible = location in ["Park", "Beach", "Puppy Club"] and not blocked.is_empty()
@@ -532,6 +617,8 @@ func show_greeting() -> void:
  if IslandSurprises.ready_at(Game,location): greeting.talk=complete_neighbor_request
  if location == "Beach" and visits == 0 and IslandWeather.current()=="Sunny":
   greeting.text = "A peaceful evening by the sea." if Daylight.current_period in ["Evening","Night","Late night"] else "A perfect day for the beach!"
+ if location=="Puppy Club" and Game.life.moments.shell:
+  greeting.text="Momo remembers you from the beach!"
  greeting.text = IslandConnections.greeting(Game,person[1],greeting.text)
  if Game.life.welcome_day.started and not Game.life.welcome_day.celebrated:
   greeting.text = WelcomeDay.greeting(Game,person[1],greeting.text)

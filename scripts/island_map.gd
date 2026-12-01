@@ -116,6 +116,7 @@ func _ready() -> void:
  var ambience = AmbientLife.new()
  ambience.location = "Island"
  map_image.add_child(ambience)
+ var featured=IslandFestivals.EVENTS[IslandFestivals.featured()]
  var places = PLACES.keys()
  for new_place in ["Harbor", "Keeper’s Cottage"]:
   places.erase(new_place)
@@ -145,6 +146,9 @@ func _ready() -> void:
    plaque.move_child(post,0)
    post.set_meta("sign_post",true)
   var words=UI.label(caption,16,Color("574330"))
+  if place==featured.place:
+   words.text="★ "+caption
+   pin.accessibility_name=caption+", "+featured.name
   words.autowrap_mode=TextServer.AUTOWRAP_OFF
   words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   words.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -303,13 +307,16 @@ func place_pins() -> void:
  locate.position=canvas.size-Vector2(safe.right,safe.bottom)-locate.size
  map_image.position = map_rect.position
  map_image.size = map_rect.size
+ var font=clampi(roundi(map_rect.size.x/1558.0*16),14,26)
+ var font_changed=font!=last_sign_font
+ last_sign_font=font
  for place in pins:
   var pin: Button=pins[place]
   var plaque: Panel=signs[place]
   var words=plaque.get_child(plaque.get_child_count()-1)
-  var font=clampi(roundi(map_rect.size.x/1558.0*16),14,26)
-  pin.add_theme_font_size_override("font_size",font)
-  words.add_theme_font_size_override("font_size",font)
+  if font_changed:
+   pin.add_theme_font_size_override("font_size",font)
+   words.add_theme_font_size_override("font_size",font)
   var width=maxf(64,words.get_minimum_size().x+18)
   var height=font+12.0
   plaque.size=Vector2(width,height)
@@ -320,7 +327,7 @@ func place_pins() -> void:
    if child.has_meta("sign_post"):
     child.position=Vector2(width*.5-3,height-1)
     child.size=Vector2(6,16)
-  pin.tooltip_text=place
+  pin.tooltip_text=pin.accessibility_name if not pin.accessibility_name.is_empty() else place
  if is_instance_valid(map_dog):
   map_dog.scale = Vector2.ONE*clampf(map_rect.size.x/zoom_level/1280.0*0.34,0.28,0.46)*zoom_level
   map_dog.screen_width_limit = map_rect.size.x * 0.06
@@ -381,9 +388,15 @@ static func route_between(origin: String, destination: String) -> Array:
   route.push_front(previous[route[0]])
  return route
 
+var last_sign_light = -1.0
+var last_sign_font = -1
+
 func _process(delta: float) -> void:
  var blue=float(Daylight.material.get_shader_parameter("night_amount"))
- for sign in signs.values(): sign.modulate=Color.WHITE.lerp(Color("a9b7d0"),blue*.7)
+ if not is_equal_approx(last_sign_light,blue):
+  last_sign_light=blue
+  var tint=Color.WHITE.lerp(Color("a9b7d0"),blue*.7)
+  for sign in signs.values(): sign.modulate=tint
  if not travelling or Game.paused_at > 0:
   return
  travel_clock += delta

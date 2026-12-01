@@ -6,7 +6,8 @@ const EVENTS = {
 	"Shells":{"name":"Beach Treasure Hunt","place":"Beach","host":"Kai","neighbors":["Kai","June"],"icon":"shell","intro":"Three clues in the sand. Follow our dog's nose and tap a shell.","steps":["A pink shell by the shoreline","A pale shell beside the path","A little spiral shell"]},
 	"Picnic":{"name":"Puppy Club Picnic","place":"Puppy Club","host":"Nora","neighbors":["Nora","Leah"],"icon":"feed","intro":"Let's set out snacks, water and a toy for our puppy friends.","steps":["Share the picnic snacks","Set out fresh water","Roll a toy to our friends"]},
 	"Lanterns":{"name":"Harbor Lantern Walk","place":"Harbor","host":"Owen","neighbors":["Owen","Ren"],"icon":"sunset","intro":"Help us light three welcoming lanterns along the harbor path.","steps":["Light the harbor lantern","Light the path lantern","Light the welcome lantern"]},
-	"Tricks":{"name":"Neighbor Trick Showcase","place":"Park","host":"Ben","neighbors":["Ben","Kai"],"icon":"training_treat","intro":"Sit, paw, then a bow! Little tries get the biggest cheers.","steps":["A patient little sit","Offer a friendly paw","Finish with a cheerful bow"]}
+	"Tricks":{"name":"Neighbor Trick Showcase","place":"Park","host":"Ben","neighbors":["Ben","Kai"],"icon":"training_treat","intro":"Sit, paw, then a bow! Little tries get the biggest cheers.","steps":["A patient little sit","Offer a friendly paw","Finish with a cheerful bow"]},
+	"Tidy":{"name":"Clubhouse Tidy-Up","place":"Puppy Club","host":"Nora","neighbors":["Nora","Ben"],"icon":"club","intro":"Help me put the toys away before the next playdate. Tap each toy and your dog will find it.","steps":["Collect the ball","Find the rope toy","Gather the plush toy"]}
 }
 const PORTRAITS = {"Ben":Art.BEN,"Nora":Art.NORA,"Kai":Art.KAI,"June":Art.JUNE,"Leah":Art.LEAH,"Owen":Art.OWEN,"Ren":Art.REN}
 

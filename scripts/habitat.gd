@@ -69,6 +69,8 @@ func _ready() -> void:
 	Game.nap_actor = weakref(puppy)
 	puppy.walk_area = WalkArea.AREAS.get(location, WalkArea.AREAS.Home)
 	puppy.barriers = WalkArea.barriers_for(location)
+	if is_instance_valid(home_toy):
+		puppy.toy_delivered.connect(place_home_toy)
 	if location=="Home" and Game.items.get(Game.life.bed,0)>0:
 		puppy.bed_barrier = Rect2(IslandLife.home_point(Game,"Rest")+Vector2(-132,-62),Vector2(264,124))
 	puppy.position = WalkArea.SPAWNS.get(location, WalkArea.SPAWNS.Home)
@@ -248,6 +250,8 @@ func _resize_world() -> void:
 				puppy.target = WalkArea.nearest(puppy.walk_area,puppy.target)
 				puppy.bounds = Rect2(puppy.walk_area[0],Vector2.ZERO)
 				for point in puppy.walk_area: puppy.bounds = puppy.bounds.expand(point)
+			if is_instance_valid(home_toy):
+				place_home_toy(puppy.toy_spot if puppy.toy_spot.is_finite() else home_toy.position)
 			if puppy.expression_time>0:
 				puppy.show_expression()
 			elif puppy.move_speed>0:
@@ -266,6 +270,11 @@ func _resize_world() -> void:
 		if is_instance_valid(restoration):
 			restoration.position = background.position
 		fit_location_dog_width()
+
+func place_home_toy(point: Vector2) -> void:
+	puppy.toy_spot=WalkArea.nearest(puppy.walk_area,point)
+	home_toy.position=puppy.toy_spot
+	decor_targets.Play=puppy.toy_spot
 
 func fit_location_dog_width() -> void:
 	if not location_presentation or location=="Beach" or size.y>size.x or not is_instance_valid(puppy): return
@@ -494,7 +503,7 @@ func present_location_dog() -> void:
 		return
 	puppy.controlled = true
 	puppy.location_portrait = true
-	if location == "Beach":
+	if location == "Beach" or size.y>size.x:
 		puppy.scale = Vector2.ONE
 		_resize_world()
 		puppy.set_pose(Game.resting)

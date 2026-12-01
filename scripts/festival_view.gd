@@ -26,6 +26,8 @@ var destination = Vector2.ZERO
 var result_text = ""
 var player_finish = 0.0
 var picnic_props: Array[Sprite2D] = []
+var toy_basket: TextureRect
+var collected_toys: Array[TextureRect] = []
 
 func _ready() -> void:
 	name="IslandFestivalView"
@@ -113,15 +115,33 @@ func _ready() -> void:
 			buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
 			host.habitat.world.add_child(buddy)
 			buddies.append(buddy)
-	if event_id in ["Shells","Lanterns"]:
+	if event_id in ["Shells","Lanterns","Tidy"]:
+		if event_id=="Tidy":
+			toy_basket=TextureRect.new()
+			toy_basket.texture=preload("res://assets/manga/goods/picnic_cel.svg")
+			toy_basket.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+			toy_basket.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			toy_basket.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			add_child(toy_basket)
 		for i in 3:
 			var button=UI.button("",choose_prop.bind(i),Color("fff6e4"))
 			button.icon=preload("res://assets/manga/ui/lantern.svg") if event_id=="Lanterns" else [preload("res://assets/manga/ui/festival_shell_pink.svg"),preload("res://assets/manga/ui/beach_shell.svg"),preload("res://assets/manga/ui/festival_shell_spiral.svg")][i]
+			if event_id=="Tidy":
+				button.icon=Goods.picture(["Toy","TugRope","PlushToy"][i])
+				var stored=TextureRect.new()
+				stored.texture=button.icon
+				stored.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+				stored.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				stored.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				toy_basket.add_child(stored)
+				collected_toys.append(stored)
 			button.expand_icon=true
 			button.add_theme_constant_override("icon_max_width",68)
 			button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			for style in ["normal","hover","pressed","disabled","focus"]: button.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 			button.tooltip_text=("Lantern " if event_id=="Lanterns" else "Shell ")+str(i+1)
+			if event_id=="Tidy": button.tooltip_text=["Collect the ball","Find the rope toy","Gather the plush toy"][i]
+			button.accessibility_name=button.tooltip_text
 			button.custom_minimum_size=Vector2(80,84)
 			add_child(button)
 			targets.append(button)
@@ -155,7 +175,7 @@ func refresh() -> void:
 			choices.add_child(button)
 	for i in targets.size():
 		targets[i].disabled=done or i<state.step
-		targets[i].visible=event_id!="Shells" or i>=state.step
+		targets[i].visible=event_id not in ["Shells","Tidy"] or i>=state.step
 		targets[i].modulate=Color("f4d684") if i<state.step else Color.WHITE
 	for buddy in buddies:
 		buddy.texture=Art.PUPPIES[buddy.get_meta("breed")]
@@ -163,6 +183,7 @@ func refresh() -> void:
 		buddy.offset=Vector2(0,-buddy.texture.get_height()*.5)
 		buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
 	for i in picnic_props.size(): picnic_props[i].visible=i<state.step
+	for i in collected_toys.size(): collected_toys[i].visible=i<state.step
 	arrange.call_deferred()
 	queue_redraw()
 
@@ -193,6 +214,13 @@ func arrange() -> void:
 		if phase!="racing": buddies[i].position=Vector2(340+i*600,600) if event_id!="Run" else Vector2(390,535+i*80)
 		var height=buddies[i].region_rect.size.y if buddies[i].region_enabled else buddies[i].texture.get_height()
 		buddies[i].scale=Vector2.ONE*(145.0/height)*(1.6 if portrait else 1.0)
+	if is_instance_valid(toy_basket):
+		var width_px=minf(size.x*.19,130)
+		toy_basket.size=Vector2(width_px,width_px*.85)
+		toy_basket.position=Vector2(size.x-safe.right-width_px,clampf(size.y*.61,speaker_card.get_rect().end.y+8,size.y-safe.bottom-toy_basket.size.y))
+		for i in collected_toys.size():
+			collected_toys[i].size=Vector2.ONE*width_px*.34
+			collected_toys[i].position=Vector2(width_px*(.12+i*.21),width_px*(.27-.06*(i%2)))
 	queue_redraw()
 
 func choose_prop(index: int) -> void:
@@ -254,7 +282,10 @@ func begin_performance() -> void:
 	elapsed=0
 	var dog=host.habitat.puppy
 	dog.target=dog.position
-	if event_id=="Tricks":
+	if event_id=="Tidy":
+		dog.show_action_item(targets[state.step].icon,"Find",1.1)
+		dog.begin_expression("Sniff",1.1)
+	elif event_id=="Tricks":
 		if state.step==0: dog.begin_expression("Tilt",1.1)
 		else:
 			dog.trick_command="Paw" if state.step==1 else "Bow"

@@ -29,14 +29,14 @@ func run():
 	legacy.erase("festivals")
 	legacy.erase("memories")
 	check(IslandLife.valid(legacy),"Existing saves accept the optional festival and memory fields")
-	check(IslandLife.normalized(legacy).festivals.size()==5,"Older saves receive all five gatherings")
+	check(IslandLife.normalized(legacy).festivals.size()==IslandFestivals.EVENTS.size(),"Older saves receive every gathering")
 	check(not IslandFestivals.valid({"Run":{"step":4}}),"Impossible progress cannot enter saved events")
 	check(not IslandFestivals.valid({"Run":{"step":1,"score":2}}),"Festival score cannot exceed completed steps")
 	check(not IslandFestivals.valid({"Run":{"step":3}}),"A completed event needs a saved reward date")
 	check(not IslandMemories.valid({"unknown":"2026-11-17"}),"Unknown memories cannot enter the save")
 	var rotation={}
-	for day in ["2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05"]: rotation[IslandFestivals.featured(day)]=true
-	check(rotation.size()==5,"The featured gathering rotates through all five events")
+	for day in ["2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06"]: rotation[IslandFestivals.featured(day)]=true
+	check(rotation.size()==IslandFestivals.EVENTS.size(),"The featured gathering rotates through every event")
 	for id in IslandFestivals.EVENTS:
 		IslandFestivals.begin(game,id)
 		check(not IslandFestivals.advance(game,id,2).ok,"Out-of-order event steps cannot grant progress")

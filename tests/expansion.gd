@@ -17,7 +17,9 @@ func parcel_button(main: Node, person: String) -> Button:
 	main.show_page(place)
 	await process_frame
 	var hub = main.body.get_child(0)
-	var plans := visible_button(hub, hub.plans_title(place))
+	var direct := visible_button(hub,"Deliver parcel")
+	if direct!=null: return direct
+	var plans := visible_button(hub, "Club events & stories" if person=="Nora" else hub.plans_title(place))
 	if plans == null:
 		return null
 	plans.pressed.emit()

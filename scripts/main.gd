@@ -45,6 +45,7 @@ var message_card: PanelContainer
 var activity_origin = "Park"
 var needs_card: PanelContainer
 var page_label: Label
+var header_space: Control
 var page = "Home"
 var health_badge: Button
 var age_label: Label
@@ -121,7 +122,7 @@ func _ready() -> void:
 	health_badge.add_theme_font_size_override("font_size", 20)
 	health_badge.visible = false
 	identity_col.add_child(health_badge)
-	var header_space = Control.new()
+	header_space = Control.new()
 	header_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header_space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(header_space)
@@ -172,6 +173,7 @@ func _ready() -> void:
 	camera_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	page_label = UI.label("", 26, UI.TEAL)
 	page_label.visible = false
+	page_label.visibility_changed.connect(arrange_header_space)
 	page_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	page_label.add_theme_color_override("font_color", UI.INK)
 	page_label.add_theme_color_override("font_outline_color", Color("fff6e5"))
@@ -320,11 +322,15 @@ func _ready() -> void:
 	resized.connect(func(): arrange_screen.call_deferred())
 	arrange_screen.call_deferred()
 
+func arrange_header_space() -> void:
+	header_space.visible=size.x>=size.y or not page_label.visible
+
 func arrange_screen() -> void:
 	if not is_instance_valid(menu_button) or not is_instance_valid(action_dock): return
 	var safe = UI.safe_insets(20)
 	for edge in safe: hud.add_theme_constant_override("margin_"+edge,safe[edge])
 	var portrait = size.y>size.x
+	arrange_header_space()
 	if page.begins_with("Festival:"):
 		back_button.text="‹ Festivals" if portrait else "‹ Back to Festivals"
 		back_button.custom_minimum_size.x=150 if portrait else 190

@@ -22,6 +22,8 @@ var pickup_spot = Vector2.ZERO
 var release_from = Vector2.ZERO
 var drop_spot = Vector2.ZERO
 var good_throw = false
+var rolling = false
+var halfway_roll = false
 var outing_variant = 0
 var sweet_zone: ColorRect
 var companion: Sprite2D
@@ -108,10 +110,11 @@ func _process(delta: float) -> void:
 	match leg:
 		"out":
 			var flight = clampf(leg_clock/0.65,0,1)
-			habitat.ball.position = landing if Game.reduce_motion else launch.lerp(landing,flight)+Vector2(0,-sin(flight*PI)*65)
+			habitat.ball.position = landing if Game.reduce_motion else launch.lerp(landing,flight)+Vector2(0,0 if rolling else -sin(flight*PI)*65)
 			habitat.ball.rotation = 0 if Game.reduce_motion else flight*TAU
 			if arrived and flight>=1:
 				dog.sprite.flip_h = landing.x<dog.position.x
+				dog.pickup_frame=5
 				dog.fetch_mouth_down = true
 				leg = "pickup"
 				leg_clock = 0
@@ -122,17 +125,20 @@ func _process(delta: float) -> void:
 					status.text="Lovely catch! Coming back to you."
 				else: Sound.play_effect("play",-27)
 		"pickup":
+			dog.pickup_frame=5 if leg_clock<0.10 else (6 if leg_clock<0.30 else 7)
 			var grip = float(leg_clock>=0.24) if Game.reduce_motion else smoothstep(0.12,0.36,leg_clock)
 			habitat.ball.position = landing.lerp(dog.fetch_muzzle(),grip)
 			if leg_clock>=0.4: start_run(WalkArea.SPAWNS.Park,true)
 		"return":
 			habitat.ball.position = dog.fetch_muzzle()
 			if arrived:
+				if halfway_roll: status.text=Game.personalize("Mochi looks back and nudges the ball your way.")
 				release_from = habitat.ball.position
+				dog.pickup_frame=6
 				dog.fetch_mouth_down = true
 				leg = "drop"
 				leg_clock = 0
-				drop_spot = dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
+				drop_spot = WalkArea.SPAWNS.Park if halfway_roll else dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
 		"drop":
 			var muzzle = dog.fetch_muzzle()
 			if Game.reduce_motion:
@@ -196,6 +202,8 @@ func update_companion(delta: float) -> void:
 		companion.scale=Vector2.ONE*(150.0/companion.texture.get_height())
 
 func start_run(finish: Vector2, returning: bool = false) -> void:
+	halfway_roll=returning and not rolling and outing_variant==2 and rounds==1
+	if halfway_roll: finish=habitat.puppy.position.lerp(finish,.58)
 	run_points = running_path(habitat.puppy.position,finish,returning)
 	habitat.puppy.fetch_running = true
 	habitat.puppy.fetch_mouth_down = false
@@ -205,18 +213,26 @@ func start_run(finish: Vector2, returning: bool = false) -> void:
 	leg_clock = 0.0
 	habitat.puppy.expression_time=0
 
+func roll_invitation_ball() -> void:
+	if rounds!=0 or busy or complete: return
+	rolling=true
+	habitat.ball.position=habitat.puppy.position+Vector2(38,-8)
+	habitat.ball.show()
+	_throw()
+
 func _throw() -> void:
 	if busy or complete:
 		return
 	busy = true
 	throw_button.disabled = true
-	var good = absf(bar.value - target_center()) <= profile.radius
+	var good = rolling or absf(bar.value - target_center()) <= profile.radius
 	good_throw=good
 	if good:
 		score += 1
 	rounds += 1
 	progress.text = "Bringing back throw %d of 3" % rounds
 	status.text = Game.personalize("Great throw! Go, Mochi!" if good else "A little wobbly, but Mochi is on it!")
+	if rolling: status.text=Game.personalize("Mochi chases your roll!")
 	launch = habitat.ball.position if habitat.ball.visible else habitat.puppy.position+Vector2(0,-85)
 	habitat.ball.scale = Vector2.ONE*clampf(habitat.puppy.awake_height()*0.16,26.0,42.0)/habitat.ball.texture.get_width()
 	habitat.ball.visible = true
@@ -227,6 +243,8 @@ func _throw() -> void:
 	start_run(pickup_spot)
 
 func finish_throw() -> void:
+	rolling=false
+	halfway_roll=false
 	Game.checkpoint_outing(rounds, score)
 	leg = ""
 	run_points.clear()
@@ -238,7 +256,7 @@ func finish_throw() -> void:
 		finish_fetch()
 	else:
 		progress.text = "Throw %d of 3" % (rounds + 1)
-		status.text = throw_hint()
+		status.text = "Ben: Tap Throw when the marker reaches green." if rounds==1 and Game.fetches==0 else throw_hint()
 	busy = false
 	throw_button.disabled = false
 

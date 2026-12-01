@@ -63,6 +63,17 @@ func _ready() -> void:
    var art_size=portrait.texture.get_size()
    var speaker_width=minf(size.x*.25,size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-260)
    portrait.size=art_size*minf(maxf(76,speaker_width)/art_size.x,clampf(size.y*.20,190,270)/art_size.y)
+   var scene_width=size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-20
+   if scene_width<335:
+    var speech_width=maxf(80,scene_width)
+    bubble.custom_minimum_size.x=speech_width
+    bubble.position=Vector2(edges.left,edges.top+90)
+    bubble.size=Vector2(speech_width,bubble.get_combined_minimum_size().y)
+    portrait.size=art_size*minf(scene_width*.78/art_size.x,maxf(1,size.y*.64-bubble.get_rect().end.y-12)/art_size.y)
+    portrait.position=Vector2(edges.left,bubble.get_rect().end.y+10)
+    tail.rotation=0
+    tail.position=Vector2(speech_width*.28,bubble.size.y-2)
+    return
    var speaker_left: float=edges.left
    if scene_style=="Shop":
     var available=size.x-edges.right-BeachStyle.column_width(size,edges)-32-portrait.size.x-230
