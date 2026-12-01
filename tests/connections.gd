@@ -40,6 +40,18 @@ func run() -> void:
 	check(IslandLife.valid(legacy) and IslandLife.normalized(legacy).connections==IslandConnections.fresh(),"Older progress migrates to an empty bond and mystery without losing anything")
 	for bad in [{"shared":INF},{"mystery":6},{"offers":4},{"invitation":"Pet"},{"arrivals":{"Unknown":1}},{"arrivals":{"Nora":-1}},{"mystery":5},{"offer_day":23},{"offers":1}]:
 		check(not IslandConnections.valid(bad),"Malformed connection state is rejected")
+	check(not IslandConnections.offer(game,true),"A new dog cannot reminisce about an outing it never played")
+	IslandMemories.unlock(game,"first_catch")
+	check(IslandConnections.offer(game,true) and game.life.connections.invitation=="Park catch","A good catch can inspire another game on a later visit")
+	check(game.save_game(),"A remembered outing can be saved")
+	game.load_game()
+	check(IslandConnections.respond(game,true).page=="Fetch","A remembered catch opens the real Fetch game after reloading")
+	check(not IslandConnections.offer(game,true),"The dog remembers offering already today")
+	game.life.connections.recall_day="2000-01-01"
+	game.life.moments.shell=true
+	check(IslandConnections.offer(game,true) and IslandConnections.respond(game,false).page.is_empty(),"A remembered outing can be skipped")
+	check(game.life.connections.last_recall=="Pearl shell","The dog recalls a different shared experience when both are available")
+	game.life=IslandLife.fresh()
 	check(IslandConnections.offer(game),"A healthy dog can offer a little invitation")
 	var waiting: Dictionary = game.life.connections.duplicate(true)
 	check(not IslandConnections.offer(game) and game.life.connections==waiting,"An unanswered invitation cannot be replaced or duplicated")
@@ -185,6 +197,20 @@ func run() -> void:
 	main.dog_invitation._process(0.016)
 	check(not main.dog_invitation.visible,"Invitations never cover photo mode")
 	main.close_photo_mode()
+	game.life.connections.invitation=""
+	game.life.connections.offer_day=""
+	game.life.surprises.day=IslandLife.today()
+	game.life.surprises.kind=""
+	game.life.toy=""
+	IslandMemories.unlock(game,"first_catch")
+	game.record_return(7200)
+	main.greet_at_home()
+	var returning_dog=main.habitat.puppy
+	returning_dog._process(4)
+	main.dog_invitation._process(7)
+	check(main.dog_invitation.visible and main.dog_invitation.join_button.text=="Play fetch" and returning_dog.expression_kind=="Bow","A returning dog offers its remembered game with a play bow even without a purchased toy")
+	main.dog_invitation.join_button.pressed.emit()
+	check(main.page=="Fetch" and main.activity_origin=="Home","The remembered invitation starts Fetch and leads back home")
 	game.set_process(false)
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720)]:
 		var viewport = SubViewport.new()

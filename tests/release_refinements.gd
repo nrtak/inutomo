@@ -112,7 +112,7 @@ func run():
 			check(pin.size.y>=44,"Building signs retain a comfortable touch target")
 			var sign: Control=map.signs[place]
 			check(sign.size.y<map.map_rect.size.y*.07,"Signs fit into the painted scenery rather than covering buildings")
-			check((pin.position+pin.size*.5).distance_to(map.map_rect.position+map.SIGN_POINTS[place]*map.map_rect.size)<1,"Every sign remains attached to its building or path when the map pans")
+			check((pin.position+pin.size*.5).distance_to(map.map_rect.position+map.sign_points[place]*map.map_rect.size)<1,"Every sign remains attached to its building or path when the map pans")
 		var click=InputEventMouseButton.new()
 		click.button_index=MOUSE_BUTTON_LEFT
 		click.position=map.landmark_rect("Shop").get_center()

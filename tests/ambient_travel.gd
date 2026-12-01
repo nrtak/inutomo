@@ -30,6 +30,9 @@ func run():
  for origin in map.PLACES:
   for destination in map.PLACES:
    var path = script.route_between(origin,destination)
+   var upright=script.route_between(origin,destination,map.PortraitIsland.PATH_LINKS)
+   check(not upright.is_empty(),"Every portrait destination has a connected path")
+   for stop in upright: check(map.PortraitIsland.FEET.has(stop),"Portrait routes only visit mapped footsteps")
    check(not path.is_empty(),"Every map destination has a connected land route")
    for i in range(1,path.size()):
     check([path[i-1],path[i]] in map.PATH_LINKS or [path[i],path[i-1]] in map.PATH_LINKS,"Travel follows explicit paths instead of crossing the island directly")

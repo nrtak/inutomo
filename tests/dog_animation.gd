@@ -213,6 +213,15 @@ func run():
 			dog._process(1.0/60)
 			views[dog.run_view] = true
 			legs[fetch.leg]=true
+			if fetch.leg=="handoff":
+				fetch._process(3)
+				check(fetch.leg=="handoff" and not fetch.throw_button.disabled,"The dog waits with the ball until the player takes it")
+				var tap=InputEventMouseButton.new()
+				tap.button_index=MOUSE_BUTTON_LEFT
+				tap.pressed=true
+				tap.position=fetch.habitat.get_global_transform().affine_inverse()*fetch.habitat.ball.global_position
+				check(fetch.take_ball_at_muzzle(tap),"Tapping the ball begins the handoff")
+				legs[fetch.leg]=true
 			if fetch.leg=="pickup": check(dog.fetch_mouth_down and dog.position.distance_to(fetch.pickup_spot)<2,"The dog lowers its muzzle on reaching the ball")
 			if fetch.leg=="drop": check(dog.position.distance_to(WalkArea.SPAWNS.Park)<2 and fetch.throw_button.disabled,"The next throw waits for the handoff")
 			check(WalkArea.walkable(dog.walk_area,dog.active_barriers(),dog.position),"Fetch follows safe ground")

@@ -36,12 +36,12 @@ func _ready() -> void:
  var content = UI.column(4)
  content.mouse_filter = Control.MOUSE_FILTER_IGNORE
  bubble.add_child(content)
- content.add_child(UI.label(character_name, 24, BeachStyle.INK))
+ content.add_child(UI.label(character_name, 25, Color("306863")))
  var speech = UI.hint_label(text, 22)
  content.add_child(speech)
  var tail = Polygon2D.new()
  tail.polygon = PackedVector2Array([Vector2(0,0),Vector2(-22,22),Vector2(35,0)])
- tail.color = Color("fff6e5")
+ tail.color = style.bg_color
  bubble.add_child(tail)
  if not scene_style.is_empty():
   var contour = Line2D.new()
@@ -61,9 +61,24 @@ func _ready() -> void:
     portrait.set_process(true)
   if size.y>size.x:
    var art_size=portrait.texture.get_size()
-   var speaker_width=minf(size.x*.25,size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-260)
-   portrait.size=art_size*minf(maxf(76,speaker_width)/art_size.x,clampf(size.y*.20,190,270)/art_size.y)
    var scene_width=size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-20
+   var top=edges.top+88
+   if scene_style in Art.ROOM_PORTRAITS:
+    var counter=Art.room_counter(scene_style,size)
+    var usable=size.x-edges.left-edges.right
+    var scale_factor=minf(usable*.50/art_size.x,maxf(1,counter.y-top)/art_size.y)
+    portrait.size=art_size*scale_factor
+    portrait.position=Vector2(clampf(counter.x-portrait.size.x*.5,edges.left,edges.left+usable*.50-portrait.size.x),counter.y-portrait.size.y)
+    var left=portrait.get_rect().end.x+12
+    var width=minf(370,size.x-edges.right-left)
+    bubble.custom_minimum_size.x=width
+    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+    bubble.position=Vector2(left,maxf(top,portrait.position.y+portrait.size.y*.22-bubble.size.y*.45))
+    tail.rotation=PI*.5
+    tail.position=Vector2(2,bubble.size.y*.45)
+    return
+   var baseline=size.y*.54
+   var gap=12.0
    if scene_width<335:
     var speech_width=maxf(80,scene_width)
     bubble.custom_minimum_size.x=speech_width
@@ -74,23 +89,15 @@ func _ready() -> void:
     tail.rotation=0
     tail.position=Vector2(speech_width*.28,bubble.size.y-2)
     return
+   var speaker_width=minf(scene_width*.57,scene_width-gap-194)
+   portrait.size=art_size*minf(speaker_width/art_size.x,maxf(1,baseline-top)/art_size.y)
    var speaker_left: float=edges.left
-   if scene_style=="Shop":
-    var available=size.x-edges.right-BeachStyle.column_width(size,edges)-32-portrait.size.x-230
-    speaker_left=clampf(Art.shop_counter(size).x,edges.left,maxf(edges.left,available))
-   var left=speaker_left+portrait.size.x+16
-   var width=size.x-edges.right-BeachStyle.column_width(size,edges)-16-left
-   width=minf(360,width)
+   var left=speaker_left+portrait.size.x+gap
+   var width=minf(360,edges.left+scene_width-left)
    bubble.custom_minimum_size.x=width
-   bubble.position=Vector2(left,edges.top+92)
    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-   portrait.position=Vector2(edges.left,bubble.position.y+maxf(0,bubble.size.y*.4-portrait.size.y*.23))
-   if scene_style=="Shop":
-    portrait.position=Vector2(speaker_left,Art.shop_counter(size).y-portrait.size.y)
-    bubble.position.y=maxf(edges.top+92,portrait.position.y+portrait.size.y*.23-bubble.size.y*.4)
-   elif scene_style=="Beach":
-    portrait.position.y=size.y*.565-portrait.size.y
-    bubble.position.y=portrait.position.y+portrait.size.y*.23-bubble.size.y*.4
+   portrait.position=Vector2(speaker_left,baseline-portrait.size.y)
+   bubble.position=Vector2(left,maxf(top,portrait.position.y+portrait.size.y*.23-bubble.size.y*.4))
    tail.rotation=PI*.5
    tail.position=Vector2(2,bubble.size.y*.4)
    return

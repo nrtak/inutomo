@@ -9,11 +9,19 @@ const HOME = preload("res://assets/manga/backgrounds/home_anime.png")
 const HOME_PORTRAIT = preload("res://assets/manga/backgrounds/home_portrait.png")
 const SHOP_PORTRAIT = preload("res://assets/manga/backgrounds/shop_portrait.png")
 
-# The back edge of the illustrated counter, in the portrait artwork's coordinates.
-static func shop_counter(view: Vector2) -> Vector2:
-	var source = SHOP_PORTRAIT.get_size()
+const ROOM_PORTRAITS = {
+	"Shop": SHOP_PORTRAIT,
+	"Vet Clinic": preload("res://assets/manga/backgrounds/clinic_portrait.webp"),
+	"Puppy Club": preload("res://assets/manga/backgrounds/club_portrait.webp"),
+	"Keeper’s Cottage": preload("res://assets/manga/backgrounds/cottage_portrait.webp"),
+	"Lighthouse Room": preload("res://assets/manga/backgrounds/lookout_portrait.webp")
+}
+const COUNTER_HEIGHTS = {"Shop": .385, "Vet Clinic": .404, "Puppy Club": .404, "Keeper’s Cottage": .405, "Lighthouse Room": .426}
+
+static func room_counter(place: String, view: Vector2) -> Vector2:
+	var source: Vector2 = ROOM_PORTRAITS[place].get_size()
 	var drawn = source * maxf(view.x/source.x, view.y/source.y)
-	return (view-drawn)*0.5 + drawn*Vector2(0.22, 0.385)
+	return (view-drawn)*.5 + drawn*Vector2(.25, COUNTER_HEIGHTS[place])
 
 const PARK = preload("res://assets/manga/backgrounds/park_anime.png")
 const BEACH = preload("res://assets/manga/backgrounds/beach_anime.png")

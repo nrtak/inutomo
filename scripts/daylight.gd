@@ -19,8 +19,13 @@ var location_materials: Dictionary = {}
 var current_weather = ""
 var weather_clock = 0.0
 var weather_transition: Tween
-const SKY_HEIGHTS = {"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
+const SKY_HEIGHTS = {"Island Portrait":0.14,"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
 const MOTION = {
+ "Vet Clinic Portrait":[Vector4(.77,.218,.19,.032)],
+ "Puppy Club Portrait":[Vector4(.70,.269,.24,.035)],
+ "Keeper’s Cottage Portrait":[Vector4(.67,.215,.26,.044)],
+ "Lighthouse Room Portrait":[Vector4(.64,.269,.29,.046)],
+ "Island Portrait":[Vector4(.35,.895,.33,.087),Vector4.ZERO,Vector4.ZERO,Vector4(.142,.278,.042,.05),Vector4(.09,.484,.046,.049),Vector4(.144,.63,.048,.055),Vector4(.496,.452,.053,.047)],
  "Beach Portrait":[Vector4(.15,.425,.84,.077)],
  "Home Portrait":[Vector4(.16,.474,.64,.058)],
  "Shop Portrait":[Vector4(.65,.237,.22,.030)],
@@ -44,6 +49,7 @@ const MOTION = {
 }
 # Treetop-only masks: no flowers, ground cover, bushes, or indoor plants.
 const TREE_TOPS = {
+ "Island Portrait":[Vector4(.085,.139,.17,.052),Vector4(.716,.106,.079,.022)],
  "Beach Portrait":[Vector4(0,0,.25,.17),Vector4.ZERO],
  "Home Portrait":[Vector4.ZERO,Vector4(.76,0,.24,.13)],
  "Shop Portrait":[Vector4(.58,.115,.14,.062),Vector4(.84,.113,.11,.058)],
@@ -65,6 +71,11 @@ const TREE_TOPS = {
  "Lighthouse":[Vector4(0.0,0.0,0.30,0.25),Vector4(0.92,0.12,0.08,0.15)]
 }
 const LIGHTS = {
+	"Vet Clinic Portrait":[Vector4(.24,.36,.40,.27),Vector4(.55,.72,.46,.23),Vector4.ZERO,Vector4.ZERO],
+	"Puppy Club Portrait":[Vector4(.25,.34,.40,.28),Vector4(.52,.72,.46,.21),Vector4.ZERO,Vector4.ZERO],
+	"Keeper’s Cottage Portrait":[Vector4(.052,.36,.07,.08),Vector4(.24,.41,.36,.28),Vector4(.53,.74,.46,.22),Vector4.ZERO],
+	"Lighthouse Room Portrait":[Vector4(.95,.044,.16,.15),Vector4(.25,.39,.37,.26),Vector4(.52,.70,.46,.23),Vector4.ZERO],
+	"Island Portrait":[Vector4(.846,.096,.038,.022),Vector4(.35,.225,.058,.037),Vector4(.644,.332,.055,.036),Vector4(.734,.635,.05,.035)],
 	"Beach Portrait":[Vector4(.042,.487,.045,.04),Vector4(.15,.58,.26,.15),Vector4.ZERO,Vector4.ZERO],
 	"Home Portrait":[Vector4(.896,.548,.073,.05),Vector4(.81,.663,.22,.12),Vector4.ZERO,Vector4.ZERO],
 	"Shop Portrait":[Vector4(.30,.32,.36,.25),Vector4(.76,.35,.22,.14),Vector4(.52,.73,.47,.22),Vector4.ZERO],

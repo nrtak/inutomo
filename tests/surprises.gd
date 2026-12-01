@@ -241,6 +241,7 @@ func run():
 		fetch._throw()
 		for frame in 600:
 			if not fetch.busy: break
+			if fetch.leg=="handoff": fetch.throw_button.pressed.emit()
 			fetch._process(1.0/60)
 			dog._process(1.0/60)
 	check(fetch.complete and game.life.surprises.kind.is_empty() and game.life.surprises.history.Pippin=="Fetch","Finishing Buddy Fetch completes the visit and remembers the shared game")

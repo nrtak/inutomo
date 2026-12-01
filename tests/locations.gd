@@ -139,8 +139,19 @@ func run() -> void:
 				break
 		await process_frame
 	main.show_page("Vet Clinic")
+	var save_path = game.storage_path
+	game.storage_path = "user://unavailable_clinic_storage/save.json"
+	check(not game.save_game(), "The clinic check simulates an unavailable save destination")
+	main._process(0)
 	main.body.get_child(0).checkup()
 	check(is_instance_valid(main.resident_overlay), "Leah opens in a framed dialogue")
+	check(not main.notice_overlay.visible, "A save warning leaves Leah's conversation readable")
+	main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
+	check(main.notice_overlay.visible, "An unresolved save warning returns after closing the checkup")
+	game.storage_path = save_path
+	check(game.save_game(), "Progress can be saved when storage returns")
+	main._process(0)
+	check(not is_instance_valid(main.notice_overlay), "A successful save clears the warning")
 	main.queue_free()
 	await process_frame
 	await process_frame

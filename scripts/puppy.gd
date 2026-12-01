@@ -55,6 +55,7 @@ var carrying_toy = false
 var contact_frame = 0
 var pickup_frame = 6
 var arrival_frame = -1
+var offers_fetch = false
 var arrival_offset = 0.0
 const CONTACT_BARE = preload("res://assets/manga/puppies/shiba_interaction_bare.png")
 const CONTACT_DRESSED = preload("res://assets/manga/puppies/shiba_interaction_dressed.png")
@@ -95,6 +96,7 @@ var attention_time = 0.0
 var attention_left = false
 var celebration_time = 0.0
 var displayed_size = Vector2.ZERO
+var widest_travel_ratio = 1.0
 var action_item: Sprite2D
 var action_item_time=0.0
 var action_item_duration=0.0
@@ -160,10 +162,12 @@ func set_pose(asleep: bool) -> void:
 	if asleep:
 		base_scale = (lerpf(200, 290, growth) if Game.is_puppy() else Art.sleeping_width(Game.breed)) / visible_size.x
 	else:
-		base_scale = awake_height() / visible_size.y
+		base_scale = travel_height() / visible_size.y
 	sprite.scale = Vector2.ONE * base_scale
 	if unified:
 		base_scale = minf(portrait_width/visible_size.x,portrait_height/visible_size.y)
+		if offers_fetch and not asleep:
+			base_scale = invitation_height()/visible_size.y
 		sprite.scale = Vector2.ONE*base_scale
 		shadow.scale = Vector2(visible_size.x*base_scale/140.0,0.8)
 		shadow.modulate = Color("b39b81")
@@ -171,8 +175,7 @@ func set_pose(asleep: bool) -> void:
 
 func fit_screen_width() -> void:
 	if is_inf(screen_width_limit) or not is_instance_valid(sprite) or sprite.texture==null: return
-	var width=screen_width_limit/maxf(.01,scale.x) if include_actor_scale_in_width_limit else screen_width_limit
-	base_scale=minf(base_scale,width/maxf(1,sprite.get_rect().size.x))
+	base_scale=minf(base_scale,available_sprite_width()/maxf(1,sprite.get_rect().size.x))
 	sprite.scale=Vector2.ONE*base_scale
 
 func request_move(point: Vector2) -> void:
@@ -197,8 +200,17 @@ func wake_briefly() -> void:
 
 func awake_height() -> float:
 	var height = lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
-	# Home's closer camera uses perspective so taller dogs stay below the HUD.
-	return minf(height,maxf(120,position.y-home_headroom)) if home_interactions else height
+	# Reserve headroom at the back of the floor for the whole walk.
+	return minf(height,maxf(120,bounds.position.y-home_headroom)) if home_interactions else height
+
+func travel_height() -> float:
+	return minf(awake_height(),available_sprite_width()/widest_travel_ratio)
+
+func available_sprite_width() -> float:
+	return screen_width_limit/maxf(.01,scale.x) if include_actor_scale_in_width_limit else screen_width_limit
+
+func invitation_height() -> float:
+	return minf(portrait_height,portrait_width/widest_travel_ratio) if presentation_style=="Beach" else travel_height()
 
 func begin_expression(kind: String, duration: float = 2.0) -> bool:
 	if Game.resting or PuppyHealth.unwell(Game) or (Game.is_puppy() and napping) or not pending_decor_action.is_empty(): return false
@@ -371,13 +383,14 @@ func _process(delta: float) -> void:
 	update_action_item(delta)
 	var target_size=sprite.get_rect().size*sprite.scale
 	var welcome_stride = welcome_duration>0 and expression_time>0 and sprite.region_enabled
-	if displayed_size==Vector2.ZERO or Game.reduce_motion or controlled or welcome_stride or not illustrated_pose.is_empty():
+	var walking=sprite.texture==walk_texture or returning_ball or carrying_toy
+	if displayed_size==Vector2.ZERO or Game.reduce_motion or controlled or walking or welcome_stride or not illustrated_pose.is_empty():
 		displayed_size=target_size
 	else:
-		displayed_size=displayed_size.lerp(target_size,1.0-exp(-delta*24.0))
-		var width_limit=screen_width_limit if not is_inf(screen_width_limit) else displayed_size.x
-		displayed_size.x=minf(displayed_size.x,width_limit)
-		sprite.scale*=Vector2(displayed_size.x/maxf(1,target_size.x),displayed_size.y/maxf(1,target_size.y))
+		var eased_height=lerpf(displayed_size.y,target_size.y,1.0-exp(-delta*24.0))
+		var factor=minf(eased_height/maxf(1,target_size.y),available_sprite_width()/maxf(1,target_size.x))
+		sprite.scale*=factor
+		displayed_size=target_size*factor
 	attention_time=maxf(0,attention_time-delta)
 	if attention_time>0 and not Game.resting and not napping and move_speed<1 and (reaction_time<=0 or reaction_kind not in ["Feed","Pet","Play"]) and trick_command.is_empty():
 		sprite.flip_h=attention_left
@@ -391,7 +404,7 @@ func show_action_item(texture: Texture2D, kind: String = "Find", seconds: float 
 	action_item_kind=kind
 	action_item_duration=seconds
 	action_item_time=seconds
-	if kind=="Find":
+	if kind in ["Find","Memory"]:
 		target=position
 		motion_velocity=Vector2.ZERO
 		begin_expression("Sniff",0.9)
@@ -426,7 +439,7 @@ func update_action_item(delta: float) -> void:
 			action_item.position=Vector2(width*.36,-object_size*.4-(0 if Game.reduce_motion else absf(sin(elapsed*4))*height*.12))
 		_:
 			action_item.position=Vector2(width*.40,-object_size*.35)
-			if previous>action_item_duration-1 and action_item_time<=action_item_duration-1: celebrate_success()
+			if action_item_kind=="Find" and previous>action_item_duration-1 and action_item_time<=action_item_duration-1: celebrate_success()
 
 func notice_point(point: Vector2) -> void:
 	if Game.resting or napping or PuppyHealth.unwell(Game): return
@@ -451,7 +464,7 @@ func _animate(delta: float) -> void:
 		prepare_walk_frames()
 	if location_portrait and arrival_frame>=0 and not Game.resting and not Game.reduce_motion and Game.breed=="Shiba Inu":
 		sprite.flip_h=false
-		show_contact_frame(arrival_frame,minf(portrait_height,portrait_width)*.83 if presentation_style=="Beach" else awake_height())
+		show_contact_frame(arrival_frame,invitation_height())
 		sprite.position.x=arrival_offset/maxf(.01,scale.x)
 		return
 	if expression_time>0:
@@ -464,7 +477,7 @@ func _animate(delta: float) -> void:
 	if controlled and fetch_mouth_down:
 		var facing_left = sprite.flip_h
 		if Game.breed=="Shiba Inu":
-			show_contact_frame(pickup_frame,awake_height()*fetch_perspective())
+			show_contact_frame(pickup_frame,travel_height())
 		else:
 			show_reaction_pose("Sniff")
 		sprite.flip_h = facing_left
@@ -755,8 +768,18 @@ func prepare_walk_frames() -> void:
 	dressed_walk = outfit_equipped()
 	walk_texture = (Art.DRESSED_WALKS if dressed_walk else Art.WALKS)[Game.breed]
 	walk_frames.clear()
-	for bounds in (Art.DRESSED_WALK_DATA if dressed_walk else Art.WALK_DATA)[Game.breed].regions:
+	var standing: Texture2D=(Art.DRESSED_PUPPIES if dressed_walk else Art.PUPPIES)[Game.breed]
+	widest_travel_ratio=standing.get_size().aspect()
+	var walk: Dictionary=(Art.DRESSED_WALK_DATA if dressed_walk else Art.WALK_DATA)[Game.breed]
+	for bounds in walk.regions:
 		walk_frames.append(Rect2(bounds[0],bounds[1],bounds[2],bounds[3]))
+		widest_travel_ratio=maxf(widest_travel_ratio,bounds[2]/float(walk.height))
+	for angle in Art.RUN_DATA[Game.breed]["dressed" if dressed_walk else "bare"].values():
+		for box in angle.regions:
+			widest_travel_ratio=maxf(widest_travel_ratio,box[2]/float(angle.height))
+	if Game.breed=="Shiba Inu":
+		for frame in range(4,CONTACT_BOUNDS.size()):
+			widest_travel_ratio=maxf(widest_travel_ratio,CONTACT_BOUNDS[frame].size.x/CONTACT_GROUND_HEIGHT)
 
 func outfit_equipped() -> bool:
 	var accessory: String = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
@@ -764,6 +787,8 @@ func outfit_equipped() -> bool:
 
 func stride_length() -> float:
 	return 64.0 if Game.is_puppy() else (84.0 if Game.breed=="Dachshund" else 104.0)
+
+const CONTACT_GROUND_HEIGHT = 294.0
 
 func show_contact_frame(frame: int, height: float) -> void:
 	contact_frame=frame
@@ -779,7 +804,7 @@ func show_contact_frame(frame: int, height: float) -> void:
 		style_material.set_shader_parameter("bandana",Goods.ITEMS[accessory].color)
 		style_material.set_shader_parameter("recolor",true)
 		style_material.set_shader_parameter("sleeping_cutout",false)
-	base_scale=height/334.0
+	base_scale=height/(334.0 if frame<4 else CONTACT_GROUND_HEIGHT)
 	sprite.position=Vector2.ZERO
 	sprite.rotation=0
 	sprite.scale=Vector2.ONE*base_scale
@@ -787,7 +812,7 @@ func show_contact_frame(frame: int, height: float) -> void:
 
 func set_walk_pose() -> void:
 	if Game.breed=="Shiba Inu" and (returning_ball or carrying_toy):
-		show_contact_frame(8+int(fposmod(stride_distance/stride_length(),1.0)*4),awake_height()*fetch_perspective())
+		show_contact_frame(8+int(fposmod(stride_distance/stride_length(),1.0)*4),travel_height())
 		return
 	if fetch_running:
 		var direction = motion_velocity.normalized()
@@ -800,17 +825,14 @@ func set_walk_pose() -> void:
 	sprite.texture = walk_texture
 	sprite.region_enabled = true
 	sprite.region_rect = walk_frames[frame_index]
+	visible_size = sprite.region_rect.size
 	sprite.offset.y = -sprite.region_rect.size.y * 0.5
 	var data: Dictionary = (Art.DRESSED_WALK_DATA if dressed_walk else Art.WALK_DATA)[Game.breed]
 	var anchor: float = data.anchors[frame_index]
 	sprite.offset.x = (sprite.region_rect.size.x * 0.5 - anchor) * (-1 if sprite.flip_h else 1)
-	base_scale = awake_height() / float(data.height)
-	if fetch_running: base_scale *= fetch_perspective()
+	base_scale = travel_height() / float(data.height)
 	sprite.scale = Vector2.ONE * base_scale
 	fit_screen_width()
-
-func fetch_perspective() -> float:
-	return lerpf(0.93,1.04,clampf((position.y-505.0)/130.0,0,1))
 
 # Muzzle positions within the side and three-quarter gait frames.
 const FETCH_MUZZLES = {
@@ -840,7 +862,7 @@ func fetch_muzzle() -> Vector2:
 
 func set_run_pose(angle: String) -> void:
 	var frame = int(fmod(stride_distance/stride_length(),1.0)*4)
-	show_run_frame(angle,frame,awake_height()*fetch_perspective())
+	show_run_frame(angle,frame,travel_height())
 
 func show_run_frame(angle: String, frame: int, height: float) -> void:
 	var dressed = outfit_equipped()

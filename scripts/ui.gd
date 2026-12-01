@@ -113,9 +113,18 @@ static func column(gap: int = 12) -> VBoxContainer:
 	return v
 
 # Torso portraits at the screen edge, with a speech bubble above and beside them.
-static func conversation_body(parent: Control, texture: Texture2D, character_name: String) -> VBoxContainer:
+static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "") -> VBoxContainer:
 	texture = Art.daily_portrait(texture)
 	var safe = safe_insets(24)
+	var interior: TextureRect
+	if room in Art.ROOM_PORTRAITS:
+		interior = TextureRect.new()
+		interior.name = "ConversationInterior"
+		interior.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		interior.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		interior.texture = Art.ROOM_PORTRAITS[room]
+		parent.add_child(interior)
+		parent.get_node("/root/Daylight").apply_to(interior, room+" Portrait")
 	var stage = Control.new()
 	stage.name = "ConversationCharacter"
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,7 +150,13 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	var tail = Polygon2D.new()
 	tail.name = "SpeechTail"
 	tail.polygon = PackedVector2Array([Vector2(0, -3), Vector2(-24, 26), Vector2(44, -3)])
-	tail.color = Color("fffdf6")
+	tail.color = bubble_style.bg_color
+	var outline = Line2D.new()
+	outline.points = tail.polygon
+	outline.width = bubble_style.border_width_bottom
+	outline.default_color = bubble_style.border_color
+	outline.antialiased = true
+	tail.add_child(outline)
 	panel.add_child(tail)
 	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	panel.offset_right = -safe.right - 56
@@ -149,7 +164,15 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	parent.add_child(panel)
 	var content = column(8)
 	panel.add_child(content)
-	content.add_child(label(character_name, 29, TEAL))
+	var speaker = label(character_name, 29, Color("306863"))
+	if close_button:
+		var heading = HBoxContainer.new()
+		speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(speaker)
+		heading.add_child(close_button)
+		content.add_child(heading)
+	else:
+		content.add_child(speaker)
 	var arrange = func():
 		var edges=safe_insets(24)
 		for key in safe: safe[key]=edges[key]
@@ -157,14 +180,25 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		stage.offset_right=-safe.right
 		stage.offset_top=safe.top
 		var image_size = Vector2(cutout.get_size())
+		var baseline = stage.size.y
+		if interior:
+			interior.visible = stage.size.y>stage.size.x
+			if interior.visible:
+				var source = interior.texture.get_size()
+				var counter_height: float = Art.COUNTER_HEIGHTS[room]
+				var counter_y = parent.size.y*.84
+				var zoom = maxf(parent.size.x*2.16/source.x,counter_y/(source.y*counter_height))
+				interior.size = source*zoom
+				interior.position = Vector2(parent.size.x*.5-interior.size.x*.25,counter_y-interior.size.y*counter_height)
+				baseline = counter_y-stage.position.y
 		if stage.size.y>stage.size.x:
-			var width=minf(stage.size.x,600)
+			var width=minf(stage.size.x,690)
 			panel.offset_right=-safe.right-(stage.size.x-width)*.5
 			panel.offset_left=panel.offset_right-width
 			var height=panel.get_combined_minimum_size().y
-			var factor=minf(stage.size.x*.92/image_size.x,maxf(1,stage.size.y-safe.bottom-height-36)/image_size.y)
+			var factor=minf(stage.size.x/image_size.x,maxf(1,baseline-height-24)/image_size.y)
 			portrait.size=image_size*factor
-			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,stage.size.y-safe.bottom-portrait.size.y)
+			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,baseline-portrait.size.y)
 			panel.offset_bottom=stage.position.y+portrait.position.y-12
 			panel.offset_top=panel.offset_bottom-height
 			tail.position=Vector2(width*.52,panel.size.y)

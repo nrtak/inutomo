@@ -14,6 +14,7 @@ var unavailable: Label
 var choices: GridContainer
 var beach_scroll: ScrollContainer
 var beach_content: VBoxContainer
+var greeting_space: Control
 var talk_button: Button
 var plans_mode = false
 var secondary_store: VBoxContainer
@@ -29,6 +30,10 @@ func _ready() -> void:
  set_meta("screen_layout_manual",true)
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_theme_constant_override("separation", 8)
+ if location in Art.ROOM_PORTRAITS and not plans_mode:
+  greeting_space=Control.new()
+  greeting_space.mouse_filter=Control.MOUSE_FILTER_IGNORE
+  add_child(greeting_space)
  var spacer = Control.new()
  spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
  spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -186,9 +191,7 @@ func _ready() -> void:
     add_primary("Visit Ren", UI.place_icon("Keeper’s Cottage"),host.request_page.bind("Keeper’s Cottage"))
    add_choice("Island map", preload("res://assets/manga/ui/island.svg"), host.show_page.bind("Island"))
   "Lighthouse Room":
-   add_primary("The lighthouse story", UI.resident_icon(Art.REN), func(): host.show_resident(Art.REN,"Ren","Lighthouse keeper","Welcome to the observation room! The lens is safely behind its rail. That light has welcomed island families home for years. Enjoy the view with your little friend."))
-   add_choice("Take a keepsake photo", preload("res://assets/manga/ui/beach_camera.svg"),host.open_photo_mode, Color("f9d8e2"))
-   add_choice("Back to the lookout",UI.place_icon("Lighthouse"),host.request_page.bind("Lighthouse"))
+   add_primary("Take a keepsake photo", preload("res://assets/manga/ui/beach_camera.svg"),host.open_photo_mode, Color("f9d8e2"))
  if Game.life.welcome_day.started and not Game.life.welcome_day.celebrated:
   if location == "Shop" and not Game.life.welcome_day.treats:
    add_choice("Pack picnic treats", Goods.picture("Treat"), prepare_picnic, Color("fff0bd"))
@@ -238,6 +241,7 @@ func _ready() -> void:
 
 func add_invitation_ball() -> void:
  var greeting=host.world_host.get_node("LocationGreeting")
+ host.habitat.puppy.offers_fetch=true
  invitation_ball=TextureButton.new()
  invitation_ball.name="FetchInvitation"
  invitation_ball.texture_normal=Goods.picture("Toy")
@@ -368,9 +372,7 @@ func organize_actions() -> void:
    "Lighthouse":
     if button.text=="Island map": button.queue_free(); continue
     core=true
-   "Lighthouse Room":
-    if button.text in ["The lighthouse story","Back to the lookout"]: button.queue_free(); continue
-    core=true
+   "Lighthouse Room": core=true
   if core: main.append(button)
   else: extra.append(button)
  if location=="Beach" and not extra.is_empty():
@@ -425,6 +427,9 @@ func arrange_beach() -> void:
  beach_scroll.custom_minimum_size.x = width
  beach_content.custom_minimum_size.x = width
  var air=beach_content.get_node_or_null("BeachBreathingRoom")
+ if is_instance_valid(greeting_space):
+  greeting_space.visible=host.size.y>host.size.x
+  greeting_space.custom_minimum_size.y=maxf(0,Art.room_counter(location,host.size).y-global_position.y)
  if air!=null:
   air.custom_minimum_size.y = 24 if host.size.y>host.size.x else (clampf(host.size.y-560,32,160) if location=="Lighthouse" else 32)
   if host.size.x>=host.size.y and location=="Vet Clinic" and feedback.visible: air.custom_minimum_size.y=8
@@ -614,6 +619,8 @@ func show_greeting() -> void:
  var repeats = ["Lovely to see you both!", "Welcome back! What shall we try?", "Ready for another little adventure?"]
  greeting.text = IslandWeather.greeting(person[1],person[2] if visits == 0 else repeats[visits % repeats.size()])
  greeting.talk = func(): host.show_resident(person[0],person[1],"Island friend",IslandAdventure.chapter(Game,person[1]))
+ if location=="Lighthouse Room":
+  greeting.talk=func(): host.show_resident(Art.REN,"Ren","Lighthouse keeper","See the lens behind the rail? My father used to look for that light on his way home. On clear nights, you can see it from the ferry.")
  if IslandSurprises.ready_at(Game,location): greeting.talk=complete_neighbor_request
  if location == "Beach" and visits == 0 and IslandWeather.current()=="Sunny":
   greeting.text = "A peaceful evening by the sea." if Daylight.current_period in ["Evening","Night","Late night"] else "A perfect day for the beach!"

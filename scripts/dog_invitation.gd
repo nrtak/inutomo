@@ -41,6 +41,10 @@ func _process(delta: float) -> void:
 		home_clock += delta
 		if home_clock>=6 and Game.life.surprises.day<IslandLife.today() and IslandSurprises.eligible(Game) and host.habitat.puppy.ready_for_growth_moment():
 			IslandSurprises.offer(Game)
+		if host.return_memory_pending and home_clock>=6 and host.habitat.puppy.ready_for_growth_moment():
+			host.return_memory_pending=false
+			if Game.life.surprises.kind.is_empty():
+				IslandConnections.offer(Game,true)
 		if home_clock>=75:
 			home_clock = 0
 			if not IslandSurprises.offer(Game) and IslandSurprises.info(Game).is_empty(): IslandConnections.offer(Game)
@@ -71,7 +75,11 @@ func _process(delta: float) -> void:
 		dog.reaction_above_head = true
 		# A waking puppy offers the invitation; sleeping puppies keep their nap.
 		if not dog.napping:
-			if current=="Toy" and Game.items.get(Game.life.toy,0)>0: dog.begin_toy_visit()
+			if current in ["Toy","Park catch"] and Game.items.get(Game.life.toy,0)>0: dog.begin_toy_visit()
+			elif current=="Park catch":
+				dog.target=dog.position
+				dog.begin_expression("Bow",2.2)
+			elif current=="Pearl shell": dog.show_action_item(MomentArt.prop("Shell"),"Memory",3.5)
 			else: dog.react_to_care(info.reaction)
 	words.text = info.text
 	join_button.text = info.join
@@ -137,7 +145,8 @@ func respond(join: bool) -> void:
 	last_invitation = ""
 	visible = false
 	if not result.page.is_empty():
-		if result.page=="Scent Trail": host.start_scent_trail()
+		if result.page=="Fetch": host.start_activity("Fetch","Home")
+		elif result.page=="Scent Trail": host.start_scent_trail()
 		else: host.request_page(result.page)
 	elif join:
 		host.show_feedback(result.text)

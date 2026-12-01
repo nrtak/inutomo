@@ -30,8 +30,6 @@ func _ready() -> void:
 	habitat.cinematic = true
 	# Story scenery follows the same clock and weather as ordinary visits.
 	habitat.use_scenery(MomentArt.background(kind),"Moment:"+kind)
-	if is_instance_valid(habitat.restoration):
-		habitat.restoration.visible = false
 	habitat._resize_world()
 	habitat.moment_input = handle_input
 	var dog = habitat.puppy

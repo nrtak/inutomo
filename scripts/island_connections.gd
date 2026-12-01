@@ -11,14 +11,15 @@ const MYSTERY = [
 ]
 
 static func fresh() -> Dictionary:
-	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "joined":0, "mystery":0, "memory_breed":"", "memory_name":"", "arrivals":{}}
+	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "memory_breed":"", "memory_name":"", "arrivals":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	for pair in [["shared",100000],["offers",3],["joined",10000],["mystery",5]]:
 		if not IslandAdventure.integer(data.get(pair[0],0),pair[1]): return false
 	if not IslandAdventure.date(data.get("offer_day","")): return false
-	if data.get("invitation","") not in ["","Toy","Cuddle","Explore"]: return false
+	if data.get("invitation","") not in ["","Toy","Cuddle","Explore","Park catch","Pearl shell"]: return false
+	if not IslandAdventure.date(data.get("recall_day","")) or data.get("last_recall","") not in ["","Park catch","Pearl shell"]: return false
 	if data.get("offers",0)>0 and data.get("offer_day","").is_empty(): return false
 	if not data.get("invitation","").is_empty() and data.get("offers",0)==0: return false
 	if data.get("memory_breed","")!="" and data.get("memory_breed","") not in GrowthRoutes.BREEDS: return false
@@ -39,18 +40,33 @@ static func normalized(data: Dictionary) -> Dictionary:
 static func available(game: Node) -> bool:
 	return game.can_explore() and game.paused_at<=0 and game.intro_seen and game.name_chosen and game.pending_stage.is_empty()
 
-static func offer(game: Node) -> bool:
+static func offer(game: Node, recall: bool=false) -> bool:
 	if not available(game): return false
 	if game.needs.Hunger<45 or game.needs.Cleanliness<30 or game.needs.Energy<30: return false
 	var state: Dictionary = game.life.connections
 	if state.offer_day > IslandLife.today(): return false
 	if not state.invitation.is_empty(): return false
+	var invitation=""
+	if recall:
+		if state.recall_day>=IslandLife.today() or not game.active_outing.is_empty(): return false
+		var catches=game.life.memories.has("first_catch") and game.needs.Energy>=45
+		var shell=game.life.moments.shell
+		if catches and (not shell or state.last_recall!="Park catch"):
+			invitation="Park catch"
+		elif shell:
+			invitation="Pearl shell"
+		else: return false
 	if state.offer_day != IslandLife.today():
 		state.offer_day = IslandLife.today()
 		state.offers = 0
 	if state.offers>=3: return false
-	var first: int = {"Playful":0,"Cuddly":1,"Curious":2}[IslandLife.personality(game)]
-	state.invitation = INVITATIONS[(first+state.offers)%INVITATIONS.size()]
+	if recall:
+		state.recall_day=state.offer_day
+		state.last_recall=invitation
+	else:
+		var first: int = {"Playful":0,"Cuddly":1,"Curious":2}[IslandLife.personality(game)]
+		invitation = INVITATIONS[(first+state.offers)%INVITATIONS.size()]
+	state.invitation=invitation
 	state.offers += 1
 	game.changed.emit()
 	game.save_game()
@@ -59,6 +75,8 @@ static func offer(game: Node) -> bool:
 static func invitation_info(game: Node) -> Dictionary:
 	var name: String = game.puppy_name
 	match game.life.connections.invitation:
+		"Park catch": return {"text":name+(" fetches a toy, just like at the park." if game.items.get(game.life.toy,0)>0 else " gives you that same play bow from the park."),"join":"Play fetch","page":"Fetch","reaction":"Play","icon":"play"}
+		"Pearl shell": return {"text":name+" sniffs the pearl shell you found with Momo.","join":"Visit the beach","page":"Moment:Beach","reaction":"Sniff","icon":"shell"}
 		"Toy": return {"text":name+(" brings a toy over. A little game?" if game.items.get(game.life.toy,0)>0 else " gives a little play bow. A game together?"), "join":"Play together", "page":"Moment:Home", "reaction":"Play", "icon":"play"}
 		"Cuddle": return {"text":name+" settles close and looks up at you.", "join":"Sit together", "page":"", "reaction":"Pet", "icon":"heart"}
 		"Explore": return {"text":name+" notices a scent by the door. Explore together?", "join":"Follow that nose", "page":"Moment:Beach" if game.life.adventure.scent.claimed>=IslandLife.today() else "Scent Trail", "reaction":"Sniff", "icon":"leaf"}
@@ -85,6 +103,7 @@ static func respond(game: Node, join: bool) -> Dictionary:
 static func invitation_wait(game: Node) -> float:
 	var info = invitation_info(game)
 	if info.is_empty(): return 0.0
+	if info.page=="Fetch": return 0.0
 	var action: String = {"Moment:Home":"Play","Moment:Beach":"IslandMoment","Scent Trail":"Scent","":"Pet"}.get(info.page, "Pet")
 	return float(game.cooldowns.get(action,0))
 

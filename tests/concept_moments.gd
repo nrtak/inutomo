@@ -136,6 +136,9 @@ func run() -> void:
 	main.show_page("Moment:Cottage")
 	await process_frame
 	var cottage = main.world_host.get_node("IslandMomentView")
+	check(not main.habitat.restoration.visible,"The discovery illustration does not display the ordinary cottage path props")
+	main.arrange_screen()
+	check(not main.habitat.restoration.visible,"Relayout preserves the discovery illustration")
 	cottage.begin()
 	simulate(cottage,main.habitat.puppy)
 	cottage.finish()

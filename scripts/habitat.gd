@@ -5,6 +5,7 @@ signal welcome_ball_rolled
 
 var location = "Home"
 var location_presentation = false
+var indoor_page = false
 var puppy: PuppyActor
 var world: Node2D
 var background: TextureRect
@@ -163,13 +164,16 @@ func _resize_world() -> void:
 			var beach_art=BeachStyle.PORTRAIT_BACKGROUND if tall else BeachStyle.BACKGROUND
 			if background.texture!=beach_art:
 				set_backdrop(beach_art,"Beach Portrait" if tall else beach_scene_name)
-		var portrait_room = not custom_scenery and size.y>size.x and ((location=="Home" and not cinematic) or (location=="Shop" and location_presentation))
-		if not custom_scenery and location in ["Home","Shop"]:
+		var uses_room = location in Art.ROOM_PORTRAITS and (location_presentation or indoor_page)
+		var portrait_room = not custom_scenery and not cinematic and size.y>size.x and (location=="Home" or uses_room)
+		if not custom_scenery and (location=="Home" or uses_room):
 			var illustration: Texture2D = Art.BACKGROUNDS[location]
 			if portrait_room:
-				illustration = Art.HOME_PORTRAIT if location=="Home" else Art.SHOP_PORTRAIT
+				illustration = Art.HOME_PORTRAIT if location=="Home" else Art.ROOM_PORTRAITS[location]
 			if background.texture!=illustration:
 				set_backdrop(illustration,location+" Portrait" if portrait_room else location)
+		if is_instance_valid(restoration):
+			restoration.visible = not portrait_room and not custom_scenery
 		if size.y>size.x and location_presentation:
 			world.scale=Vector2.ONE
 			world.position=Vector2.ZERO

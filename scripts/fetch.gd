@@ -33,12 +33,14 @@ var companion_route: Array[Vector2] = []
 var companion_goal=Vector2(INF,INF)
 
 func _ready() -> void:
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 12)
 	if habitat == null:
 		habitat = preload("res://scenes/home.tscn").instantiate()
 		habitat.location = "Park"
 		add_child(habitat)
 	habitat.puppy.controlled = true
+	habitat.moment_input=take_ball_at_muzzle
 	habitat.puppy.position = WalkArea.SPAWNS.Park
 	habitat.puppy.target = habitat.puppy.position
 	var checkpoint = Game.begin_outing("Fetch")
@@ -136,9 +138,17 @@ func _process(delta: float) -> void:
 				release_from = habitat.ball.position
 				dog.pickup_frame=6
 				dog.fetch_mouth_down = true
-				leg = "drop"
+				leg = "drop" if halfway_roll else "handoff"
 				leg_clock = 0
 				drop_spot = WalkArea.SPAWNS.Park if halfway_roll else dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
+				if leg=="handoff":
+					dog.pickup_frame=7
+					status.text=Game.puppy_name+" is holding the ball for you."
+					throw_button.disabled=false
+					UI.button_caption(throw_button,"Take the ball")
+					throw_button.tooltip_text="Take the ball"
+		"handoff":
+			habitat.ball.position=dog.fetch_muzzle()
 		"drop":
 			var muzzle = dog.fetch_muzzle()
 			if Game.reduce_motion:
@@ -220,7 +230,23 @@ func roll_invitation_ball() -> void:
 	habitat.ball.show()
 	_throw()
 
+func take_ball_at_muzzle(event: InputEvent) -> bool:
+	if leg!="handoff" or not event is InputEventMouseButton or not event.pressed or event.button_index!=MOUSE_BUTTON_LEFT: return false
+	var center=habitat.get_global_transform().affine_inverse()*habitat.ball.global_position
+	var radius=maxf(48,habitat.ball.texture.get_width()*habitat.ball.global_scale.x*.5)
+	if event.position.distance_to(center)>radius: return false
+	_throw()
+	return true
+
 func _throw() -> void:
+	if Game.paused_at>0 or get_meta("dialog_paused",false): return
+	if leg=="handoff":
+		release_from=habitat.ball.position
+		habitat.puppy.pickup_frame=6
+		leg="drop"
+		leg_clock=0
+		throw_button.disabled=true
+		return
 	if busy or complete:
 		return
 	busy = true
@@ -252,13 +278,15 @@ func finish_throw() -> void:
 	habitat.puppy.fetch_mouth_down = false
 	habitat.puppy.returning_ball = false
 	habitat.puppy.target = WalkArea.SPAWNS.Park
+	busy = false
+	throw_button.disabled = false
 	if rounds >= 3:
 		finish_fetch()
 	else:
 		progress.text = "Throw %d of 3" % (rounds + 1)
 		status.text = "Ben: Tap Throw when the marker reaches green." if rounds==1 and Game.fetches==0 else throw_hint()
-	busy = false
-	throw_button.disabled = false
+		UI.button_caption(throw_button,"Throw the ball")
+	throw_button.tooltip_text=throw_button.text
 
 func finish_fetch() -> void:
 	if complete:

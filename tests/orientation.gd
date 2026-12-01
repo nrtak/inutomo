@@ -94,8 +94,14 @@ func run():
 		main.open_navigation()
 		await settle()
 		in_view(main.navigation_overlay.get_child(1).get_child(0),dimensions,"Navigation menu fits")
+		var menu_grid=main.navigation_overlay.find_children("*","GridContainer",true,false)[0]
+		check(menu_grid.columns==(2 if dimensions.y>dimensions.x else 3),"The portrait menu pairs compact destinations")
+		check(menu_grid.get_child(0).text=="Bag" and menu_grid.get_child(1).text=="Journal" and menu_grid.get_child(-1).text=="Take photo","Optional photo control leaves the first destinations in place")
+		for row in menu_grid.get_children():
+			in_view(row,dimensions,"Each menu row is fully on screen")
 		main.close_navigation()
-		for page in ["Island","Beach","Park","Puppy Club","Shop","Vet Clinic","Harbor","Keeper’s Cottage","Journal","Bag","Life:Events"]:
+		for flag in IslandStory.FLAGS: game.life.story[flag]=true
+		for page in ["Island","Beach","Park","Puppy Club","Shop","Vet Clinic","Harbor","Keeper’s Cottage","Lighthouse Room","Journal","Bag","Life:Events"]:
 			main.show_page(page)
 			main.arrange_screen()
 			await settle()
@@ -117,17 +123,25 @@ func run():
 					var speaker=greeting.get_child(0)
 					var bubble=greeting.get_child(1)
 					var gap=bubble.position.x-speaker.get_rect().end.x
+					check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")
 					check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
-					check(bubble.get_global_rect().end.x<main.body.get_child(0).beach_scroll.global_position.x,"The greeting clears the activity buttons")
+					check(not bubble.get_global_rect().intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The greeting clears the activity buttons")
+					if page in Art.ROOM_PORTRAITS:
+						check(main.habitat.background.texture==Art.ROOM_PORTRAITS[page],page+" uses its portrait interior")
+						check(absf(speaker.get_rect().end.y-Art.room_counter(page,greeting.size).y)<1,page+" resident stands behind the illustrated counter")
 				if page=="Shop":
-					check(main.habitat.background.texture==Art.SHOP_PORTRAIT,"The portrait shop uses June's counter")
-					check(absf(greeting.get_child(0).get_rect().end.y-Art.shop_counter(greeting.size).y)<1.0,"June meets the counter on arrival")
 					main.body.get_child(0).talk_to_june()
 					await settle()
 					var talk=main.resident_overlay
+					check(not dog.is_visible_in_tree(),"The location dog does not peek out behind the speaking portrait")
 					var portrait=talk.get_node("ConversationCharacter").get_child(0)
+					var room_view=talk.get_node("ConversationInterior")
+					check(room_view.get_global_rect().grow(.1).encloses(Rect2(Vector2.ZERO,Vector2(dimensions))),"The room fills the frame during dialogue at "+str(dimensions)+": "+str(room_view.get_global_rect()))
+					var counter_y=room_view.global_position.y+room_view.size.y*Art.COUNTER_HEIGHTS[page]
+					check(absf(portrait.get_global_rect().end.y-counter_y)<1,"The speaker stays behind the same counter in close-up")
 					var bubble=talk.get_node("ConversationText")
 					var gap=portrait.global_position.y-bubble.get_global_rect().end.y
+					check(portrait.size.x>=dimensions.x*.83,"June fills the conversation view")
 					check(gap>=0 and gap<24,"June's dialogue stays just above her head on a tall screen")
 					var content=bubble.get_child(1).get_global_rect()
 					check(content.position.x-bubble.global_position.x>=28 and content.position.y-bubble.global_position.y>=18,"The text has space inside the rounded dialogue border")
@@ -135,15 +149,48 @@ func run():
 					var close_button=bubble.find_children("*","Button",true,false)[0]
 					close_button.pressed.emit()
 					await settle()
+					check(dog.is_visible_in_tree(),"The dog returns to the shop after talking")
+	view.size=Vector2i(360,640)
+	main.show_page("Home")
+	main.open_navigation()
+	await settle()
+	var short_menu=main.navigation_overlay
+	var scroll=short_menu.find_children("*","ScrollContainer",true,false)[0]
+	check(scroll.get_child(0).columns==1,"Very narrow menus keep labels in one column")
+	var last_row=scroll.get_child(0).get_child(-1)
+	check(scroll.get_v_scroll_bar().visible,"Short phones can scroll to the last destination")
+	scroll.ensure_control_visible(last_row)
+	await settle()
+	check(scroll.get_global_rect().grow(2).encloses(last_row.get_global_rect()),"The photo row is reachable by scrolling")
+	in_view(short_menu.get_child(1).get_child(0),view.size,"Short phone menu fits inside the safe area")
+	main.close_navigation()
+	view.size=Vector2i(720,1280)
 	main.current_place="Home"
 	main.show_page("Island")
 	await settle()
 	var island=main.world_host.get_child(-1)
+	check(island.map_image.texture==island.PORTRAIT_ART,"Portrait uses the tall illustrated island")
+	for pin in island.pins.values(): in_view(pin,view.size,"All nine destinations fit on the overview")
+	island.zoom_level=2.5
 	island.view_origin.x=-island.map_rect.size.x
 	island.place_pins()
 	check(island.locate.visible,"A player who pans away can find their dog again")
 	island.locate.pressed.emit()
-	check(not island.locate.visible and absf(island.map_dog.position.x-view.size.x*.5)<1,"Find my dog returns to the current place at normal zoom")
+	check(not island.locate.visible and island.zoom_level==1 and Rect2(Vector2.ZERO,Vector2(view.size)).has_point(island.map_dog.position),"Find my dog restores the full island overview")
+	for phone in [Vector2i(720,1558),Vector2i(720,1280),Vector2i(768,1024)]:
+		view.size=phone
+		for place in island.PLACES.keys():
+			main.current_place="Harbor" if place!="Harbor" else "Home"
+			main.show_page("Island")
+			await settle()
+			island=main.world_host.get_child(0)
+			var pin=island.pins[place]
+			in_view(pin,phone,place+" is visible before panning")
+			var point:Vector2=pin.get_global_rect().get_center()
+			touch(view,1,point,true)
+			touch(view,1,point,false)
+			check(island.travelling and island.target_place==place,"One tap on the portrait overview selects "+place)
+			island._process(island.travel_duration+.1)
 	main.show_page("Park")
 	view.size=Vector2i(720,1558)
 	game.life.bowl=true
@@ -187,10 +234,26 @@ func run():
 		in_view(fetch.throw_button,dimensions,"Fetch controls stay reachable after rotation")
 		if dimensions.y>dimensions.x:
 			check(not main.back_button.get_global_rect().intersects(main.identity_card.get_global_rect()),"Portrait outing identity clears Back")
-	main.show_page("Island")
 	view.size=Vector2i(720,1558)
 	await settle()
+	for frame in 800:
+		fetch._process(1.0/60)
+		main.habitat.puppy._process(1.0/60)
+		if fetch.leg=="handoff": break
+	fetch._process(0)
+	var take=InputEventMouseButton.new()
+	take.button_index=MOUSE_BUTTON_LEFT
+	take.pressed=true
+	take.position=main.habitat.ball.global_position
+	view.push_input(take,true)
+	check(fetch.leg=="drop","Tap the ball directly on the portrait Fetch screen")
+	take.pressed=false
+	view.push_input(take,true)
+	main.show_page("Island")
+	await settle()
 	var map=main.world_host.get_child(0)
+	map.zoom_level=2
+	map.place_pins()
 	var before=map.map_rect.position.x
 	var press=InputEventMouseButton.new()
 	press.button_index=MOUSE_BUTTON_LEFT

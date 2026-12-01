@@ -7,8 +7,14 @@ var weather = ""
 var rain_strength = 0.0
 var lighting: Node
 var game: Node
-const INDOOR = ["Home","Home Portrait","Moment:Home","Shop","Shop Portrait","Vet Clinic","Lighthouse Room"]
-const WINDOWS = {"Home Portrait":Rect2(.12,0,.85,.535),"Shop Portrait":Rect2(.575,.112,.38,.16),"Home":Rect2(0.04,0.02,0.93,0.54),"Moment:Home":Rect2(0.04,0.02,0.93,0.54),"Shop":Rect2(0.53,0.15,0.39,0.34),"Vet Clinic":Rect2(0.34,0.12,0.32,0.36),"Lighthouse Room":Rect2(0.28,0.10,0.65,0.37)}
+const WINDOWS = {
+ "Vet Clinic Portrait":Rect2(.76,.118,.20,.13),
+ "Puppy Club Portrait":Rect2(.70,.176,.24,.128),
+ "Keeper’s Cottage Portrait":Rect2(.67,.13,.26,.127),
+ "Lighthouse Room Portrait":Rect2(.63,.174,.30,.142),
+ "Home Portrait":Rect2(.12,0,.85,.535),"Shop Portrait":Rect2(.575,.112,.38,.16),"Home":Rect2(0.04,0.02,0.93,0.54),"Moment:Home":Rect2(0.04,0.02,0.93,0.54),"Shop":Rect2(0.53,0.15,0.39,0.34),"Vet Clinic":Rect2(0.34,0.12,0.32,0.36),"Lighthouse Room":Rect2(0.28,0.10,0.65,0.37)
+}
+static var INDOOR = WINDOWS.keys()
 
 func _ready() -> void:
  lighting=get_node("/root/Daylight")

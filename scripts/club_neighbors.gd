@@ -10,12 +10,15 @@ func _ready() -> void:
 	set_meta("screen_layout_manual",true)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var small_dog_ink: ShaderMaterial = UI.art_cutout().duplicate()
+	small_dog_ink.set_shader_parameter("small_sprite",true)
 	for name in ["Momo","Pippin"]:
 		var dog=Sprite2D.new()
 		dog.visible=not (name=="Momo" and Game.life.moments.shell)
 		dog.set_meta("breed",IslandAdventure.BUDDIES[name].breed)
 		dog.texture=Art.PUPPIES[dog.get_meta("breed")]
-		dog.material=UI.art_cutout()
+		dog.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+		dog.material=small_dog_ink
 		add_child(dog)
 		dogs.append(dog)
 	if Game.life.surprises.found_toy:
@@ -36,6 +39,11 @@ func arrange() -> void:
 		dog.scale=Vector2.ONE*(height/dog.texture.get_height())
 		dog.offset=Vector2(0,-dog.texture.get_height()*.5)
 		dog.position=Vector2(size.x*([.14,.68][i] if portrait else [.40,.63][i]),size.y*(.64 if portrait else .66))
+		if portrait:
+			var safe=UI.safe_insets(24)
+			var half_width=dog.get_rect().size.x*dog.scale.x*.5
+			var right=size.x-safe.right-BeachStyle.column_width(size,safe)-12
+			dog.position.x=clampf(dog.position.x,safe.left+half_width,maxf(safe.left+half_width,right-half_width))
 
 func _process(delta: float) -> void:
 	if Game.paused_at>0 or Game.reduce_motion or not Game.is_processing(): return

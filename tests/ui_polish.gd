@@ -48,7 +48,7 @@ func run():
 		for button in buttons:
 			if button.text=="Title screen": title_button=button
 		check(title_button!=null and title_button.size.y<90,"Title screen is a secondary menu action")
-		check(title_button.get_parent() is HBoxContainer,"Leaving the game is separated from the main menu pictures")
+		check(title_button.get_parent() is BoxContainer,"Leaving the game is separated from the main menu pictures")
 		main.close_navigation()
 		for location in ["Puppy Club","Park","Beach","Shop","Vet Clinic","Harbor","Keeper’s Cottage"]:
 			main.show_page(location)

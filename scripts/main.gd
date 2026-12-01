@@ -78,6 +78,7 @@ var reward_version = 0
 var home_suggestion: Label
 var home_suggestion_card: Button
 var dog_invitation: PanelContainer
+var return_memory_pending = false
 
 func _ready() -> void:
 	add_to_group("responsive_scenes")
@@ -426,10 +427,14 @@ func _process(delta: float) -> void:
 		home_suggestion.text = hint
 		if home_suggestion_card.visible and (hint!=previous_hint or not was_visible or home_suggestion_card.get_meta("view_size",Vector2.ZERO)!=size):
 			arrange_home_hint.call_deferred()
+	refresh_save_notice()
+
+func refresh_save_notice() -> void:
 	if not Game.save_error.is_empty():
 		if reported_save_error != Game.save_error or not is_instance_valid(notice_overlay) or not notice_overlay.get_meta("save_error", false):
 			reported_save_error = Game.save_error
 			show_feedback(Game.save_error, true)
+		notice_overlay.visible = not is_instance_valid(resident_overlay) and not photo_busy
 	elif not reported_save_error.is_empty():
 		reported_save_error = ""
 		if is_instance_valid(notice_overlay) and notice_overlay.get_meta("save_error", false):
@@ -641,6 +646,7 @@ func set_scenery(location: String) -> void:
 	habitat = preload("res://scenes/home.tscn").instantiate()
 	habitat.location = location
 	habitat.location_presentation = page in LOCATION_PAGES or page == "Life:Beach Activities"
+	habitat.indoor_page = page.begins_with("Plans:") or page in ["Shop Goods","Vet Supplies","Life:Club Plans","Life:Health Record","Life:Dog Friends","Life:Friends","Life:Stories","Life:Events"]
 	habitat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_host.add_child(habitat)
 	if page == "Home" and not Game.pending_home_reaction.is_empty():
@@ -654,6 +660,7 @@ func set_scenery(location: String) -> void:
 func greet_at_home() -> void:
 	if not is_instance_valid(habitat): return
 	Game.home_greeted = true
+	return_memory_pending = Game.welcome_away_seconds>=1800
 	habitat.puppy.welcome_player(Game.welcome_away_seconds)
 	Game.welcome_away_seconds = 0.0
 
@@ -870,11 +877,12 @@ func go_back() -> void:
 	show_page(destination)
 	returning_to_page = false
 
-func start_activity(kind: String) -> void:
+func start_activity(kind: String, return_to: String="") -> void:
 	if not Game.can_explore():
 		_notice(Game.personalize("Mochi needs to recover first. Visit Vet Clinic for a free checkup." if PuppyHealth.unwell(Game) else "Rest at Home first. Mochi needs to be awake with 15 energy."))
 		return
 	activity_origin = page if page in LOCATION_PAGES else ("Home" if page in ["Home","Surprise"] and Game.life.surprises.kind=="Visit" else ("Park" if kind == "Fetch" else "Beach"))
+	if not return_to.is_empty(): activity_origin=return_to
 	clear_body()
 	page = kind
 	current_place = "Park" if kind == "Fetch" else "Beach"
@@ -1109,11 +1117,14 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	IslandLife.talk(Game, character_name)
 	var was_processing = Game.is_processing()
 	var hud_was_visible = hud.visible
-	var location_resident = world_host.get_node_or_null("LocationGreeting")
-	var resident_was_visible = is_instance_valid(location_resident) and location_resident.visible
-	var resident_ref = weakref(location_resident) if is_instance_valid(location_resident) else null
-	if is_instance_valid(location_resident):
-		location_resident.visible = false
+	var foreground: Array = [world_host.get_node_or_null("LocationGreeting"),world_host.get_node_or_null("ClubNeighbors")]
+	if is_instance_valid(habitat):
+		foreground.append_array([habitat.puppy,habitat.playmate,habitat.playmate_name,habitat.playmate_shadow])
+	var hidden_characters: Array[WeakRef] = []
+	for character in foreground:
+		if is_instance_valid(character) and character.visible:
+			hidden_characters.append(weakref(character))
+			character.hide()
 	hud.visible = false
 	Game.set_process(false)
 	resident_overlay = Control.new()
@@ -1123,26 +1134,28 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	shade.color = Color(0.1, 0.18, 0.22, 0.18)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resident_overlay.add_child(shade)
-	var content = UI.conversation_body(resident_overlay, texture, character_name)
-	var speech = UI.hint_label(text, 25)
-	speech.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(speech)
 	var close_button = UI.button("Close", func():
 		resident_overlay.queue_free()
 		resident_overlay = null
-		var resident = resident_ref.get_ref() if resident_ref != null else null
-		if is_instance_valid(resident):
-			resident.visible = resident_was_visible
+		for ref in hidden_characters:
+			var character = ref.get_ref()
+			if is_instance_valid(character): character.show()
 		hud.visible = hud_was_visible
 		Game.set_process(was_processing)
 		if not pending_location_refresh.is_empty():
 			var location = pending_location_refresh
 			pending_location_refresh = ""
 			location_story_refresh(location)
-	, Color("bdeab0"))
-	close_button.custom_minimum_size = Vector2(150, 68)
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	content.add_child(close_button)
+		refresh_save_notice()
+	, Color("e5efe7"))
+	close_button.custom_minimum_size = Vector2(108, 64)
+	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	close_button.add_theme_font_size_override("font_size",22)
+	var room = ""
+	if is_instance_valid(habitat) and (habitat.indoor_page or habitat.location_presentation):
+		room = habitat.location
+	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room)
+	content.add_child(UI.hint_label(text, 25))
 
 func goods_page(shop: bool, vet_supplies: bool = false) -> void:
 	set_scenery("Vet Clinic" if vet_supplies else ("Shop" if shop else "Home"))
@@ -1237,7 +1250,7 @@ func close_leave_prompt() -> void:
 
 func open_navigation() -> void:
 	if is_instance_valid(navigation_overlay):
-			return
+		return
 	pause_outing_for_dialog()
 	navigation_overlay = Control.new()
 	navigation_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1249,56 +1262,88 @@ func open_navigation() -> void:
 	var center = CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	navigation_overlay.add_child(center)
+	navigation_overlay.set_meta("screen_layout_manual",true)
 	var panel = UI.card()
-	panel.custom_minimum_size.x = 920
 	center.add_child(panel)
 	var content = UI.column(10)
-	content.custom_minimum_size.x = 880
 	panel.add_child(content)
-	content.add_child(UI.label("Menu", 34, UI.TEAL))
-	var grid = GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	content.add_child(grid)
-	var pictures = {"Home": preload("res://assets/manga/ui/home.svg"), "Island": preload("res://assets/manga/ui/island.svg"), "Bag": preload("res://assets/manga/ui/menu_bag.svg"), "Journal": preload("res://assets/manga/ui/menu_journal.svg"), "My Dogs": Art.PUPPIES[Game.breed], "Menu": preload("res://assets/manga/ui/title.svg"), "Life": preload("res://assets/manga/ui/club.svg"), "Life:Events": preload("res://assets/manga/ui/sunset.svg")}
-	var tile_colors = {"Home": Color("ffdfb5"), "Island": Color("c2ecf4"), "Bag": Color("c8eddd"), "Journal": Color("f9d8e2"), "My Dogs": Color("fff0bd"), "Menu": Color("e1d9f6"), "Life": Color("c2ecf4"), "Life:Events": Color("ffdfb5")}
-	var destinations=["Bag", "Journal", "My Dogs", "Life", "Life:Events"]
+	var heading=HBoxContainer.new()
+	content.add_child(heading)
+	var title=UI.label("Menu",34,UI.TEAL)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var close_button=UI.button("Close",close_navigation,Color("fff6e5"))
+	close_button.custom_minimum_size=Vector2(120,64)
+	close_button.size_flags_horizontal=Control.SIZE_SHRINK_END
+	heading.add_child(close_button)
+	var scroller=ScrollContainer.new()
+	scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroller.follow_focus=true
+	content.add_child(scroller)
+	var grid=GridContainer.new()
+	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",8)
+	scroller.add_child(grid)
+	var entries=[
+		["Bag","Bag",preload("res://assets/manga/ui/menu_bag.svg"),Color("c8eddd")],
+		["Journal","Journal",preload("res://assets/manga/ui/menu_journal.svg"),Color("f9d8e2")],
+		["My Dogs","My Dog",Art.PUPPIES[Game.breed],Color("fff0bd")],
+		["Life","Island life",preload("res://assets/manga/ui/club.svg"),Color("c2ecf4")],
+		["Life:Events","Events",preload("res://assets/manga/ui/sunset.svg"),Color("ffdfb5")]
+	]
 	if page in ["Home"]+LOCATION_PAGES or page.begins_with("Moment:"):
-		destinations.push_front("Photo")
-		pictures.Photo=preload("res://assets/manga/ui/camera.svg")
-		tile_colors.Photo=Color("f9d8e2")
-	for destination in destinations:
-		var label = {"Menu": "Title screen", "My Dogs":"My Dog", "Life": "Dog & home", "Life:Events": "Events"}.get(destination, destination)
-		if destination=="Photo": label="Take photo"
-		var button = UI.picture_button(label, pictures[destination], func():
+		entries.append(["Photo","Take photo",preload("res://assets/manga/ui/camera.svg"),Color("f9d8e2")])
+	for entry in entries:
+		var destination: String=entry[0]
+		var row=UI.button(entry[1],func():
 			close_navigation()
 			if destination=="Photo": open_photo_mode()
 			else: request_page(destination)
-		)
-		button.custom_minimum_size.y = clampf(get_viewport_rect().size.y*0.18,112,140)
-		for state in ["normal", "hover", "pressed"]:
-			var color: Color = tile_colors[destination]
-			button.add_theme_stylebox_override(state, UI.style(color.lightened(0.1) if state == "hover" else (color.darkened(0.08) if state == "pressed" else color), 22))
-		grid.add_child(button)
-	content.add_child(UI.motion_toggle())
-	var footer=HBoxContainer.new()
-	footer.alignment=BoxContainer.ALIGNMENT_CENTER
-	footer.add_theme_constant_override("separation",16)
+		,entry[3])
+		row.icon=entry[2]
+		row.expand_icon=true
+		row.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		row.add_theme_constant_override("icon_max_width",48)
+		row.add_theme_constant_override("h_separation",12)
+		row.add_theme_font_size_override("font_size",24)
+		grid.add_child(row)
+	var footer=BoxContainer.new()
+	footer.add_theme_constant_override("separation",12)
 	content.add_child(footer)
+	var motion=UI.motion_toggle()
+	motion.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	footer.add_child(motion)
 	var title_button=UI.button("Title screen",func():
 		close_navigation()
 		request_page("Menu")
 	,Color("fff6e5"))
-	title_button.custom_minimum_size=Vector2(180,56)
-	title_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	title_button.custom_minimum_size=Vector2(150,64)
+	title_button.size_flags_horizontal=Control.SIZE_SHRINK_END
 	title_button.add_theme_font_size_override("font_size",22)
 	footer.add_child(title_button)
-	var close_button = UI.button("Close", close_navigation, Color("bdeab0"))
-	close_button.custom_minimum_size = Vector2(180, 56)
-	close_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	close_button.add_theme_font_size_override("font_size", 24)
-	footer.add_child(close_button)
+	var arrange=func():
+		var safe=UI.safe_insets(20)
+		center.offset_left=safe.left
+		center.offset_right=-safe.right
+		center.offset_top=safe.top
+		center.offset_bottom=-safe.bottom
+		var portrait=size.y>size.x
+		var utility_height=84 if portrait else 64
+		close_button.custom_minimum_size.y=utility_height
+		title_button.custom_minimum_size.y=utility_height
+		var width=minf(530 if portrait else 750,size.x-safe.left-safe.right)
+		panel.custom_minimum_size.x=width
+		footer.vertical=width<440
+		grid.columns=(2 if width>=480 else 1) if portrait else 3
+		for row in grid.get_children():
+			row.custom_minimum_size=Vector2(0,88 if portrait else 90)
+		var outside_rows=panel.get_theme_stylebox("panel").get_minimum_size().y+heading.get_combined_minimum_size().y+footer.get_combined_minimum_size().y+2*content.get_theme_constant("separation")
+		var rows=ceili(float(grid.get_child_count())/grid.columns)
+		var rows_height=rows*grid.get_child(0).custom_minimum_size.y+(rows-1)*grid.get_theme_constant("v_separation")
+		scroller.custom_minimum_size.y=minf(rows_height,maxf(88,size.y-safe.top-safe.bottom-outside_rows))
+	navigation_overlay.resized.connect(arrange)
+	arrange.call()
 
 func close_navigation() -> void:
 	resume_outing_after_dialog()

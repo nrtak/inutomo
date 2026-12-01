@@ -1,4 +1,10 @@
 extends Control
+const PortraitIsland = preload("res://scripts/portrait_island.gd")
+const PORTRAIT_ART = preload("res://assets/manga/backgrounds/island_portrait.png")
+var portrait_map = false
+var sign_points = SIGN_POINTS
+var foot_points = FOOT_POINTS
+var landmarks = LANDMARKS
 var host: Control
 var selected = "Home"
 var canvas: Control
@@ -193,7 +199,7 @@ func center_on_dog() -> void:
  can_tap=false
  var draw_size=map_rect.size/zoom_level
  zoom_level=1.0
- view_origin=canvas.size*.5-FOOT_POINTS[foot_location(selected)]*draw_size
+ view_origin=canvas.size*.5-foot_points[foot_location(selected)]*draw_size
  place_pins()
 
 func pan_input(event: InputEvent) -> void:
@@ -256,11 +262,18 @@ func end_pointer(id: int, point: Vector2, canceled: bool) -> void:
  can_tap=false
  if pointers.size()>=2: start_pinch()
  if not tapped: return
+ var nearest=""
+ var distance=INF
  for place in pins:
-  if pins[place].get_rect().has_point(point):
-   travel_to(place)
-   return
- for place in LANDMARKS:
+  var rect:Rect2=pins[place].get_rect()
+  var offset=point.distance_squared_to(rect.get_center())
+  if rect.has_point(point) and offset<distance:
+   nearest=place
+   distance=offset
+ if not nearest.is_empty():
+  travel_to(nearest)
+  return
+ for place in landmarks:
   if landmark_rect(place).has_point(point):
    travel_to(place)
    return
@@ -271,20 +284,36 @@ func _notification(what: int) -> void:
   can_tap=false
 
 func landmark_rect(place: String) -> Rect2:
- var region: Rect2=LANDMARKS[place]
+ var region: Rect2=landmarks[place]
  return Rect2(map_rect.position+region.position*map_rect.size,region.size*map_rect.size)
 
 func place_pins() -> void:
  if canvas.size.x <= 0 or canvas.size.y <= 0:
   return
  var safe = UI.safe_insets()
+ var portrait = canvas.size.y>canvas.size.x
+ if portrait_map!=portrait:
+  portrait_map=portrait
+  map_image.texture=PORTRAIT_ART if portrait else Art.ISLAND
+  var location="Island Portrait" if portrait else "Island"
+  map_image.material=Daylight.material_for(location)
+  for child in map_image.get_children():
+   if child is AmbientLife or child is WeatherLayer: child.location=location
+  sign_points=PortraitIsland.SIGNS if portrait else SIGN_POINTS
+  foot_points=PortraitIsland.FEET if portrait else FOOT_POINTS
+  landmarks=PortraitIsland.LANDMARKS if portrait else LANDMARKS
+  zoom_level=1.0
+  if travelling: build_travel_path(target_place)
  # Fill wide phones without squashing the island into a short strip.
  # Keep the upper coastline in view; the extra crop comes mostly from the sea below the harbor.
  var artwork_size = map_image.texture.get_size()
  var zoom = maxf(canvas.size.x/artwork_size.x,canvas.size.y/artwork_size.y)
- var drawn_size = (artwork_size*zoom).max(canvas.size)*zoom_level
+ if portrait:
+  # Keep the roof signs below the header and both waterfront stops above the bottom inset.
+  zoom=minf(zoom,(canvas.size.y-safe.top-safe.bottom-110)/(artwork_size.y*.77))
+  zoom=minf(zoom,canvas.size.x/(artwork_size.x*.86))
+ var drawn_size = artwork_size*zoom*zoom_level
  var overflow = drawn_size-canvas.size
- var portrait = canvas.size.y>canvas.size.x
  if previous_view_size!=canvas.size:
   pointers.clear()
   can_tap=false
@@ -293,21 +322,24 @@ func place_pins() -> void:
    view_origin=canvas.size*.5-center*drawn_size
   else:
    view_origin=Vector2(-overflow.x*.5,-overflow.y*.2)
-   if portrait:
-    view_origin.x=canvas.size.x*.5-FOOT_POINTS[foot_location(selected)].x*drawn_size.x
   previous_view_size=canvas.size
- view_origin=view_origin.clamp(-overflow,Vector2.ZERO)
+ if portrait and is_equal_approx(zoom_level,1):
+  view_origin.x=-overflow.x*.5
+  view_origin.y=maxf(-overflow.y*.25,safe.top+96-drawn_size.y*.1065)
+ view_origin.x=clampf(view_origin.x,-overflow.x,0) if overflow.x>0 else -overflow.x*.5
+ view_origin.y=clampf(view_origin.y,-overflow.y,0) if overflow.y>0 else -overflow.y*.5
  map_rect=Rect2(view_origin,drawn_size)
  if portrait and not explored:
-  pan_hint.text="Swipe left for more places · Pinch to zoom" if FOOT_POINTS[foot_location(selected)].x<.5 else "Swipe right for more places · Pinch to zoom"
+  pan_hint.text="Tap a place · Pinch to zoom"
  pan_hint.visible=portrait and not explored and not travelling
  pan_hint.position=Vector2(safe.left,canvas.size.y-safe.bottom-pan_hint.size.y-8)
- var foot=map_rect.position+FOOT_POINTS[foot_location(selected)]*drawn_size
+ var foot=map_rect.position+foot_points[foot_location(selected)]*drawn_size
  locate.visible=portrait and not travelling and (zoom_level>1.01 or not Rect2(Vector2.ZERO,canvas.size).grow(-70).has_point(foot))
  locate.position=canvas.size-Vector2(safe.right,safe.bottom)-locate.size
  map_image.position = map_rect.position
  map_image.size = map_rect.size
  var font=clampi(roundi(map_rect.size.x/1558.0*16),14,26)
+ if portrait: font=clampi(roundi(canvas.size.x*.033),17,26)
  var font_changed=font!=last_sign_font
  last_sign_font=font
  for place in pins:
@@ -320,9 +352,10 @@ func place_pins() -> void:
   var width=maxf(64,words.get_minimum_size().x+18)
   var height=font+12.0
   plaque.size=Vector2(width,height)
-  pin.size=Vector2(width,maxf(44,height))
-  pin.position=map_rect.position+SIGN_POINTS[place]*map_rect.size-pin.size*.5
-  plaque.position=Vector2(0,(pin.size.y-height)*.5)
+  var hit_size=clampf(canvas.size.x*.115,44,84) if portrait else 44.0
+  pin.size=Vector2(maxf(width,hit_size),maxf(height,hit_size))
+  pin.position=map_rect.position+sign_points[place]*map_rect.size-pin.size*.5
+  plaque.position=(pin.size-plaque.size)*.5
   for child in plaque.get_children():
    if child.has_meta("sign_post"):
     child.position=Vector2(width*.5-3,height-1)
@@ -332,18 +365,20 @@ func place_pins() -> void:
   map_dog.scale = Vector2.ONE*clampf(map_rect.size.x/zoom_level/1280.0*0.34,0.28,0.46)*zoom_level
   map_dog.screen_width_limit = map_rect.size.x * 0.06
   if not travelling:
-   map_dog.position = map_rect.position + FOOT_POINTS.get(foot_location(selected), FOOT_POINTS.Home)*map_rect.size
+   map_dog.position = map_rect.position + foot_points[foot_location(selected)]*map_rect.size
    map_dog.set_pose(Game.resting)
    map_dog.sprite.flip_h = false
 
-func travel_to(place: String) -> void:
- if not PLACES.has(place) or travelling:
-  return
- target_place = place
- var nodes = route_between(selected,place)
+func build_travel_path(place: String) -> void:
+ var nodes = route_between(selected,place,PortraitIsland.PATH_LINKS if portrait_map else PATH_LINKS)
  travel_path = PackedVector2Array()
  for node in nodes:
-  travel_path.append(FOOT_POINTS[node])
+  travel_path.append(foot_points[node])
+
+func travel_to(place: String) -> void:
+ if not PLACES.has(place) or travelling: return
+ target_place = place
+ build_travel_path(place)
  if travel_path.size() < 2:
   host.visit(place)
   return
@@ -365,7 +400,7 @@ static func foot_location(place: String) -> String:
  # The locked tower is viewed from the cottage path; the dog never crosses open water.
  return "Keeper’s Cottage" if place == "Lighthouse" else place
 
-static func route_between(origin: String, destination: String) -> Array:
+static func route_between(origin: String, destination: String, links: Array=PATH_LINKS) -> Array:
  origin = foot_location(origin)
  destination = foot_location(destination)
  if origin not in FOOT_POINTS or destination not in FOOT_POINTS:
@@ -376,7 +411,7 @@ static func route_between(origin: String, destination: String) -> Array:
   var current = queue.pop_front()
   if current == destination:
    break
-  for link in PATH_LINKS:
+  for link in links:
    var next = link[1] if link[0] == current else (link[0] if link[1] == current else "")
    if next != "" and not previous.has(next):
     previous[next] = current
@@ -407,12 +442,17 @@ func _process(delta: float) -> void:
   length += ((travel_path[index]-travel_path[index-1])*map_rect.size).length()
  var remaining = length*eased
  var next_position = map_rect.position+travel_path[travel_path.size()-1]*map_rect.size
+ map_dog.modulate.a=1.0
  for index in range(1,travel_path.size()):
   var start = map_rect.position+travel_path[index-1]*map_rect.size
   var end = map_rect.position+travel_path[index]*map_rect.size
   var segment_length = start.distance_to(end)
   if remaining <= segment_length:
    next_position = start.lerp(end,remaining/maxf(0.01,segment_length))
+   if portrait_map and PortraitIsland.FEET["Club passage"] in [travel_path[index-1],travel_path[index]]:
+    # The path to the wooden bridge passes behind the clubhouse.
+    var height_on_map=(next_position.y-map_rect.position.y)/map_rect.size.y
+    map_dog.modulate.a=1.0-smoothstep(.265,.275,height_on_map)+smoothstep(.345,.353,height_on_map)
    break
   remaining -= segment_length
  var movement = next_position-map_dog.position
@@ -420,7 +460,7 @@ func _process(delta: float) -> void:
  map_dog.sprite.flip_h = movement.x < 0 if absf(movement.x) > 0.05 else map_dog.sprite.flip_h
  map_dog.set_walk_pose()
  map_dog.position = next_position
- if canvas.size.y>canvas.size.x or zoom_level>1.0:
+ if zoom_level>1.0:
   var old_origin=map_rect.position
   view_origin.x+=canvas.size.x*.5-map_dog.position.x
   if zoom_level>1.0: view_origin.y+=canvas.size.y*.5-map_dog.position.y

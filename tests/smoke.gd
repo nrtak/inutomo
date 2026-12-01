@@ -113,6 +113,7 @@ func run() -> void:
 		fetch._throw()
 		for tick in 100:
 			if not fetch.busy: break
+			if fetch.leg=="handoff": fetch.throw_button.pressed.emit()
 			await create_timer(0.1).timeout
 	check(fetch.complete and fetch.rounds == 3, "Fetch completes three rounds")
 	main.start_activity("Walk")
