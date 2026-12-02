@@ -75,7 +75,7 @@ func _ready() -> void:
     var width=minf(330,scene_width)
     bubble.custom_minimum_size.x=width
     bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-    var floor_y=size.y*.70
+    var floor_y=size.y*(.665 if character_name=="Owen" else .70)
     var available=maxf(1,floor_y-top-bubble.size.y-18)
     portrait.size=art_size*minf(size.x*.40/art_size.x,minf(size.y*.39,available)/art_size.y)
     portrait.position=Vector2(edges.left,floor_y-portrait.size.y)

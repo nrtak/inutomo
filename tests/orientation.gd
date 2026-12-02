@@ -123,8 +123,10 @@ func run():
 					var speaker=greeting.get_child(0)
 					var bubble=greeting.get_child(1)
 					var grounded=greeting.character_name in ["Ben","Owen","Ren","Kai"]
+					if page=="Harbor":
+						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
 					if grounded:
-						check(absf(speaker.get_rect().end.y-dimensions.y*.70)<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
+						check(absf(speaker.get_rect().end.y-dimensions.y*(.665 if page=="Harbor" else .70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
 						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
@@ -271,7 +273,7 @@ func run():
 	check(map.map_rect.position.x<before,"Portrait map can be dragged to other locations")
 	map.travel_to("Beach")
 	map._process(map.travel_duration*0.5)
-	check(map.map_dog.position.x>=0 and map.map_dog.position.x<=720,"Portrait map camera follows the travelling dog")
+	check(map.map_dog.position.x>=0 and map.map_dog.position.x<=720,"Portrait trip shows the starting dog")
 	map._process(map.travel_duration)
 	check(main.page=="Beach","Portrait travel still arrives after one location tap")
 	for dimensions in [Vector2i(1280,720),Vector2i(720,1558)]:
@@ -282,7 +284,7 @@ func run():
 		map=main.world_host.get_child(0)
 		check_pinch(view,map,"Puppy Club")
 		map._process(map.travel_duration*.45)
-		check(Rect2(Vector2.ZERO,Vector2(dimensions)).has_point(map.map_dog.position),"Zoomed travel keeps the walking dog on the map")
+		check(Rect2(Vector2.ZERO,Vector2(dimensions)).has_point(map.map_dog.position),"Zoomed trips return to the overview")
 		map._process(map.travel_duration)
 		check(main.page=="Puppy Club","Zoomed travel arrives at the tapped building")
 	main.queue_free()

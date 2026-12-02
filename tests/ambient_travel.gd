@@ -38,12 +38,12 @@ func run():
     check([path[i-1],path[i]] in map.PATH_LINKS or [path[i],path[i-1]] in map.PATH_LINKS,"Travel follows explicit paths instead of crossing the island directly")
  var before = map.map_dog.position
  map.travel_to("Beach")
- check(main.page == "Island" and map.travelling,"Travel stays on the map while walking")
+ check(main.page == "Island" and map.travelling,"Travel previews the route on the map")
  map.travel_to("Shop")
  check(map.target_place == "Beach","Extra taps cannot redirect or duplicate travel")
  check(main.menu_button.disabled and main.back_button.disabled,"Navigation cannot interrupt travel with another overlay")
  map._process(map.travel_duration*0.5)
- check(map.map_dog.position.distance_to(before)>5,"The dog moves along its route")
+ check(map.travel_duration<=0.4 and map.route_ink.points.size()>=2 and map.map_dog.position.distance_to(before)<1,"A short route preview keeps the dog at the starting place")
  game.paused_at = 1
  var paused_position = map.map_dog.position
  map._process(1)

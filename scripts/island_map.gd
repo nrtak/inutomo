@@ -14,7 +14,9 @@ var map_rect = Rect2()
 var map_dog: PuppyActor
 var travelling = false
 var travel_clock = 0.0
-var travel_duration = 1.5
+var travel_duration = 0.38
+var route_ink: Line2D
+var route_border: Line2D
 var travel_path = PackedVector2Array()
 var target_place = ""
 const MAX_ZOOM = 3.0
@@ -364,7 +366,9 @@ func place_pins() -> void:
  if is_instance_valid(map_dog):
   map_dog.scale = Vector2.ONE*clampf(map_rect.size.x/zoom_level/1280.0*0.34,0.28,0.46)*zoom_level
   map_dog.screen_width_limit = map_rect.size.x * 0.06
-  if not travelling:
+  if travelling and is_instance_valid(route_ink):
+   draw_route()
+  if not travelling or is_instance_valid(route_ink):
    map_dog.position = map_rect.position + foot_points[foot_location(selected)]*map_rect.size
    map_dog.set_pose(Game.resting)
    map_dog.sprite.flip_h = false
@@ -392,19 +396,39 @@ func travel_to(place: String) -> void:
  if travel_path.size() < 2:
   host.visit(place)
   return
+ zoom_level=1.0
+ previous_view_size=Vector2.ZERO
+ place_pins()
  travelling = true
  locate.hide()
  pan_hint.hide()
  travel_clock = 0
- var length = 0.0
- for index in range(1,travel_path.size()):
-  length += ((travel_path[index]-travel_path[index-1])*map_rect.size).length()
- travel_duration = clampf(length/240.0,1.2,5.5)
- map_dog.wake_briefly()
+ travel_duration = 0.12 if Game.reduce_motion else 0.38
+ route_border=route_line(Color("fff8db"),11)
+ route_ink=route_line(Color("247974"),6)
+ draw_route()
+ signs[place].self_modulate=Color("ffda7d")
  for pin in pins.values():
   pin.disabled = true
  host.menu_button.disabled = true
  host.back_button.disabled = true
+
+func route_line(color: Color, thickness: float) -> Line2D:
+ var line=Line2D.new()
+ line.default_color=color
+ line.width=thickness
+ line.antialiased=true
+ line.joint_mode=Line2D.LINE_JOINT_ROUND
+ line.end_cap_mode=Line2D.LINE_CAP_ROUND
+ canvas.add_child(line)
+ return line
+
+func draw_route() -> void:
+ var points=PackedVector2Array()
+ for point in travel_path:
+  points.append(map_rect.position+point*map_rect.size)
+ route_border.points=points
+ route_ink.points=points
 
 static func foot_location(place: String) -> String:
  # The locked tower is viewed from the cottage path; the dog never crosses open water.
@@ -445,38 +469,10 @@ func _process(delta: float) -> void:
  if not travelling or Game.paused_at > 0:
   return
  travel_clock += delta
- var progress = clampf(travel_clock/travel_duration,0,1)
- var eased = smoothstep(0.0,1.0,progress)
- var length = 0.0
- for index in range(1,travel_path.size()):
-  length += ((travel_path[index]-travel_path[index-1])*map_rect.size).length()
- var remaining = length*eased
- var next_position = map_rect.position+travel_path[travel_path.size()-1]*map_rect.size
- map_dog.modulate.a=1.0
- for index in range(1,travel_path.size()):
-  var start = map_rect.position+travel_path[index-1]*map_rect.size
-  var end = map_rect.position+travel_path[index]*map_rect.size
-  var segment_length = start.distance_to(end)
-  if remaining <= segment_length:
-   next_position = start.lerp(end,remaining/maxf(0.01,segment_length))
-   if portrait_map and PortraitIsland.FEET["Club passage"] in [travel_path[index-1],travel_path[index]]:
-    # The path to the wooden bridge passes behind the clubhouse.
-    var height_on_map=(next_position.y-map_rect.position.y)/map_rect.size.y
-    map_dog.modulate.a=1.0-smoothstep(.265,.275,height_on_map)+smoothstep(.345,.353,height_on_map)
-   break
-  remaining -= segment_length
- var movement = next_position-map_dog.position
- map_dog.stride_distance += minf(movement.length()/maxf(0.01,map_dog.scale.x),delta*map_dog.stride_length()*1.6)
- map_dog.sprite.flip_h = movement.x < 0 if absf(movement.x) > 0.05 else map_dog.sprite.flip_h
- map_dog.set_walk_pose()
- map_dog.position = next_position
- if zoom_level>1.0:
-  var old_origin=map_rect.position
-  view_origin.x+=canvas.size.x*.5-map_dog.position.x
-  if zoom_level>1.0: view_origin.y+=canvas.size.y*.5-map_dog.position.y
-  place_pins()
-  map_dog.position+=map_rect.position-old_origin
- if progress >= 1.0:
+ if travel_clock >= travel_duration:
+  route_border.queue_free()
+  route_ink.queue_free()
+  signs[target_place].self_modulate=Color.WHITE
   travelling = false
   selected = target_place
   host.menu_button.disabled = false
