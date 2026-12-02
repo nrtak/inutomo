@@ -35,7 +35,8 @@ func check_shoreline(game: Node, main: Control) -> void:
 	check(hunt.phase=="done" and hunt.prop.visible,"Touching the sand uncovers the shell in the shared hunt")
 	var day=game.days_played()
 	check(game.life.moments.shell_place=="Beach" and game.life.moments.shell_day==day,"The first find remembers where and when it happened")
-	hunt.content.get_child(1).pressed.emit()
+	for button in hunt.content.find_children("*","Button",true,false):
+		if button.text=="Place shell at Home": button.pressed.emit()
 	check(main.page=="Home" and main.habitat.shell_display.visible,"The placement button displays the keepsake at Home")
 	game.load_game()
 	check(game.life.moments.shell_on_display and str(day) in IslandMoments.shell_memory(game),"The shell's placement and memory survive reload")
@@ -122,7 +123,7 @@ func run() -> void:
 			check(view.handle_input(click),"The keepsake can be collected directly in the scene")
 		check(view.phase == "done","The hands-on interaction reaches its meaningful finish: "+kind)
 		main.go_back()
-		check(main.page == IslandMoments.PLACES[kind],"Back returns to the correct place")
+		check(main.page == "Home","Completing a moment launched at Home returns Home")
 	check(game.life.moments.home == 1 and game.life.moments.recall == 1 and game.life.training.Come == 1,"Toy play and recall use real care and training progression")
 	check(game.life.welcome_day.lesson and game.life.welcome_day.beach and game.life.welcome_day.momo,"Recall and beach friendship contribute to the open Welcome Day invitation")
 	check("Pearl shell" in game.life.keepsakes and IslandAdventure.buddy_visits(game,"Momo") == 7,"Discovery adds a keepsake and remembers the shared friendship")

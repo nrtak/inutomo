@@ -72,6 +72,8 @@ func run():
 		UI.safe_override={"left":20 if dimensions.y>dimensions.x else 105,"right":20 if dimensions.y>dimensions.x else 105,"top":60 if dimensions.y>dimensions.x else 20,"bottom":45 if dimensions.y>dimensions.x else 25}
 		for id in IslandFestivals.EVENTS:
 			game.life=IslandLife.fresh()
+			var origin="Home" if dimensions.y>dimensions.x else IslandFestivals.EVENTS[id].place
+			main.show_page(origin)
 			main.show_page("Festival:"+id)
 			await settle()
 			var festival=main.world_host.get_node("IslandFestivalView")
@@ -108,7 +110,7 @@ func run():
 			check(festival.phase=="done","All three festival activities reach their shared celebration")
 			main.go_back()
 			await settle()
-			check(main.page=="Life:Events","The festival return opens the gatherings list")
+			check(main.page==origin,"The festival returns to its starting place")
 	game.resting=true
 	main.show_page("Festival:Run")
 	await settle()

@@ -11,6 +11,8 @@ var words: CommandHint
 var choices: VBoxContainer
 var targets: Array[Button]=[]
 var visit_mode=false
+var recovered_item: TextureRect
+var introduction: Label
 
 func _ready() -> void:
 	name="NeighborSurpriseView"
@@ -35,18 +37,26 @@ func _ready() -> void:
 	intro.add_theme_constant_override("separation",12)
 	speaker.add_child(intro)
 	var person=IslandSurprises.OWNERS[state.buddy] if state.kind=="Visit" else IslandSurprises.REQUESTS[state.kind].person
-	var face=UI.resident_icon(IslandFestivals.PORTRAITS[person])
+	var face=UI.event_portrait(IslandFestivals.PORTRAITS[person])
 	var portrait=TextureRect.new()
 	portrait.texture=face
 	portrait.material=UI.art_cutout()
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.custom_minimum_size=Vector2(70,70)
+	portrait.custom_minimum_size=Vector2(118,114)
 	portrait.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	intro.add_child(portrait)
-	var introduction=UI.label(person+"’s little visit" if visit_mode else person+" could use our help",24,UI.TEAL)
+	introduction=UI.label(person+"’s little visit" if visit_mode else person+" could use our help",29,UI.TEAL)
 	introduction.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	intro.add_child(introduction)
+	recovered_item=TextureRect.new()
+	recovered_item.name="RecoveredItem"
+	recovered_item.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	recovered_item.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	recovered_item.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if state.kind in IslandSurprises.REQUESTS:
+		recovered_item.texture={"Basket":preload("res://assets/manga/goods/woven_picnic_basket.webp"),"Toy":Goods.picture("Toy"),"Parcel":preload("res://assets/manga/goods/welcome_parcel.svg")}[state.kind]
+	add_child(recovered_item)
 	panel=UI.card()
 	add_child(panel)
 	var content=UI.column(10)
@@ -94,9 +104,11 @@ func refresh(message: String = "") -> void:
 		choices.remove_child(child)
 		child.queue_free()
 	for target in targets: target.visible=state.kind in IslandSurprises.REQUESTS and state.step==1 and phase=="ready"
+	recovered_item.visible=state.kind in IslandSurprises.REQUESTS and state.step==2
 	if phase=="done":
+		host.set_event_finished(true)
 		words.text=message
-		add_action("Back to Home",host.request_page.bind("Home"),UI.place_icon("Home"))
+		add_action("Back to "+host.event_origin,host.go_back,UI.place_icon(host.event_origin))
 	elif state.kind=="Visit":
 		words.text=IslandSurprises.info(Game).text+" Choose a quiet hello or a longer ball game."
 		add_action("A quick, quiet hello",start_visit.bind("Hello"),preload("res://assets/manga/ui/heart.svg"))
@@ -109,8 +121,9 @@ func refresh(message: String = "") -> void:
 		words.text=message if not message.is_empty() else "Let "+Game.puppy_name+" sniff the three spots. Follow that familiar scent!"
 	else:
 		var spec: Dictionary=IslandSurprises.REQUESTS[state.kind]
+		introduction.text=spec.person+" is waiting for us"
 		words.text=message if not message.is_empty() else "Found "+spec.object+"! Let's bring it back to "+spec.person+"."
-		add_action("Return to "+spec.person,host.request_page.bind("Plans:"+spec.place),UI.place_icon(spec.place))
+		add_action("Return to "+spec.person,host.return_neighbor_item,UI.place_icon(spec.place))
 	arrange.call_deferred()
 
 func choose_route(place: String) -> void:
@@ -122,7 +135,7 @@ func start_visit(kind: String) -> void:
 		words.text="A little rest first. Your friend can wait."
 		return
 	if kind=="Fetch":
-		host.start_activity("Fetch")
+		host.start_activity("Fetch",host.event_origin)
 		return
 	phase="hello"
 	clock=0
@@ -161,7 +174,7 @@ func _process(delta: float) -> void:
 		var result=IslandSurprises.search(Game,selected)
 		phase="ready"
 		for target in targets: target.disabled=false
-		if result.ok: host.habitat.puppy.show_action_item(Goods.picture(IslandSurprises.REQUESTS[state.kind].goods))
+		if result.ok: host.habitat.puppy.celebrate_success()
 		refresh(result.text)
 
 func arrange() -> void:
@@ -194,6 +207,15 @@ func arrange() -> void:
 	elif host.habitat.location!="Home":
 		dog.scale=Vector2.ONE*(minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
 		dog.screen_width_limit=size.x*.42/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
+	if recovered_item.visible:
+		var item_width=minf(size.x*.25,176)
+		recovered_item.size=Vector2.ONE*item_width
+		var feet=host.habitat.world.to_global(dog.position)
+		var right=size.x-safe.right-item_width
+		var x=feet.x+item_width*.56 if feet.x<size.x*.5 else feet.x-item_width*1.56
+		var top=speaker.get_rect().end.y+8 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+8
+		var bottom=panel.position.y-12 if portrait else size.y-safe.bottom
+		recovered_item.position=Vector2(clampf(x,safe.left,right),clampf(feet.y-item_width,top,maxf(top,bottom-item_width)))
 	for i in targets.size():
 		var point=host.habitat.world.to_global(target_point(i))
 		var lower=speaker.get_rect().end.y+10 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+20

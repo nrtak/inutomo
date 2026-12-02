@@ -13,7 +13,7 @@ const PORTRAITS = {"Ben":Art.BEN,"Nora":Art.NORA,"Kai":Art.KAI,"June":Art.JUNE,"
 
 static func fresh() -> Dictionary:
 	var result = {}
-	for id in EVENTS: result[id] = {"step":0,"score":0,"best":0,"visits":0,"started":"","claimed":""}
+	for id in EVENTS: result[id] = {"origin":"Home","step":0,"score":0,"best":0,"visits":0,"started":"","claimed":""}
 	return result
 
 static func valid(data: Variant) -> bool:
@@ -21,6 +21,7 @@ static func valid(data: Variant) -> bool:
 	for id in data:
 		if id not in EVENTS or not data[id] is Dictionary: return false
 		var entry: Dictionary = data[id]
+		if not IslandLife.valid_event_origin(entry.get("origin","Home")): return false
 		for key in ["step","score","best"]:
 			if not IslandAdventure.integer(entry.get(key,0),3): return false
 		if not IslandAdventure.integer(entry.get("visits",0),100000): return false
@@ -43,7 +44,7 @@ static func featured(date: String = "") -> String:
 	var day = int(Time.get_unix_time_from_datetime_string(date)/86400)
 	return EVENTS.keys()[posmod(day,EVENTS.size())]
 
-static func begin(game: Node, id: String) -> Dictionary:
+static func begin(game: Node, id: String, origin: String = "Home") -> Dictionary:
 	if id not in EVENTS: return {}
 	var entry: Dictionary = game.life.festivals[id]
 	if entry.step==3 and entry.claimed<IslandLife.today():
@@ -51,6 +52,7 @@ static func begin(game: Node, id: String) -> Dictionary:
 		entry.score=0
 		entry.started=""
 	if entry.started.is_empty():
+		entry.origin=origin
 		entry.started=IslandLife.today()
 		game.save_game()
 	return entry

@@ -31,6 +31,15 @@ static func resident_icon(texture: Texture2D) -> Texture2D:
 	icon.filter_clip = true
 	return icon
 
+static func event_portrait(texture: Texture2D) -> Texture2D:
+	var icon = resident_icon(texture) as AtlasTexture
+	var region = icon.region
+	var width = region.size.x * .72
+	region.position.x += (region.size.x-width)*.5
+	region.size = Vector2(width,region.size.y*.82)
+	icon.region = region
+	return icon
+
 static func style(color: Color, radius: int = 24) -> StyleBoxFlat:
 	var s = StyleBoxFlat.new()
 	s.bg_color = color
@@ -113,11 +122,11 @@ static func column(gap: int = 12) -> VBoxContainer:
 	return v
 
 # Torso portraits at the screen edge, with a speech bubble above and beside them.
-static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "") -> VBoxContainer:
+static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "", illustration: Texture2D = null) -> VBoxContainer:
 	texture = Art.daily_portrait(texture)
 	var safe = safe_insets(24)
 	var interior: TextureRect
-	if room in Art.ROOM_PORTRAITS:
+	if room in Art.ROOM_PORTRAITS and illustration == null:
 		interior = TextureRect.new()
 		interior.name = "ConversationInterior"
 		interior.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,7 +145,10 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	stage.clip_contents = true
 	parent.add_child(stage)
 	var portrait = ResidentPortrait.new()
-	portrait.configure(texture)
+	if illustration:
+		portrait.texture = illustration
+	else:
+		portrait.configure(texture)
 	var cutout = portrait.texture
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_SCALE
@@ -180,7 +192,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		stage.offset_right=-safe.right
 		stage.offset_top=safe.top
 		var image_size = Vector2(cutout.get_size())
-		var baseline = stage.size.y
+		var baseline = stage.size.y - (safe.bottom + 16 if illustration else 0)
 		if interior:
 			interior.visible = stage.size.y>stage.size.x
 			if interior.visible:
@@ -205,7 +217,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 			return
 		var factor = minf(stage.size.x * 0.50 / image_size.x, maxf(1,stage.size.y - 84) / image_size.y)
 		portrait.size = image_size * factor
-		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, stage.size.y - portrait.size.y)
+		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, baseline - portrait.size.y)
 		var bubble_width = minf(500, stage.size.x * 0.47)
 		panel.offset_top = safe.top + 20
 		panel.offset_right = -safe.right - 56

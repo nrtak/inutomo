@@ -35,7 +35,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	spec=IslandFestivals.EVENTS[event_id]
-	state=IslandFestivals.begin(Game,event_id)
+	state=IslandFestivals.begin(Game,event_id,host.event_origin)
+	if state.step<3: host.event_origin=state.origin
 	var dog=host.habitat.puppy
 	dog.controlled=Game.can_explore()
 	if Game.can_explore(): dog.wake_briefly()
@@ -52,12 +53,12 @@ func _ready() -> void:
 		blanket.position=Vector2(640,610)
 		host.habitat.world.add_child(blanket)
 		host.habitat.world.move_child(blanket,1)
-		var textures=[preload("res://assets/manga/goods/picnic_cel.svg"),preload("res://assets/manga/ui/water_bowl.svg"),Goods.picture("Toy")]
+		var textures=[preload("res://assets/manga/goods/woven_picnic_basket.webp"),preload("res://assets/manga/ui/water_bowl.svg"),Goods.picture("Toy")]
 		for i in 3:
 			var prop=Sprite2D.new()
 			prop.texture=textures[i]
 			prop.position=Vector2(470+i*165,620)
-			prop.scale=Vector2.ONE*(68.0/prop.texture.get_width())
+			prop.scale=Vector2.ONE*(108.0/prop.texture.get_width())
 			host.habitat.world.add_child(prop)
 			picnic_props.append(prop)
 	speaker_card=UI.card()
@@ -69,10 +70,10 @@ func _ready() -> void:
 	speech.add_child(neighbors)
 	for person in spec.neighbors:
 		var picture=TextureRect.new()
-		picture.texture=UI.resident_icon(IslandFestivals.PORTRAITS[person])
+		picture.texture=UI.event_portrait(IslandFestivals.PORTRAITS[person])
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.custom_minimum_size=Vector2(72,76)
+		picture.custom_minimum_size=Vector2(94,98)
 		picture.material=UI.art_cutout()
 		neighbors.add_child(picture)
 	var names=UI.label(" & ".join(spec.neighbors),22,UI.TEAL)
@@ -118,7 +119,7 @@ func _ready() -> void:
 	if event_id in ["Shells","Lanterns","Tidy"]:
 		if event_id=="Tidy":
 			toy_basket=TextureRect.new()
-			toy_basket.texture=preload("res://assets/manga/goods/picnic_cel.svg")
+			toy_basket.texture=preload("res://assets/manga/goods/woven_picnic_basket.webp")
 			toy_basket.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 			toy_basket.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			toy_basket.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -157,11 +158,12 @@ func refresh() -> void:
 		child.queue_free()
 	var done=state.step>=3
 	phase="done" if done else "ready"
+	host.set_event_finished(done)
 	expected_step=int(state.step)
 	step_label.text="A day to remember" if done else "%d of 3 · %s" % [state.step+1,spec.steps[state.step]]
 	meter.visible=event_id=="Run" and not done
 	action_button.visible=event_id=="Run" or done
-	action_button.text="Back to Festivals" if done else "Start this lap"
+	action_button.text="Back to "+host.event_origin if done else "Start this lap"
 	action_button.disabled=false
 	if done: narration.text=result_text if not result_text.is_empty() else "Thank you for joining us! Your reward and memory are saved. Come again another day."
 	if not done and event_id in ["Picnic","Tricks"]:
@@ -243,7 +245,7 @@ func choose_prop(index: int) -> void:
 
 func press_action() -> void:
 	if phase=="done":
-		host.request_page("Life:Events")
+		host.go_back()
 		return
 	if Game.paused_at>0 or get_meta("dialog_paused",false) or not Game.can_explore():
 		narration.text="A little rest first. Your place in the gathering will wait."

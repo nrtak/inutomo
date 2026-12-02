@@ -8,6 +8,7 @@ var lesson_command = ""
 var shown_day = ""
 var shown_health = ""
 var beach_mode = ""
+var entry_place = "Home"
 var shown_daily = ""
 var shown_event = ""
 var content: VBoxContainer
@@ -19,6 +20,7 @@ var beach_scroller: ScrollContainer
 const MODES = ["Dog", "Wardrobe", "Training", "Friends", "Finds", "Home", "Events", "Photos"]
 
 func _ready() -> void:
+	entry_place = host.event_origin
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.resized.connect(arrange_beach)
 	render()
@@ -295,6 +297,8 @@ func playdate() -> void:
 	content.add_child(UI.label(IslandAdventure.buddy_level(buddy_visits)+" · %d playdates" % buddy_visits,22))
 	if not feedback.is_empty():
 		content.add_child(UI.label(feedback, 23))
+	if done: host.event_origin=visit.get("origin","Home")
+	host.set_event_finished(done)
 	if done:
 		content.add_child(UI.hint_label("Today's playdate is complete. Next friend: " + Game.life.adventure.playmate + ".", 23))
 	else:
@@ -303,7 +307,7 @@ func playdate() -> void:
 		var icons = ["heart", "play", "rest"]
 		var button = tile(captions[step], load("res://assets/manga/ui/" + icons[step] + ".svg"), func():
 			var previous_step = int(Game.life.playdate.step) if Game.life.playdate.day == IslandLife.today() else 0
-			feedback = IslandLife.playdate_step(Game)
+			feedback = IslandLife.playdate_step(Game,host.event_origin)
 			if Game.life.playdate.day == IslandLife.today() and int(Game.life.playdate.step) > previous_step:
 				host.habitat.animate_playdate(int(Game.life.playdate.step))
 			render()
@@ -322,7 +326,8 @@ func playdate() -> void:
 			var shared = tile(kind,preload("res://assets/manga/ui/heart.svg"),shared_game.bind(buddy_name,kind))
 			shared.set_meta("shared_buddy",buddy_name)
 			shared.disabled = not Game.can_explore() or Game.life.adventure.buddies.get(buddy_name,{}).get("bonus_day","")>=IslandLife.today()
-	var back = UI.button("Back to Puppy Club",host.request_page.bind("Puppy Club"),Color("fff6e5"))
+	var destination: String=host.event_origin if done else "Puppy Club"
+	var back = UI.button("Back to "+destination,host.request_page.bind(destination),Color("fff6e5"))
 	back.custom_minimum_size = Vector2(220,56)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	content.add_child(back)
@@ -353,7 +358,7 @@ func deliveries() -> void:
 		tile("Visit " + info.person, UI.place_icon(info.place), host.request_page.bind("Life:Club Plans" if info.place=="Puppy Club" else "Plans:"+info.place))
 	elif Game.life.delivery.claimed < IslandLife.today():
 		tile("Collect parcel", preload("res://assets/manga/ui/menu_bag.svg"), func():
-			feedback = IslandLife.collect_delivery(Game)
+			feedback = IslandLife.collect_delivery(Game,host.event_origin)
 			if not Game.save_error.is_empty():
 				feedback = Game.save_error
 			render()
@@ -484,10 +489,11 @@ func club_plans() -> void:
 	tile("Island stories",preload("res://assets/manga/ui/menu_journal.svg"),host.request_page.bind("Life:Stories"),Color("c2ecf4"))
 
 func open_club_story(kind: String) -> void:
+	var origin: String=host.event_origin
 	host.show_page("Puppy Club")
 	var club=host.body.get_child(0)
 	if kind=="parcel": club.deliver_parcel()
-	else: club.mystery_action()
+	else: club.mystery_action(origin)
 
 func events() -> void:
 	IslandLife.refresh_day(Game)
@@ -669,8 +675,9 @@ func daily_card() -> void:
 	var request=Game.life.surprises
 	if request.kind!="" and not IslandSurprises.visit_expired(request):
 		var title="Visit with "+request.buddy if request.kind=="Visit" else "Help "+IslandSurprises.REQUESTS[request.kind].person
-		var place="Plans:"+IslandSurprises.REQUESTS[request.kind].place if request.kind in IslandSurprises.REQUESTS and request.step==2 else "Surprise"
-		tile(title,preload("res://assets/manga/ui/heart.svg"),host.request_page.bind(place),Color("f9d8e2"))
+		var returning=request.kind in IslandSurprises.REQUESTS and request.step==2
+		if returning: title="Return to "+IslandSurprises.REQUESTS[request.kind].person
+		tile(title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
 	var suggestion=IslandMemories.suggestion(Game)
 	tile("Try next: "+suggestion.text,load("res://assets/manga/ui/"+suggestion.icon+".svg"),host.daily_shortcut.bind(suggestion),Color("c8eddd"))
 	if Game.life.connections.mystery<5:
@@ -686,9 +693,11 @@ func choose_beach(kind: String) -> void:
 
 func beach_activities() -> void:
 	IslandActivities.refresh(Game)
+	host.event_origin = Game.life.beach.origins.get(beach_mode,entry_place)
 	beach_status = UI.label(Game.activity_block_reason(),22)
 	beach_status.visible = not Game.can_explore()
 	content.add_child(beach_status)
+	host.set_event_finished(beach_mode in Game.life.beach.done)
 	if beach_mode == "":
 		content.add_child(UI.hint_label("Kai's gentle beach games. Each earns 4 coins once a day.", 23))
 		for kind in IslandActivities.BEACH_GAMES:
@@ -717,7 +726,8 @@ func beach_activities() -> void:
 		else:
 			content.add_child(UI.hint_label("Three gentle rolls on dry sand. " + str(Game.life.beach.throws) + " of 3 returns.", 23))
 			beach_button("Roll the ball", "play", 0)
-		tile("Back to Beach", UI.place_icon("Beach"), host.request_page.bind("Beach"), Color("ffe0a0"))
+		var destination: String=host.event_origin if host.event_finished else "Beach"
+		tile("Back to "+destination, UI.place_icon(destination), host.request_page.bind(destination), Color("ffe0a0"))
 	tile("Ask Kai", UI.resident_icon(Art.KAI), func(): host.show_resident(Art.KAI,"Kai","Beach lifeguard",IslandActivities.greeting(Game,"Kai","Choose Shells to identify a find, Cleanup to tidy the shore, or Sand Fetch for three gentle rolls. Rest first if your puppy is tired.")))
 
 func beach_button(caption: String, icon: String, choice: int) -> void:
@@ -726,7 +736,7 @@ func beach_button(caption: String, icon: String, choice: int) -> void:
 		picture = BeachStyle.activity_picture(0 if icon == "shell" else 2)
 	var button = tile(caption, picture, func():
 		var before = Game.life.beach.duplicate(true)
-		feedback = IslandActivities.beach_action(Game, beach_mode, choice)
+		feedback = IslandActivities.beach_action(Game, beach_mode, choice,entry_place)
 		if (beach_mode=="Shells" and Game.life.beach.shell and not before.shell) or (beach_mode=="Cleanup" and Game.life.beach.cleaned.size()>before.cleaned.size()):
 			host.habitat.puppy.show_action_item(picture)
 		if beach_mode == "Sand Fetch" and int(Game.life.beach.throws) > (int(before.throws) if before.day == IslandLife.today() else 0):

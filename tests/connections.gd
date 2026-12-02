@@ -130,7 +130,7 @@ func run() -> void:
 	main.body.get_child(0).mystery_action()
 	check(game.life.connections.mystery==5 and is_instance_valid(main.resident_overlay),"Nora restores the star through the real location action")
 	for button in main.resident_overlay.find_children("*","Button",true,false):
-		if button.text=="Close":
+		if button.text=="Back to Home":
 			button.pressed.emit()
 			break
 	await process_frame
@@ -142,6 +142,7 @@ func run() -> void:
 	for place in ["Home","Puppy Club"]:
 		main.show_page(place)
 		check(main.habitat.world.has_node("IslandMemoryVisual"),"The completed mystery leaves a real lasting decoration at "+place)
+	game.life.connections.arrivals["Nora"]=3
 	check("star" in IslandConnections.greeting(game,"Nora","Hello"),"Residents remember the player's completed adventure")
 	WelcomeDay.begin(game)
 	main.show_page("Puppy Club")

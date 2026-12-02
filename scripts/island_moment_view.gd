@@ -43,7 +43,7 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.awake_remaining = 3600
 	dog.decision = 3600
-	dog.scale = Vector2.ONE * (210.0 / (dog.visible_size.y * dog.base_scale))
+	dog.scale = Vector2.ONE * (210.0 / dog.awake_height())
 	dog.illustrated_width = 300.0 / dog.scale.x
 	dog.illustrated_height = 250.0 / dog.scale.y
 	dog.reaction_above_head = true
@@ -73,7 +73,7 @@ func _ready() -> void:
 	prop = Sprite2D.new()
 	prop.texture = Goods.picture("Toy") if kind == "Home" else MomentArt.prop("Shell" if kind == "Beach" else ("Star" if kind == "Lighthouse" else "Glass"))
 	prop.material = UI.art_cutout()
-	prop.scale = Vector2.ONE * ((64.0 if kind == "Home" else 54.0) / prop.texture.get_width())
+	prop.scale = Vector2.ONE * ((76.0 if kind == "Home" else 85.0) / prop.texture.get_width())
 	prop.position = home_ball_point() if kind == "Home" else (Vector2(735,641) if kind == "Beach" else Vector2(830,630))
 	if kind=="Home" and IslandLife.personality(Game)=="Playful":
 		prop.position=return_point+Vector2(64,5)
@@ -127,7 +127,9 @@ func refresh() -> void:
 		child.queue_free()
 	content.add_child(UI.label(IslandMoments.TITLES[kind],25,UI.TEAL))
 	last_block = IslandMoments.block_reason(Game, kind)
+	host.set_event_finished(phase == "done")
 	if phase == "done":
+		add_button("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
 		if kind=="Beach" and not Game.life.moments.shell_on_display:
 			add_button("Place shell at Home",MomentArt.prop("Shell"),func():
 				IslandMoments.display_shell(Game,true)

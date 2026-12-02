@@ -9,10 +9,11 @@ const REQUESTS = {
 const OWNERS={"Momo":"Nora","Pippin":"Ben","Milo":"June"}
 
 static func fresh() -> Dictionary:
-	return {"day":"","kind":"","buddy":"","accepted":false,"route":"","step":0,"fetch_start":0,"completed":0,"visits":0,"found_toy":false,"found_basket":false,"door_intro":false,"history":{}}
+	return {"origin":"Home","day":"","kind":"","buddy":"","accepted":false,"route":"","step":0,"fetch_start":0,"completed":0,"visits":0,"found_toy":false,"found_basket":false,"door_intro":false,"history":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if not IslandLife.valid_event_origin(data.get("origin","Home")): return false
 	if not IslandAdventure.date(data.get("day","")): return false
 	if data.get("kind","") not in ["","Visit","Toy","Basket","Parcel"]: return false
 	if data.get("buddy","") not in ["","Momo","Pippin","Milo"]: return false
@@ -80,6 +81,7 @@ static func info(game: Node) -> Dictionary:
 	return {"text":spec.person+" could use "+game.puppy_name+"'s nose to find "+spec.object+". Help out?","join":"Hear the request","reaction":"Sniff"}
 
 static func clear_active(state: Dictionary) -> void:
+	state.origin="Home"
 	state.kind=""
 	state.buddy=""
 	state.accepted=false
@@ -87,11 +89,12 @@ static func clear_active(state: Dictionary) -> void:
 	state.step=0
 	state.fetch_start=0
 
-static func respond(game: Node, join: bool) -> Dictionary:
+static func respond(game: Node, join: bool, origin: String = "Home") -> Dictionary:
 	var state: Dictionary=game.life.surprises
 	if state.kind.is_empty() or visit_expired(state): return {"ok":false,"text":"The island is having a quiet moment."}
 	if join and not eligible(game): return {"ok":false,"text":"A little rest first. This visit can wait."}
 	if join:
+		if not state.accepted: state.origin=origin
 		state.accepted=true
 		state.fetch_start=game.fetches
 	else: clear_active(state)

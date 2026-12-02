@@ -3,12 +3,16 @@ extends RefCounted
 
 const BEACH_GAMES = ["Shells", "Cleanup", "Sand Fetch"]
 static func fresh() -> Dictionary:
- return {"day":"", "shell":false, "cleaned":[], "throws":0, "done":[]}
+ return {"day":"", "shell":false, "cleaned":[], "throws":0, "done":[], "origins":{}}
 
 static func valid(data: Variant) -> bool:
  if not data is Dictionary or not data.get("day", "") is String or not data.get("shell",false) is bool:
   return false
  var throws = data.get("throws",0)
+ var origins = data.get("origins",{})
+ if not origins is Dictionary or origins.size()>BEACH_GAMES.size(): return false
+ for kind in origins:
+  if kind not in BEACH_GAMES or not IslandLife.valid_event_origin(origins[kind]): return false
  if not (throws is int or throws is float) or not is_finite(float(throws)) or throws < 0 or throws > 3 or throws != floorf(throws):
   return false
  for key in ["cleaned", "done"]:
@@ -39,7 +43,7 @@ static func refresh(game: Node) -> void:
   game.life.beach = fresh()
   game.life.beach.day = IslandLife.today()
 
-static func beach_action(game: Node, kind: String, choice: int = 0) -> String:
+static func beach_action(game: Node, kind: String, choice: int = 0, origin: String = "Home") -> String:
  if kind not in BEACH_GAMES:
   return "Choose a beach activity."
  if not game.can_explore():
@@ -67,6 +71,8 @@ static func beach_action(game: Node, kind: String, choice: int = 0) -> String:
   "Sand Fetch":
    beach.throws = mini(3,beach.throws+1)
    reply = "A gentle roll across the sand. " + str(beach.throws) + " of 3 returns!"
+ if not beach.origins.has(kind):
+  beach.origins[kind] = origin
  game.cooldowns.Beach = 3.0
  var completed = beach.shell if kind == "Shells" else (beach.cleaned.size() == 3 if kind == "Cleanup" else beach.throws == 3)
  if completed:

@@ -65,6 +65,13 @@ func check_shiba_scale(game) -> void:
 			dog.position.y=dog.bounds.position.y
 			dog.set_pose(false)
 			var standing_height=dog.sprite.region_rect.size.y*dog.sprite.scale.y
+			for pose in ["Tilt","Greet","Stretch","Sniff","Bow"]:
+				dog.show_reaction_pose(pose)
+				var expected=standing_height
+				if pose=="Sniff": expected *= .68
+				elif pose=="Bow": expected *= .82
+				else: expected *= dog.visible_size.y / Art.expression_texture(game.breed,"Tilt",not accessory.is_empty()).get_height()
+				check(is_equal_approx(dog.visible_size.y*dog.sprite.scale.y,expected),"Idle expressions use the walking scale at every phone width: "+pose)
 			for direction in [Vector2.LEFT,Vector2.RIGHT,Vector2(.4,1),Vector2(-.4,-1)]:
 				dog.motion_velocity=direction
 				dog.sprite.flip_h=direction.x<0

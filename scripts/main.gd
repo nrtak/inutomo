@@ -42,6 +42,8 @@ var message: CommandHint
 var action_buttons: Dictionary = {}
 var bag_button: Button
 var message_card: PanelContainer
+var event_origin = "Home"
+var event_finished = false
 var activity_origin = "Park"
 var needs_card: PanelContainer
 var page_label: Label
@@ -332,7 +334,7 @@ func arrange_screen() -> void:
 	for edge in safe: hud.add_theme_constant_override("margin_"+edge,safe[edge])
 	var portrait = size.y>size.x
 	arrange_header_space()
-	if page.begins_with("Festival:"):
+	if page.begins_with("Festival:") and not event_finished:
 		back_button.text="‹ Festivals" if portrait else "‹ Back to Festivals"
 		back_button.custom_minimum_size.x=150 if portrait else 190
 	var available = size-Vector2(safe.left+safe.right,safe.top+safe.bottom)
@@ -630,7 +632,7 @@ func update_navigation() -> void:
 		if page in ["Fetch","Walk"]:
 			back_button.text="‹ "+back_name
 			back_button.custom_minimum_size.x=112
-	if page.begins_with("Festival:") and size.y>size.x:
+	if page.begins_with("Festival:") and not event_finished and size.y>size.x:
 		back_button.text="‹ Festivals"
 		back_button.custom_minimum_size.x=150
 	island_button.get_parent().visible = page == "Home"
@@ -700,6 +702,11 @@ func show_page(dest: String) -> void:
 		page_history.append(activity_origin if page in ["Fetch", "Walk"] else page)
 		if page_history.size() > 20:
 			page_history.pop_front()
+	if page in LOCATION_PAGES:
+		event_origin = page
+	elif not (page.begins_with("Plans:") or page.begins_with("Moment:") or page in ["Life:Club Plans","Life:Events","Life:Welcome Day","Life:Training","Life:Dog Friends","Life:Beach Activities"]):
+		event_origin = "Home"
+	event_finished = false
 	page = dest
 	if dest in Art.BACKGROUNDS:
 		current_place = "Lighthouse" if dest == "Lighthouse Room" else dest
@@ -754,11 +761,12 @@ func show_page(dest: String) -> void:
 			show_feedback("A little rest or recovery first. Your visitor and clues will wait.")
 			return
 		if not Game.life.surprises.accepted:
-			var reply=IslandSurprises.respond(Game,true)
+			var reply=IslandSurprises.respond(Game,true,event_origin)
 			if not reply.ok:
 				show_page("Home")
 				show_feedback(reply.text)
 				return
+		event_origin=Game.life.surprises.get("origin","Home")
 		current_place=IslandSurprises.place(Game)
 		set_scenery(current_place)
 		var surprise=load("res://scripts/neighbor_surprise_view.gd").new()
@@ -804,7 +812,21 @@ func show_page(dest: String) -> void:
 		"Shop Goods": goods_page(true)
 		"Vet Supplies": goods_page(true, true)
 
+func return_neighbor_item() -> void:
+	var request: Dictionary = Game.life.surprises
+	if not request.kind in IslandSurprises.REQUESTS: return
+	var place: String = IslandSurprises.REQUESTS[request.kind].place
+	if not IslandSurprises.ready_at(Game,place) or Game.paused_at>0: return
+	show_page(place)
+	body.get_child(0).complete_neighbor_request()
+
+func set_event_finished(done: bool) -> void:
+	if event_finished == done: return
+	event_finished = done
+	update_navigation()
+
 func back_target() -> String:
+	if event_finished: return event_origin
 	if page=="Surprise": return IslandSurprises.place(Game)
 	if page.begins_with("Plans:"): return page.get_slice(":",1)
 	if page=="Life:Club Plans": return "Puppy Club"
@@ -822,6 +844,9 @@ func back_target() -> String:
 	return {"Life:Training":"Park","Life:Playdate":"Puppy Club","Life:Deliveries":"Harbor","Life:Health Record":"Vet Clinic","Vet Supplies":"Vet Clinic","Shop Goods":"Shop"}.get(page,"Home")
 
 func go_back() -> void:
+	if event_finished:
+		request_page(event_origin)
+		return
 	if page=="Surprise":
 		request_page(IslandSurprises.place(Game))
 		return
@@ -883,6 +908,7 @@ func start_activity(kind: String, return_to: String="") -> void:
 		return
 	activity_origin = page if page in LOCATION_PAGES else ("Home" if page in ["Home","Surprise"] and Game.life.surprises.kind=="Visit" else ("Park" if kind == "Fetch" else "Beach"))
 	if not return_to.is_empty(): activity_origin=return_to
+	event_finished = false
 	clear_body()
 	page = kind
 	current_place = "Park" if kind == "Fetch" else "Beach"
@@ -1109,7 +1135,7 @@ func location_page(location: String) -> void:
 		var neighbors=load("res://scripts/club_neighbors.gd").new()
 		world_host.add_child(neighbors)
 
-func show_resident(texture: Texture2D, character_name: String, role: String, text: String) -> void:
+func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "") -> void:
 	if is_instance_valid(resident_overlay):
 		return
 	if is_instance_valid(notice_overlay):
@@ -1134,7 +1160,7 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	shade.color = Color(0.1, 0.18, 0.22, 0.18)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resident_overlay.add_child(shade)
-	var close_button = UI.button("Close", func():
+	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
 		resident_overlay.queue_free()
 		resident_overlay = null
 		for ref in hidden_characters:
@@ -1142,7 +1168,10 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 			if is_instance_valid(character): character.show()
 		hud.visible = hud_was_visible
 		Game.set_process(was_processing)
-		if not pending_location_refresh.is_empty():
+		if not return_to.is_empty():
+			pending_location_refresh = ""
+			show_page(return_to)
+		elif not pending_location_refresh.is_empty():
 			var location = pending_location_refresh
 			pending_location_refresh = ""
 			location_story_refresh(location)
@@ -1154,7 +1183,7 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	var room = ""
 	if is_instance_valid(habitat) and (habitat.indoor_page or habitat.location_presentation):
 		room = habitat.location
-	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room)
+	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration)
 	content.add_child(UI.hint_label(text, 25))
 
 func goods_page(shop: bool, vet_supplies: bool = false) -> void:
@@ -1299,7 +1328,9 @@ func open_navigation() -> void:
 		var row=UI.button(entry[1],func():
 			close_navigation()
 			if destination=="Photo": open_photo_mode()
-			else: request_page(destination)
+			else:
+				request_page(destination)
+				if page=="Life:Events": event_origin="Home"
 		,entry[3])
 		row.icon=entry[2]
 		row.expand_icon=true

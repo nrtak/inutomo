@@ -133,7 +133,7 @@ func run():
 		dog.reaction_time=dog.reaction_duration-1.0
 		dog._process(1.0/60)
 		var rendered_height=dog.sprite.get_rect().size.y*dog.sprite.scale.y
-		check(rendered_height>dog.visible_size.y*dog.base_scale and rendered_height<previous_height,"Pose changes ease through their displayed size instead of snapping")
+		check(rendered_height<=dog.visible_size.y*dog.base_scale+.01 and rendered_height<previous_height,"Lowering the muzzle lowers the head without enlarging the drawing")
 		game.resting = true
 		dog.expression_time = 0
 		dog.welcome_player(7200)

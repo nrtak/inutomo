@@ -27,7 +27,7 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.position = WalkArea.nearest(dog.walk_area,Vector2(605,610))
 	dog.target = dog.position
-	dog.scale = Vector2.ONE*(190.0/(dog.visible_size.y*dog.base_scale))
+	dog.scale = Vector2.ONE*(190.0/dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.moment_input = handle_input
 	for point in [Vector2(590,575),Vector2(635,600),Vector2(710,610)]:
@@ -128,7 +128,10 @@ func _process(_delta: float) -> void:
 			dog.illustrated_pose = "Sniff"
 			dog.illustrated_width = 260.0/dog.scale.x
 			dog.illustrated_height = 185.0/dog.scale.y
-			for prop in props: prop.visible = false
+			for i in props.size():
+				props[i].visible = i==IslandConnections.MYSTERY[step].spot
+				if props[i].visible:
+					props[i].scale = Vector2.ONE*(100.0/props[i].texture.get_width())
 			for button in searches: button.visible = false
 			var next = IslandConnections.mystery_step(Game)
 			content.add_child(UI.button("Continue at "+next.place,host.request_page.bind(next.place),Color("c8eddd")))

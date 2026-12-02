@@ -583,8 +583,8 @@ func deliver_parcel() -> void:
  var person: String = Game.life.delivery.recipient
  var portrait: Texture2D = {"Nora":Art.NORA, "Ben":Art.BEN, "Leah":Art.LEAH, "Ren":Art.REN}.get(person, Art.OWEN)
  var reply = IslandLife.deliver_parcel(Game, location)
- host.show_resident(portrait, person, "Parcel recipient", reply if Game.save_error.is_empty() else Game.save_error)
- rebuild_story_actions()
+ var delivered=not person.is_empty() and Game.life.delivery.recipient.is_empty()
+ host.show_resident(portrait, person, "Parcel recipient", reply if Game.save_error.is_empty() else Game.save_error,null,Game.life.delivery.get("origin","Home") if delivered else "")
 
 func rest_at_home() -> void:
  host.request_page("Home")
@@ -593,10 +593,14 @@ func rest_at_home() -> void:
 
 func complete_neighbor_request() -> void:
  if not IslandSurprises.ready_at(Game,location): return
+ if plans_mode:
+  host.return_neighbor_item()
+  return
+ var origin: String=Game.life.surprises.get("origin","Home")
+ var illustration=Art.june_with_basket() if Game.life.surprises.kind=="Basket" else null
  var person: String=IslandSurprises.REQUESTS[Game.life.surprises.kind].person
  var result=IslandSurprises.finish_request(Game,location)
- host.show_resident(IslandFestivals.PORTRAITS[person],person,"Island neighbor",result.text)
- rebuild_story_actions()
+ if result.ok: host.show_resident(IslandFestivals.PORTRAITS[person],person,"Island neighbor",result.text,illustration,origin)
 
 func talk_to_kai() -> void:
  host.show_resident(Art.KAI, "Kai", "Beach lifeguard", IslandActivities.greeting(Game, "Kai", Game.personalize("Hey, I'm Kai! Welcome to the beach.\n\nTry a Walk to find little shore treasures. Give Mochi a rest when those paws get tired. I'll keep an eye on the coast!")))
@@ -639,19 +643,19 @@ func show_greeting() -> void:
  if location=="Shop" and Game.life.surprises.found_basket and not plans_mode:
   var basket=TextureButton.new()
   basket.name="ReturnedBasket"
-  basket.texture_normal=preload("res://assets/manga/goods/picnic_cel.svg")
+  basket.texture_normal=preload("res://assets/manga/goods/woven_picnic_basket.webp")
   basket.ignore_texture_size=true
   basket.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
   basket.tooltip_text="June's picnic basket"
   greeting.add_child(basket)
   var arrange_basket=func():
    var portrait=greeting.size.y>greeting.size.x
-   var width=clampf(greeting.size.x*.075,64,108)
+   var width=clampf(greeting.size.x*.21,112,158)
    basket.size=Vector2.ONE*width
    basket.position=greeting.size*(Vector2(.62,.81) if portrait else Vector2(.60,.86))-basket.size*.5
   greeting.resized.connect(arrange_basket)
   arrange_basket.call()
-  basket.pressed.connect(func(): host.show_resident(Art.JUNE,"June","Shopkeeper","I keep my picnic basket right here now. Give "+Game.puppy_name+" a scratch for me. What a clever nose!"))
+  basket.pressed.connect(func(): host.show_resident(Art.JUNE,"June","Shopkeeper","I keep my picnic basket right here now. Give "+Game.puppy_name+" a scratch for me. What a clever nose!",Art.june_with_basket()))
  talk_button=UI.icon_button("Talk to "+person[1],UI.resident_icon(person[0]),greeting.talk,Color("e7dff2"))
  talk_button.name="ResidentConversation"
  talk_button.tooltip_text="Chat with "+person[1]+" about the island"
@@ -665,12 +669,12 @@ func prepare_picnic() -> void:
  host.show_resident(Art.JUNE, "June", "Shopkeeper", reply if Game.save_error.is_empty() else Game.save_error)
  host.call_deferred("location_story_refresh", location)
 
-func mystery_action() -> void:
+func mystery_action(started_from: String = "") -> void:
  var step: int = Game.life.connections.mystery
  if step in [1,2,3]:
   host.request_page("Mystery")
   return
  var spec = IslandConnections.mystery_step(Game)
- var result = IslandConnections.advance_mystery(Game,step,location)
- host.show_resident(Art.NORA,"Nora","Puppy Club organizer",result.text if Game.save_error.is_empty() else Game.save_error)
- if result.ok: rebuild_story_actions()
+ var result = IslandConnections.advance_mystery(Game,step,location,-1,started_from if not started_from.is_empty() else (host.event_origin if plans_mode else location))
+ host.show_resident(Art.NORA,"Nora","Puppy Club organizer",result.text if Game.save_error.is_empty() else Game.save_error,null,Game.life.connections.get("mystery_origin","Home") if result.ok and step==4 else "")
+ if result.ok and step<4: rebuild_story_actions()

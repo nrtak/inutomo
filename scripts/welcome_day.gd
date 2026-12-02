@@ -3,11 +3,12 @@ extends RefCounted
 
 # This invitation has no calendar deadline. Ordinary play advances it across visits.
 static func fresh() -> Dictionary:
-	return {"started":false, "lesson":false, "momo":false, "treats":false, "beach":false, "picnic_step":0, "celebrated":false, "picnics":0, "guest":false}
+	return {"origin":"Home", "started":false, "lesson":false, "momo":false, "treats":false, "beach":false, "picnic_step":0, "celebrated":false, "picnics":0, "guest":false}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary:
 		return false
+	if not IslandLife.valid_event_origin(data.get("origin","Home")): return false
 	for key in ["started", "lesson", "momo", "treats", "beach", "celebrated", "guest"]:
 		if not data.get(key, false) is bool:
 			return false
@@ -35,9 +36,10 @@ static func normalized(data: Dictionary) -> Dictionary:
 static func prepared(state: Dictionary) -> bool:
 	return state.lesson and state.momo and state.treats and state.beach
 
-static func begin(game: Node) -> String:
+static func begin(game: Node, origin: String = "Home") -> String:
 	var state: Dictionary = game.life.welcome_day
 	if not state.started:
+		state.origin = origin
 		state.started = true
 		state.lesson = int(game.life.training.Come) > 0
 		state.momo = IslandAdventure.buddy_visits(game, "Momo") > 0
@@ -106,10 +108,11 @@ static func picnic_action(game: Node) -> Dictionary:
 	game.save_game()
 	return {"ok":true, "step":state.picnic_step, "text":lines[state.picnic_step - 1]}
 
-static func repeat_picnic(game: Node) -> bool:
+static func repeat_picnic(game: Node, origin: String = "Home") -> bool:
 	var state: Dictionary = game.life.welcome_day
 	if not state.celebrated or state.picnic_step != 3 or game.cooldowns.get("WelcomePicnic", 0) > 0:
 		return false
+	state.origin = origin
 	state.picnic_step = 0
 	game.changed.emit()
 	game.save_game()

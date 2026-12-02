@@ -11,10 +11,11 @@ const MYSTERY = [
 ]
 
 static func fresh() -> Dictionary:
-	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "memory_breed":"", "memory_name":"", "arrivals":{}}
+	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "mystery_origin":"Home", "memory_breed":"", "memory_name":"", "arrivals":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if not IslandLife.valid_event_origin(data.get("mystery_origin","Home")): return false
 	for pair in [["shared",100000],["offers",3],["joined",10000],["mystery",5]]:
 		if not IslandAdventure.integer(data.get(pair[0],0),pair[1]): return false
 	if not IslandAdventure.date(data.get("offer_day","")): return false
@@ -118,13 +119,14 @@ static func bond_name(game: Node) -> String:
 static func mystery_step(game: Node) -> Dictionary:
 	return MYSTERY[mini(4,int(game.life.connections.mystery))]
 
-static func advance_mystery(game: Node, expected: int, place: String, choice: int = -1) -> Dictionary:
+static func advance_mystery(game: Node, expected: int, place: String, choice: int = -1, origin: String = "Home") -> Dictionary:
 	var state: Dictionary = game.life.connections
 	if expected!=state.mystery or expected>=5: return {"ok":false,"text":"This little clue is already saved."}
 	var spec = mystery_step(game)
 	if place!=spec.place or not available(game): return {"ok":false,"text":"A little rest first, then visit "+spec.place+". Your clues will wait."}
 	if choice!=spec.spot:
 		return {"ok":false,"text":"Not this one. "+spec.hint}
+	if expected == 0: state.mystery_origin = origin
 	state.mystery += 1
 	game.care_performed.emit("Sniff" if expected in [1,2,3] else "Pet")
 	if expected in [1,2,3]:

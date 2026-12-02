@@ -169,7 +169,7 @@ func run() -> void:
 		main.habitat._process(4)
 		check(not main.habitat.ball.visible, "Picnic props clean up after each animation")
 	main.go_back()
-	check(main.page == "Puppy Club", "Back returns directly to the Club")
+	check(main.page == "Home", "A home invitation returns home after the picnic")
 	main.start_welcome_lesson()
 	check(main.page == "Moment:Recall" and main.world_host.has_node("IslandMomentView"), "Story shortcut opens Ben's hands-on recall lesson directly")
 	main.queue_free()

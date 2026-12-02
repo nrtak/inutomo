@@ -16,7 +16,7 @@ const ROOM_PORTRAITS = {
 	"Keeper’s Cottage": preload("res://assets/manga/backgrounds/cottage_portrait.webp"),
 	"Lighthouse Room": preload("res://assets/manga/backgrounds/lookout_portrait.webp")
 }
-const COUNTER_HEIGHTS = {"Shop": .385, "Vet Clinic": .404, "Puppy Club": .404, "Keeper’s Cottage": .405, "Lighthouse Room": .426}
+const COUNTER_HEIGHTS = {"Shop": .401, "Vet Clinic": .405, "Puppy Club": .405, "Keeper’s Cottage": .421, "Lighthouse Room": .427}
 
 static func room_counter(place: String, view: Vector2) -> Vector2:
 	var source: Vector2 = ROOM_PORTRAITS[place].get_size()
@@ -151,6 +151,11 @@ static func daily_portrait(texture: Texture2D, date: String = "") -> Texture2D:
 		if texture in wardrobes[index]:
 			return wardrobes[index][posmod(day + index, 2)]
 	return texture
+
+static func june_with_basket() -> Texture2D:
+	if daily_portrait(JUNE) == JUNE_MINT:
+		return preload("res://assets/manga/characters/june_basket_mint.webp")
+	return preload("res://assets/manga/characters/june_basket_yellow.webp")
 
 static var resident_cache: Dictionary = {}
 

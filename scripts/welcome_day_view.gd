@@ -1,6 +1,7 @@
 extends Control
 
 var host: Control
+var entry_place = "Home"
 var portrait: ResidentPortrait
 var speech_panel: PanelContainer
 var speech: CommandHint
@@ -18,6 +19,7 @@ func _ready() -> void:
 	name = "WelcomeDayView"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	entry_place = host.event_origin
 	portrait = ResidentPortrait.new()
 	portrait.configure(Art.NORA)
 	portrait.frames = [MomentArt.resident("Nora")]
@@ -66,7 +68,7 @@ func _ready() -> void:
 	host.habitat.playmate_height = 205
 	host.habitat.show_playmate()
 	var dog = host.habitat.puppy
-	dog.scale = Vector2.ONE * (210.0 / (dog.visible_size.y * dog.base_scale))
+	dog.scale = Vector2.ONE * (210.0 / dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.puppy.wake_briefly()
 	refresh()
@@ -87,6 +89,8 @@ func refresh() -> void:
 		content.remove_child(child)
 		child.queue_free()
 	var state: Dictionary = Game.life.welcome_day
+	if state.started: host.event_origin=state.get("origin","Home")
+	host.set_event_finished(state.picnic_step==3)
 	content.add_child(UI.label("Island Welcome Day", 27, UI.TEAL))
 	if not state.started:
 		speech.set_hint("Let's help every puppy feel at home. Will you and " + Game.puppy_name + " join our little picnic?")
@@ -97,6 +101,7 @@ func refresh() -> void:
 		speech.set_hint(feedback if not feedback.is_empty() else "Momo has a friend to visit now. There's always a place for you both here.")
 		content.add_child(UI.label("Our picnic memory", 23, UI.TEAL))
 		content.add_child(UI.label("A cuddle plush for Home.\nMomo can come over to play.", 21))
+		add_action("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
 		add_action("Invite Momo Home", Art.PUPPIES["Shiba Inu"], invite_home)
 		add_action("A light for everyone", preload("res://assets/manga/ui/lighthouse.svg"), host.request_page.bind("Moment:Lighthouse"), Color("f9d8e2"))
 		repeat_button = add_action("Picnic together again", preload("res://assets/manga/ui/heart.svg"), repeat_picnic, Color("fff0bd"))
@@ -139,7 +144,7 @@ func preparation(caption: String, key: String, icon: String, action: Callable) -
 	button.disabled = done
 
 func accept_invitation() -> void:
-	feedback = WelcomeDay.begin(Game)
+	feedback = WelcomeDay.begin(Game,entry_place)
 	refresh()
 
 func meet_momo() -> void:
@@ -174,7 +179,7 @@ func advance_picnic() -> void:
 	refresh()
 
 func repeat_picnic() -> void:
-	if WelcomeDay.repeat_picnic(Game):
+	if WelcomeDay.repeat_picnic(Game,entry_place):
 		feedback = "Another little day together. Momo is happy you came back!"
 		refresh()
 

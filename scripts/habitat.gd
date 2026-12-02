@@ -184,7 +184,6 @@ func _resize_world() -> void:
 				puppy.screen_width_limit=INF
 				puppy.include_actor_scale_in_width_limit=false
 				puppy.scale=Vector2.ONE
-				puppy.portrait_scale_height=0
 				puppy.portrait_width=minf(340,size.x*0.52)
 				puppy.portrait_height=360.0
 				puppy.position=Vector2(size.x*0.42,size.y*0.79)
@@ -514,8 +513,7 @@ func present_location_dog() -> void:
 		return
 	puppy.position = WalkArea.nearest(puppy.walk_area, Vector2(660, 650))
 	puppy.target = puppy.position
-	puppy.portrait_scale_height = 320.0
-	puppy.scale = Vector2.ONE * minf(1.85,320.0/(puppy.visible_size.y*puppy.base_scale))
+	puppy.scale = Vector2.ONE * minf(1.85,320.0/puppy.awake_height())
 	fit_location_dog_width()
 
 func decor_contains(action: String, point: Vector2) -> bool:

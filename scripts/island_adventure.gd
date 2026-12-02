@@ -21,7 +21,7 @@ const TRAILS = [
 ]
 
 static func fresh() -> Dictionary:
- return {"playmate":"Momo","active_playmate":"","buddies":{},"chapters":{},"scent":{"day":"","step":0,"route":0,"claimed":"","visits":0},"tower_visited":false}
+ return {"playmate":"Momo","active_playmate":"","buddies":{},"chapters":{},"scent":{"origin":"Home","day":"","step":0,"route":0,"claimed":"","visits":0},"tower_visited":false}
 
 static func integer(value: Variant, maximum: int) -> bool:
  return (value is int or value is float) and is_finite(float(value)) and value >= 0 and value <= maximum and value == floorf(value)
@@ -48,6 +48,7 @@ static func valid(data: Variant) -> bool:
   if chapter.get("step",0) >= 2 and chapter.get("progress",0) < CHAPTERS[person].goal:
    return false
  var scent = data.get("scent",{})
+ if not IslandLife.valid_event_origin(scent.get("origin","Home")): return false
  for field in ["day","claimed"]:
   if not date(scent.get(field,"")):
    return false
@@ -169,11 +170,12 @@ static func chapter(game: Node, person: String) -> String:
  game.save_game()
  return spec.intro if entry.step==1 else (spec.middle if entry.step==2 else spec.end)
 
-static func begin_scent(game: Node) -> bool:
+static func begin_scent(game: Node, origin: String = "Home") -> bool:
  if not game.can_explore():
   return false
  var scent: Dictionary = game.life.adventure.scent
  if scent.day < IslandLife.today():
+  scent.origin = origin
   scent.day = IslandLife.today()
   scent.step = 0
   scent.route = 1 if IslandWeather.current()=="Light rain" else 0

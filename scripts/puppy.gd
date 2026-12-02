@@ -24,7 +24,6 @@ var location_portrait = false
 var presentation_style = ""
 var portrait_width: float = 320.0
 var portrait_height: float = 325.0
-var portrait_scale_height = 0.0
 var reaction_time = 0.0
 var reaction_kind = ""
 var nap_remaining = 65.0
@@ -95,7 +94,6 @@ var activity_speed = 0.0
 var attention_time = 0.0
 var attention_left = false
 var celebration_time = 0.0
-var displayed_size = Vector2.ZERO
 var widest_travel_ratio = 1.0
 var action_item: Sprite2D
 var action_item_time=0.0
@@ -139,7 +137,6 @@ func set_breed() -> void:
 	set_pose(false)
 
 func set_pose(asleep: bool) -> void:
-	var unified = presentation_style == "Beach"
 	var texture: Texture2D = (Art.DRESSED_SLEEP_TEXTURES[Game.breed] if asleep else Art.DRESSED_PUPPIES[Game.breed]) if outfit_equipped() else (Art.SLEEP_TEXTURES[Game.breed] if asleep else Art.PUPPIES[Game.breed])
 	sprite.material = sleep_material
 	var accessory: String = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
@@ -158,17 +155,9 @@ func set_pose(asleep: bool) -> void:
 		sprite.offset.x = 0
 		sprite.offset.y = -visible_rect.size.y * 0.5
 		visible_size = visible_rect.size
-	var growth = Game.growth_fraction()
-	if asleep:
-		base_scale = (lerpf(200, 290, growth) if Game.is_puppy() else Art.sleeping_width(Game.breed)) / visible_size.x
-	else:
-		base_scale = travel_height() / visible_size.y
+	base_scale = sleeping_pose_width()/visible_size.x if asleep else pose_height()/visible_size.y
 	sprite.scale = Vector2.ONE * base_scale
-	if unified:
-		base_scale = minf(portrait_width/visible_size.x,portrait_height/visible_size.y)
-		if offers_fetch and not asleep:
-			base_scale = invitation_height()/visible_size.y
-		sprite.scale = Vector2.ONE*base_scale
+	if presentation_style == "Beach":
 		shadow.scale = Vector2(visible_size.x*base_scale/140.0,0.8)
 		shadow.modulate = Color("b39b81")
 	fit_screen_width()
@@ -198,8 +187,15 @@ func wake_briefly() -> void:
 	awake_remaining = lerpf(10, 30, Game.growth_fraction())
 	napping = false
 
+func natural_height() -> float:
+	return lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
+
+func sleeping_pose_width() -> float:
+	var width = lerpf(200,290,Game.growth_fraction()) if Game.is_puppy() else Art.sleeping_width(Game.breed)
+	return minf(available_sprite_width(),width*pose_height()/natural_height())
+
 func awake_height() -> float:
-	var height = lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
+	var height = natural_height()
 	# Reserve headroom at the back of the floor for the whole walk.
 	return minf(height,maxf(120,bounds.position.y-home_headroom)) if home_interactions else height
 
@@ -209,7 +205,7 @@ func travel_height() -> float:
 func available_sprite_width() -> float:
 	return screen_width_limit/maxf(.01,scale.x) if include_actor_scale_in_width_limit else screen_width_limit
 
-func invitation_height() -> float:
+func pose_height() -> float:
 	return minf(portrait_height,portrait_width/widest_travel_ratio) if presentation_style=="Beach" else travel_height()
 
 func begin_expression(kind: String, duration: float = 2.0) -> bool:
@@ -250,7 +246,7 @@ func show_expression() -> void:
 		var elapsed = welcome_duration-expression_time-0.2
 		if elapsed >= 0 and elapsed < welcome_hops*0.6:
 			var phase = fmod(elapsed,0.6)/0.6
-			var height = awake_height()
+			var height = pose_height()
 			var lift = minf(18.0,height*0.075)
 			if home_interactions:
 				height = minf(height,maxf(1.0,position.y-home_headroom-lift))
@@ -278,9 +274,13 @@ func show_reaction_pose(pose: String) -> void:
 		var accessory = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
 		style_material.set_shader_parameter("recolor",true)
 		style_material.set_shader_parameter("bandana",Goods.ITEMS[accessory].color)
-	var height = minf(portrait_width,portrait_height) if presentation_style=="Beach" else awake_height()
-	# Story sniff poses come from higher-resolution sheets than the idle reactions.
-	base_scale = height*0.68/visible_size.y if pose=="Sniff" else height/Art.expression_texture(Game.breed,"Tilt",dressed).get_height()
+		style_material.set_shader_parameter("sleeping_cutout",false)
+	var height = pose_height()
+	# The bow and sniff illustrations have independent crops. Their lowered posture uses the same standing reference.
+	if pose in ["Sniff","Bow"]:
+		base_scale = height*(0.68 if pose=="Sniff" else 0.82)/visible_size.y
+	else:
+		base_scale = height/Art.expression_texture(Game.breed,"Tilt",dressed).get_height()
 	sprite.scale = Vector2.ONE*base_scale
 	fit_screen_width()
 	sprite.position = Vector2.ZERO
@@ -308,7 +308,7 @@ func meal_approach() -> Vector2:
 	var bowl = bowl_bounds()
 	var waiting = beside_bowl()
 	var sniff = MomentArt.dog(Game.breed,"Sniff",outfit_equipped()).get_size()
-	var width = minf(screen_width_limit,sniff.x*awake_height()*0.68/sniff.y)
+	var width = minf(screen_width_limit,sniff.x*pose_height()*0.68/sniff.y)
 	var reach = (SNIFF_MUZZLES[Game.breed].x-0.5)*width
 	var distance = maxf(bowl.size.x*0.5+2,bowl.size.x*0.22+reach)
 	var mouth_height = (1.0-SNIFF_MUZZLES[Game.breed].y)*width*sniff.y/sniff.x
@@ -319,8 +319,7 @@ func beside_bowl() -> Vector2:
 
 func sleep_overlaps_bowl() -> bool:
 	var size_px: Vector2 = Art.SLEEP_TEXTURES[Game.breed].get_size()
-	var width = lerpf(200,290,Game.growth_fraction()) if Game.is_puppy() else Art.sleeping_width(Game.breed)
-	var footprint = size_px*(minf(width,screen_width_limit)/size_px.x)
+	var footprint = size_px*(sleeping_pose_width()/size_px.x)
 	return bowl_bounds().intersects(Rect2(position-Vector2(footprint.x*0.5,footprint.y),footprint))
 
 func ready_for_growth_moment() -> bool:
@@ -381,16 +380,6 @@ func _process(delta: float) -> void:
 	if Game.paused_at>0: return
 	_animate(delta)
 	update_action_item(delta)
-	var target_size=sprite.get_rect().size*sprite.scale
-	var welcome_stride = welcome_duration>0 and expression_time>0 and sprite.region_enabled
-	var walking=sprite.texture==walk_texture or returning_ball or carrying_toy
-	if displayed_size==Vector2.ZERO or Game.reduce_motion or controlled or walking or welcome_stride or not illustrated_pose.is_empty():
-		displayed_size=target_size
-	else:
-		var eased_height=lerpf(displayed_size.y,target_size.y,1.0-exp(-delta*24.0))
-		var factor=minf(eased_height/maxf(1,target_size.y),available_sprite_width()/maxf(1,target_size.x))
-		sprite.scale*=factor
-		displayed_size=target_size*factor
 	attention_time=maxf(0,attention_time-delta)
 	if attention_time>0 and not Game.resting and not napping and move_speed<1 and (reaction_time<=0 or reaction_kind not in ["Feed","Pet","Play"]) and trick_command.is_empty():
 		sprite.flip_h=attention_left
@@ -464,7 +453,7 @@ func _animate(delta: float) -> void:
 		prepare_walk_frames()
 	if location_portrait and arrival_frame>=0 and not Game.resting and not Game.reduce_motion and Game.breed=="Shiba Inu":
 		sprite.flip_h=false
-		show_contact_frame(arrival_frame,invitation_height())
+		show_contact_frame(arrival_frame,pose_height())
 		sprite.position.x=arrival_offset/maxf(.01,scale.x)
 		return
 	if expression_time>0:
@@ -483,25 +472,12 @@ func _animate(delta: float) -> void:
 		sprite.flip_h = facing_left
 		return
 	if not illustrated_pose.is_empty() and not Game.resting and not PuppyHealth.unwell(Game):
-		sprite.material = sleep_material
-		if outfit_equipped():
-			var accessory: String = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
-			style_material.set_shader_parameter("bandana", Goods.ITEMS[accessory].color)
-			style_material.set_shader_parameter("recolor", true)
-			style_material.set_shader_parameter("sleeping_cutout", false)
-			sprite.material = style_material
-		sprite.texture = MomentArt.dog(Game.breed,illustrated_pose,outfit_equipped())
-		sprite.region_enabled = false
-		visible_size = sprite.texture.get_size()
-		sprite.offset = Vector2(0,-visible_size.y*0.5)
-		base_scale = (illustrated_width if illustrated_width > 0 else (260.0 if Game.is_puppy() else 300.0))/visible_size.x
+		show_reaction_pose(illustrated_pose)
+		if illustrated_width > 0:
+			base_scale = minf(base_scale,illustrated_width/visible_size.x)
 		if illustrated_height > 0:
 			base_scale = minf(base_scale,illustrated_height/visible_size.y)
 		sprite.scale = Vector2.ONE*base_scale
-		sprite.flip_h = false
-		sprite.position = Vector2.ZERO
-		sprite.rotation = 0
-		reaction_icon.visible = false
 		return
 	if not trick_command.is_empty():
 		if current_breed != Game.breed:
@@ -519,9 +495,6 @@ func _animate(delta: float) -> void:
 		clock += delta
 		napping = Game.resting
 		set_pose(Game.resting)
-		if portrait_scale_height > 0:
-			scale = Vector2.ONE*minf(1.85,portrait_scale_height/(visible_size.y*base_scale))
-			fit_screen_width()
 		reaction_time = maxf(0,reaction_time-delta)
 		if reaction_time>0 and reaction_kind=="Feed" and not Game.resting:
 			show_meal_reaction()
@@ -1036,6 +1009,9 @@ func show_trick_pose() -> void:
 	sprite.flip_h = false
 	sprite.position.y = 0
 	sprite.rotation = 0
-	var height = minf(portrait_width,portrait_height) if presentation_style=="Beach" else awake_height()
-	sprite.scale = Vector2.ONE*(height/float((Art.DRESSED_TRICK_DATA if outfit_equipped() else Art.TRICK_DATA)[Game.breed].height))
+	var height = pose_height()
+	visible_size = frames[index].size
+	base_scale = height/float((Art.DRESSED_TRICK_DATA if outfit_equipped() else Art.TRICK_DATA)[Game.breed].height)
+	sprite.scale = Vector2.ONE*base_scale
+	fit_screen_width()
 	reaction_icon.visible = false

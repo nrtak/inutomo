@@ -6,8 +6,11 @@ const COMMANDS = ["Sit", "Stay", "Come", "Paw", "Spin", "Bow", "Roll Over"]
 const KEEPSAKES = ["Heart leaf", "Pearl shell", "Sea glass"]
 const KEEPSAKE_ICONS = ["leaf", "shell", "sea_glass"]
 const PERSONALITIES = ["Curious", "Cuddly", "Playful"]
+static func valid_event_origin(place: Variant) -> bool:
+	return place is String and place in Art.BACKGROUNDS
+
 static func fresh() -> Dictionary:
-	return {"check_in":DailyCheckIn.fresh(), "surprises":IslandSurprises.fresh(), "festivals":IslandFestivals.fresh(), "memories":{}, "picture_pages":{}, "growth_paths":GrowthRoutes.fresh(), "tug_games":0, "connections":IslandConnections.fresh(), "moments":IslandMoments.fresh(), "welcome_day":WelcomeDay.fresh(), "adventure":IslandAdventure.fresh(), "beach":IslandActivities.fresh(), "bowl":true, "bowl_spot":0, "toy_spot":1, "delivery":{"recipient":"", "claimed":"", "completed":0}, "playdate": {"day":"", "step":0, "claimed":"", "visits":0}, "story": {}, "accessory": "", "bed": "", "toy": "", "spot": 1, "training": {"Sit": 0, "Stay": 0, "Come": 0, "Paw":0, "Spin":0, "Bow":0, "Roll Over":0}, "friends": {}, "favors": {}, "keepsakes": [], "photos": [], "day": "", "daily": {}, "event_claimed": ""}
+	return {"check_in":DailyCheckIn.fresh(), "surprises":IslandSurprises.fresh(), "festivals":IslandFestivals.fresh(), "memories":{}, "picture_pages":{}, "growth_paths":GrowthRoutes.fresh(), "tug_games":0, "connections":IslandConnections.fresh(), "moments":IslandMoments.fresh(), "welcome_day":WelcomeDay.fresh(), "adventure":IslandAdventure.fresh(), "beach":IslandActivities.fresh(), "bowl":true, "bowl_spot":0, "toy_spot":1, "delivery":{"origin":"Home","recipient":"", "claimed":"", "completed":0}, "playdate": {"origin":"Home", "day":"", "step":0, "claimed":"", "visits":0}, "story": {}, "accessory": "", "bed": "", "toy": "", "spot": 1, "training": {"Sit": 0, "Stay": 0, "Come": 0, "Paw":0, "Spin":0, "Bow":0, "Roll Over":0}, "friends": {}, "favors": {}, "keepsakes": [], "photos": [], "day": "", "daily": {}, "event_claimed": ""}
 
 static func home_point(game: Node, kind: String) -> Vector2:
 	match kind:
@@ -142,7 +145,7 @@ static func train(game: Node, command: String) -> String:
 	game.save_game()
 	return ("Wonderful! " + command + " is now learned." if game.life.training[command] == 5 else "Good " + command.to_lower() + "! " + str(game.life.training[command]) + " of 5 practices.")
 
-static func playdate_step(game: Node) -> String:
+static func playdate_step(game: Node, origin: String = "Home") -> String:
 	if not game.can_explore():
 		return "Visit Leah and recover first." if PuppyHealth.unwell(game) else "Wake up and rest first. Playdates need 15 Energy."
 	var date = today()
@@ -155,6 +158,7 @@ static func playdate_step(game: Node) -> String:
 		visit.day = date
 		visit.step = 0
 	if visit.step == 0:
+		visit.origin = origin
 		game.life.adventure.active_playmate = game.life.adventure.playmate
 	visit.step += 1
 	GrowthRoutes.record(game,"Playdate")
@@ -189,13 +193,14 @@ static func delivery_info(game: Node) -> Dictionary:
 	var person: String = people[posmod(day, people.size())]
 	return {"person":person, "place":DELIVERY_PLACES[person], "text":"Owen has a parcel for " + person + ". Collect it at the Harbor."}
 
-static func collect_delivery(game: Node) -> String:
+static func collect_delivery(game: Node, origin: String = "Home") -> String:
 	if not game.life.story.get("welcome", false):
 		return "Meet Owen at the Harbor first."
 	if game.life.delivery.recipient != "":
 		return delivery_info(game).text
 	if game.life.delivery.claimed >= today():
 		return delivery_info(game).text
+	game.life.delivery.origin = origin
 	game.life.delivery.recipient = delivery_info(game).person
 	game.remember("Collected a Harbor parcel for " + game.life.delivery.recipient + ".")
 	game.changed.emit()
@@ -287,13 +292,13 @@ static func valid(data: Variant) -> bool:
 	if not IslandActivities.valid(data.get("beach", {})):
 		return false
 	var delivery = data.get("delivery", {"recipient":"", "claimed":"", "completed":0})
-	if not delivery is Dictionary or not delivery.get("claimed", "") is String or delivery.get("recipient", "") not in ["", "Nora", "Ben", "Leah", "Ren"]:
+	if not delivery is Dictionary or not valid_event_origin(delivery.get("origin","Home")) or not delivery.get("claimed", "") is String or delivery.get("recipient", "") not in ["", "Nora", "Ben", "Leah", "Ren"]:
 		return false
 	var deliveries = delivery.get("completed", 0)
 	if not (deliveries is int or deliveries is float) or not is_finite(float(deliveries)) or deliveries < 0 or deliveries > 1000 or deliveries != floorf(deliveries):
 		return false
 	var visit = data.get("playdate", {"day":"", "step":0, "claimed":"", "visits":0})
-	if not visit is Dictionary or not visit.get("day", "") is String or not visit.get("claimed", "") is String:
+	if not visit is Dictionary or not valid_event_origin(visit.get("origin","Home")) or not visit.get("day", "") is String or not visit.get("claimed", "") is String:
 		return false
 	for key in ["step", "visits"]:
 		var count = visit.get(key, 0)
@@ -379,7 +384,7 @@ static func normalized(data: Dictionary) -> Dictionary:
 	result.festivals = IslandFestivals.normalized(result.festivals)
 	result.surprises = IslandSurprises.normalized(result.surprises)
 	result.check_in = DailyCheckIn.normalized(result.check_in)
-	result.delivery = {"recipient": result.delivery.get("recipient", ""), "claimed": result.delivery.get("claimed", ""), "completed": int(result.delivery.get("completed", 0))}
+	result.delivery = {"origin":result.delivery.get("origin","Home"),"recipient": result.delivery.get("recipient", ""), "claimed": result.delivery.get("claimed", ""), "completed": int(result.delivery.get("completed", 0))}
 	for key in ["day", "claimed"]:
 		result.playdate[key] = result.playdate.get(key, "")
 	for key in ["step", "visits"]:
