@@ -50,11 +50,19 @@ func _ready() -> void:
   contour.default_color = BeachStyle.INK
   contour.antialiased = true
   tail.add_child(contour)
+ var grounded = character_name in ["Ben","Owen","Ren","Kai"]
+ var shadow = TextureRect.new()
+ shadow.texture = preload("res://assets/manga/puppies/shadow.svg")
+ shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ shadow.show_behind_parent = true
+ add_child(shadow)
  var arrange = func():
   var edges = UI.safe_insets(24)
-  if scene_style=="Beach":
+  shadow.visible=grounded and size.y>size.x
+  if grounded:
    if size.y>size.x:
-    portrait.texture=MomentArt.resident("Kai")
+    portrait.texture=preload("res://assets/manga/characters/owen_dock.webp") if character_name=="Owen" else MomentArt.resident(character_name)
     portrait.set_process(false)
    elif not portrait.is_processing():
     portrait.configure(texture)
@@ -63,6 +71,20 @@ func _ready() -> void:
    var art_size=portrait.texture.get_size()
    var scene_width=size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-20
    var top=edges.top+88
+   if grounded:
+    var width=minf(330,scene_width)
+    bubble.custom_minimum_size.x=width
+    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+    var floor_y=size.y*.70
+    var available=maxf(1,floor_y-top-bubble.size.y-18)
+    portrait.size=art_size*minf(size.x*.40/art_size.x,minf(size.y*.39,available)/art_size.y)
+    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
+    shadow.size=Vector2(portrait.size.x*1.1,portrait.size.x*.20)
+    shadow.position=Vector2(portrait.position.x-portrait.size.x*.05,floor_y-shadow.size.y*.62)
+    bubble.position=Vector2(edges.left,portrait.position.y-bubble.size.y-14)
+    tail.rotation=0
+    tail.position=Vector2(portrait.size.x*.60,bubble.size.y-2)
+    return
    if scene_style in Art.ROOM_PORTRAITS:
     var counter=Art.room_counter(scene_style,size)
     var usable=size.x-edges.left-edges.right

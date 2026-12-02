@@ -101,7 +101,8 @@ func select_category(value: String) -> void:
 func rebuild() -> void:
  for title in category_buttons:
   var box = UI.style(CATEGORY_COLORS[title], 20)
-  box.set_border_width_all(4 if title == category else 2)
+  box.set_border_width_all(0)
+  box.border_width_bottom=4 if title==category else 0
   box.border_color = UI.TEAL if title == category else Color("b88b59")
   category_buttons[title].add_theme_stylebox_override("normal", box)
  rows.clear()
@@ -126,6 +127,8 @@ func rebuild() -> void:
   list.add_child(card)
   var picture = UI.picture_button(item.name, Goods.picture(kind), show_details.bind(kind))
   picture.custom_minimum_size = Vector2(280, 200)
+  for state in ["normal","hover"]:
+   picture.add_theme_stylebox_override(state,StyleBoxEmpty.new())
   card.add_child(picture)
   var actions = HBoxContainer.new()
   actions.add_theme_constant_override("separation", 12)

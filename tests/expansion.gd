@@ -249,7 +249,13 @@ func run() -> void:
 		var delivery_button = await parcel_button(main, person)
 		check(delivery_button != null, "Parcel handoff is reachable for " + person)
 	game.life.delivery.recipient = recipient
-	var handoff = await parcel_button(main, recipient)
+	main.show_page("Life:Lantern")
+	await process_frame
+	check(main.body.get_child(0).mode=="Lantern" and main.body.get_child(0).content.get_child_count()==3,"Harbor story presents one task and one action")
+	main.show_page("Life:Deliveries")
+	await process_frame
+	var handoff = main.body.get_child(0).content.get_child(-1)
+	check(handoff is Button and handoff.text=="Deliver to "+recipient,"One action names the recipient and completes handoff")
 	game.items.Treat = Goods.ITEMS.Treat.limit
 	if handoff != null:
 		handoff.pressed.emit()

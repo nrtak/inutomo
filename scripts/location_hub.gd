@@ -51,6 +51,7 @@ func _ready() -> void:
   var panel=UI.card()
   panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   row.add_child(panel)
+  panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
   panel.add_child(scroll)
  else: row.add_child(scroll)
  var content = UI.column(10)
@@ -61,7 +62,7 @@ func _ready() -> void:
  if plans_mode:
   scroll.custom_minimum_size.x=0
   content.custom_minimum_size.x=0
-  content.add_child(UI.label(plans_title(location),28,UI.TEAL))
+  content.minimum_size_changed.connect(func(): scroll.custom_minimum_size.y=minf(content.get_combined_minimum_size().y,host.size.y*.65))
  elif location == "Beach":
   beach_scroll = scroll
   beach_content = content
@@ -118,13 +119,15 @@ func _ready() -> void:
     add_primary("Collect lantern kit", preload("res://assets/manga/ui/menu_bag.svg"), story_action.bind("kit"))
    elif story.get("lantern", false) and not story.get("repair_supplies", false):
     add_primary("Collect repair crate", preload("res://assets/manga/ui/menu_bag.svg"), story_action.bind("repair_supplies"))
+   elif story.get("beacon_checked",false):
+    add_primary("Lighthouse",UI.place_icon("Lighthouse"),host.request_page.bind("Lighthouse"))
    else:
     add_primary("Visit Cottage", UI.place_icon("Keeper’s Cottage"), host.request_page.bind("Keeper’s Cottage"))
    if story.get("welcome", false):
     pass
    else:
     add_choice("Visit Cottage", UI.place_icon("Keeper’s Cottage"), host.request_page.bind("Keeper’s Cottage"))
-   add_choice("Story Journal", preload("res://assets/manga/ui/menu_journal.svg"), host.request_page.bind("Journal"))
+   add_choice("Harbor light", UI.place_icon("Lighthouse"), host.request_page.bind("Life:Lantern"))
    add_choice("Parcels", preload("res://assets/manga/ui/menu_bag.svg"), host.show_page.bind("Life:Deliveries"), Color("c8eddd"))
    feedback.text = IslandStory.next_step(Game).text
   "Keeper’s Cottage":
@@ -421,11 +424,16 @@ func arrange_beach() -> void:
   beach_scroll.custom_minimum_size.x=0
   beach_content.custom_minimum_size.x=0
   for button in primary_actions.get_children():
-   button.custom_minimum_size=Vector2(0,100)
+   flat_row(button)
+   button.custom_minimum_size=Vector2(0,84)
    button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
   return
  beach_scroll.custom_minimum_size.x = width
  beach_content.custom_minimum_size.x = width
+ if host.size.y>host.size.x:
+  primary_actions.add_theme_constant_override("separation",0)
+  choices.add_theme_constant_override("v_separation",0)
+  beach_content.add_theme_constant_override("separation",0)
  var air=beach_content.get_node_or_null("BeachBreathingRoom")
  if is_instance_valid(greeting_space):
   greeting_space.visible=host.size.y>host.size.x
@@ -448,7 +456,8 @@ func arrange_beach() -> void:
  for button in primary_actions.get_children()+choices.get_children():
   button.custom_minimum_size.x = width
   var portrait=host.size.y>host.size.x
-  button.custom_minimum_size.y = 132 if portrait else (primary_height if button.get_parent()==primary_actions else 72)
+  if portrait: flat_row(button)
+  button.custom_minimum_size.y = 108 if portrait else (primary_height if button.get_parent()==primary_actions else 72)
   var picture=button.get_meta("picture")
   var caption=button.get_meta("caption")
   picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT if portrait else Control.PRESET_LEFT_WIDE)
@@ -463,11 +472,15 @@ func arrange_beach() -> void:
   caption.offset_bottom=-4 if portrait else 0
   caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
   caption.add_theme_font_size_override("font_size",20 if portrait else (23 if width<350 else 25))
+  if portrait:
+   var short_names={"Care & health records":"More care","Care & shop plans":"More shelves","Visit observation room":"Go inside","Take a keepsake photo":"Take photo","Walks & beach plans":"More outings","Collect lantern kit":"Pick up kit","Collect repair crate":"Pick up crate","Parcels":"Daily parcel","Deliver lantern kit":"Deliver kit","Grooming":"Groom\n12 coins"}
+   if button.text in short_names: caption.text=short_names[button.text]
   caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   button.get_child(2).visible=not portrait
  if is_instance_valid(talk_button):
   var portrait=host.size.y>host.size.x
-  talk_button.custom_minimum_size=Vector2(width,118 if portrait else 68)
+  if portrait: flat_row(talk_button)
+  talk_button.custom_minimum_size=Vector2(width,104 if portrait else 68)
   var picture=talk_button.get_meta("picture")
   var caption=talk_button.get_meta("caption")
   picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT if portrait else Control.PRESET_LEFT_WIDE)
@@ -482,6 +495,26 @@ func arrange_beach() -> void:
   caption.offset_bottom=-4 if portrait else 0
   caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
   caption.add_theme_font_size_override("font_size",20 if portrait else 23)
+
+func flat_row(button: Button) -> void:
+ if button.has_meta("flat_row"): return
+ button.set_meta("flat_row",true)
+ var first=button.get_parent()==primary_actions and button.get_index()==0
+ var last=button==talk_button
+ for state in ["normal","hover","pressed","disabled"]:
+  var fill=Color("e7dff2") if last else Color("fffaf0")
+  if first and location=="Harbor": fill=Color("d5ede5")
+  if state=="pressed": fill=fill.darkened(.12)
+  if state=="disabled": fill=Color("deddd6")
+  var box=UI.style(fill,0)
+  box.set_border_width_all(0)
+  box.border_width_bottom=2
+  box.border_color=Color("d8cbbb")
+  box.corner_radius_top_left=18 if first and not plans_mode else 0
+  box.corner_radius_top_right=box.corner_radius_top_left
+  box.corner_radius_bottom_left=18 if last else 0
+  box.corner_radius_bottom_right=box.corner_radius_bottom_left
+  button.add_theme_stylebox_override(state,box)
 
 func refresh() -> void:
  var blocked = Game.activity_block_reason()
@@ -531,14 +564,15 @@ func little_activity() -> void:
   feedback.text = Game.save_error
 
 func checkup() -> void:
- host.show_resident(Art.LEAH, "Leah", "Veterinarian", Game.clinic_checkup())
+ host.show_resident(Art.LEAH, "Leah", "Veterinarian", Game.clinic_checkup(), preload("res://assets/manga/characters/leah_check.webp"))
 
 func groom() -> void:
+ var before = Game.needs.Cleanliness
  var reply = Game.clinic_groom()
  refresh()
  if not Game.save_error.is_empty():
   reply = Game.save_error
- host.show_resident(Art.LEAH, "Leah", "Veterinarian", reply)
+ host.show_resident(Art.LEAH, "Leah", "Veterinarian", reply, preload("res://assets/manga/characters/leah_groom.webp") if Game.needs.Cleanliness>before and Game.save_error.is_empty() else null)
 
 func talk_to_june() -> void:
  host.show_resident(Art.JUNE, "June", "Shopkeeper", IslandActivities.greeting(Game, "June", "Welcome! Treats, toys and little comforts await.\n\nTap a picture to learn more. Earn coins through Walks and Fetch."))
@@ -622,6 +656,10 @@ func show_greeting() -> void:
  greeting.duration = 6.0 if visits == 0 else 3.5
  var repeats = ["Lovely to see you both!", "Welcome back! What shall we try?", "Ready for another little adventure?"]
  greeting.text = IslandWeather.greeting(person[1],person[2] if visits == 0 else repeats[visits % repeats.size()])
+ if location=="Harbor" and Game.life.story.get("welcome",false):
+  var step=IslandStory.next_step(Game)
+  greeting.text="The light is working! Visit the lookout or take a parcel." if Game.life.story.get("beacon_checked",false) else str(step.text).get_slice(". ",0)
+  greeting.duration=6.0
  greeting.talk = func(): host.show_resident(person[0],person[1],"Island friend",IslandAdventure.chapter(Game,person[1]))
  if location=="Lighthouse Room":
   greeting.talk=func(): host.show_resident(Art.REN,"Ren","Lighthouse keeper","See the lens behind the rail? My father used to look for that light on his way home. On clear nights, you can see it from the ferry.")

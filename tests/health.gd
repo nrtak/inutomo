@@ -77,6 +77,19 @@ func run():
  game.needs = {"Hunger":80.0,"Happiness":80.0,"Energy":90.0,"Cleanliness":85.0}
  var main = load("res://scenes/main.tscn").instantiate()
  root.add_child(main)
+ main.show_page("Vet Clinic")
+ var previous_coins=game.coins
+ game.coins=12
+ for action in ["checkup","groom","groom"]:
+  var expected=action=="checkup" or game.coins>=12
+  main.body.get_child(0).call(action)
+  await process_frame
+  var patient=main.resident_overlay.get_node_or_null("ConversationCharacter/ClinicPatient")
+  check(is_instance_valid(patient)==expected,"Only completed clinic actions stage the dog beside Leah")
+  main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
+  await process_frame
+ check(game.coins==0 and game.needs.Cleanliness>=99,"Leah charges once for a completed groom")
+ game.coins=previous_coins
  main.browse_shop()
  var shop = main.body.get_child(0)
  shop.select_category("Care")

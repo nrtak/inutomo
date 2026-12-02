@@ -154,6 +154,25 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	portrait.stretch_mode = TextureRect.STRETCH_SCALE
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(portrait)
+	var patient
+	var grooming = illustration == preload("res://assets/manga/characters/leah_groom.webp")
+	if grooming or illustration == preload("res://assets/manga/characters/leah_check.webp"):
+		patient=load("res://scripts/puppy.gd").new()
+		patient.name="ClinicPatient"
+		stage.add_child(patient)
+		patient.set_process(false)
+		patient.set_pose(false)
+		patient.sprite.flip_h=not grooming
+		portrait.z_index=1
+		if not parent.get_node("/root/Game").reduce_motion:
+			var sleeve=ShaderMaterial.new()
+			sleeve.shader=preload("res://scripts/clinic_sleeve.gdshader")
+			sleeve.set_shader_parameter("reach",0.0)
+			portrait.material=sleeve
+			var stroke=portrait.create_tween().set_loops(3 if grooming else 1)
+			stroke.set_trans(Tween.TRANS_SINE)
+			stroke.tween_property(sleeve,"shader_parameter/reach",0.07 if grooming else 0.035,0.48)
+			stroke.tween_property(sleeve,"shader_parameter/reach",0.0,0.56)
 	var panel = card()
 	panel.name = "ConversationText"
 	var bubble_style = speech_style(Color("fffdf6"), 38)
@@ -209,6 +228,18 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 			panel.offset_left=panel.offset_right-width
 			var height=panel.get_combined_minimum_size().y
 			var factor=minf(stage.size.x/image_size.x,maxf(1,baseline-height-24)/image_size.y)
+			if patient:
+				var h=minf(stage.size.x*.73,baseline-height-32)
+				h=maxf(h,1.0)
+				baseline=maxf(height+h+30,baseline*.83)
+				portrait.size=image_size*(h/image_size.y)
+				portrait.position=Vector2((stage.size.x-h*1.34)*.5,baseline-h)
+				patient.scale=Vector2.ONE*h*.61/(patient.visible_size.y*patient.base_scale)
+				patient.position=Vector2(portrait.position.x+h*(.91 if grooming else .985),baseline)
+				panel.offset_bottom=stage.position.y+portrait.position.y-16
+				panel.offset_top=panel.offset_bottom-height
+				tail.position=Vector2(width*.34,panel.size.y)
+				return
 			portrait.size=image_size*factor
 			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,baseline-portrait.size.y)
 			panel.offset_bottom=stage.position.y+portrait.position.y-12
@@ -218,6 +249,11 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		var factor = minf(stage.size.x * 0.50 / image_size.x, maxf(1,stage.size.y - 84) / image_size.y)
 		portrait.size = image_size * factor
 		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, baseline - portrait.size.y)
+		if patient:
+			portrait.size*=.72
+			portrait.position=Vector2(0,baseline-portrait.size.y)
+			patient.scale=Vector2.ONE*portrait.size.y*.61/(patient.visible_size.y*patient.base_scale)
+			patient.position=Vector2(portrait.size.y*.985,baseline)
 		var bubble_width = minf(500, stage.size.x * 0.47)
 		panel.offset_top = safe.top + 20
 		panel.offset_right = -safe.right - 56

@@ -368,6 +368,16 @@ func place_pins() -> void:
    map_dog.position = map_rect.position + foot_points[foot_location(selected)]*map_rect.size
    map_dog.set_pose(Game.resting)
    map_dog.sprite.flip_h = false
+   # Plaque widths depend on platform font metrics. Clear the actual sign.
+   var club: Control = signs["Puppy Club"]
+   if foot_location(selected) == "Puppy Club":
+    var bounds = club.get_global_rect()
+    for post in club.get_children():
+     if post.has_meta("sign_post"): bounds = bounds.merge(post.get_global_rect())
+    var sprite = map_dog.sprite
+    var dog_rect = (sprite.global_transform * sprite.get_rect()).grow(6)
+    if dog_rect.intersects(bounds):
+     map_dog.global_position.y += bounds.end.y-dog_rect.position.y+1
 
 func build_travel_path(place: String) -> void:
  var nodes = route_between(selected,place,PortraitIsland.PATH_LINKS if portrait_map else PATH_LINKS)

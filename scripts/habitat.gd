@@ -186,7 +186,8 @@ func _resize_world() -> void:
 				puppy.scale=Vector2.ONE
 				puppy.portrait_width=minf(340,size.x*0.52)
 				puppy.portrait_height=360.0
-				puppy.position=Vector2(size.x*0.42,size.y*0.79)
+				var beside_resident=location in ["Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
+				puppy.position=size*(Vector2(.48,.85) if beside_resident else Vector2(.42,.79))
 				puppy.target=puppy.position
 			return
 		background.position=Vector2.ZERO

@@ -609,7 +609,7 @@ func update_navigation() -> void:
 	if page == "Life:Welcome Day":
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
-	page_label.text = {"Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
+	page_label.text = {"Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
 	daily_button.visible = page == "Home"
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
@@ -1390,11 +1390,11 @@ func life_page(section: String) -> void:
 		welcome.host = self
 		world_host.add_child(welcome)
 		return
-	var scenery = {"Club Plans":"Puppy Club", "Beach Activities":"Beach", "Deliveries":"Harbor", "Health Record":"Vet Clinic", "Playdate":"Puppy Club", "Training":"Park", "Events":"Puppy Club", "Friends":"Puppy Club", "Dog Friends":"Puppy Club", "Stories":"Puppy Club"}.get(section,"Home")
+	var scenery = {"Club Plans":"Puppy Club", "Beach Activities":"Beach", "Lantern":"Harbor", "Deliveries":"Harbor", "Health Record":"Vet Clinic", "Playdate":"Puppy Club", "Training":"Park", "Events":"Puppy Club", "Friends":"Puppy Club", "Dog Friends":"Puppy Club", "Stories":"Puppy Club"}.get(section,"Home")
 	set_scenery(scenery)
 	var browser = load("res://scripts/life_browser.gd").new()
 	browser.host = self
-	browser.mode = section if section in browser.MODES or section in ["Club Plans", "Playdate", "Health Record", "Deliveries", "Beach Activities", "Daily", "Dog Friends", "Stories"] else "Dog"
+	browser.mode = section if section in browser.MODES or section in ["Club Plans", "Playdate", "Health Record", "Lantern", "Deliveries", "Beach Activities", "Daily", "Dog Friends", "Stories"] else "Dog"
 	browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if section == "Beach Activities":
 		browser.beach_mode = pending_beach_mode

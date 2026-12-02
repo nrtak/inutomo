@@ -122,13 +122,18 @@ func run():
 				if greeting:
 					var speaker=greeting.get_child(0)
 					var bubble=greeting.get_child(1)
-					var gap=bubble.position.x-speaker.get_rect().end.x
-					check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")
-					check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
+					var grounded=greeting.character_name in ["Ben","Owen","Ren","Kai"]
+					if grounded:
+						check(absf(speaker.get_rect().end.y-dimensions.y*.70)<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
+						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
+					else:
+						var gap=bubble.position.x-speaker.get_rect().end.x
+						check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")
+						check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
 					check(not bubble.get_global_rect().intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The greeting clears the activity buttons")
 					if page in Art.ROOM_PORTRAITS:
 						check(main.habitat.background.texture==Art.ROOM_PORTRAITS[page],page+" uses its portrait interior")
-						check(absf(speaker.get_rect().end.y-Art.room_counter(page,greeting.size).y)<1,page+" resident stands behind the illustrated counter")
+						if not grounded: check(absf(speaker.get_rect().end.y-Art.room_counter(page,greeting.size).y)<1,page+" resident stands behind the illustrated counter")
 				if page=="Shop":
 					main.body.get_child(0).talk_to_june()
 					await settle()

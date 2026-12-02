@@ -85,7 +85,7 @@ func render() -> void:
 		add_child(space)
 	var panel = UI.card()
 	panel.custom_minimum_size.x = 440 if compact else 0
-	if mode == "Events":
+	if mode in ["Events","Deliveries","Health Record","Lantern"]:
 		panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if compact else Control.SIZE_EXPAND_FILL
 	add_child(panel)
@@ -107,6 +107,7 @@ func render() -> void:
 		title.add_theme_color_override("font_color",BeachStyle.INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
+	if mode in ["Deliveries","Health Record","Lantern"]: top.hide()
 	var tabs = GridContainer.new()
 	tabs.visible = mode in MODES and mode != "Events" and not compact
 	tabs.columns = 4
@@ -140,12 +141,17 @@ func render() -> void:
 	content = UI.column(12)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	if mode in ["Deliveries","Health Record","Lantern"]:
+		var list = content
+		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*.62)
+		list.minimum_size_changed.connect(fit)
 	match mode:
 		"Dog": dog_page()
 		"Wardrobe": wardrobe()
 		"Training": training()
 		"Playdate": playdate()
 		"Health Record": health_record()
+		"Lantern": lantern()
 		"Deliveries": deliveries()
 		"Beach Activities": beach_activities()
 		"Daily": daily_card()
@@ -346,24 +352,58 @@ func health_record() -> void:
 		content.add_child(UI.label(entry.event + " · " + entry.condition, 24, UI.TEAL))
 		content.add_child(UI.label(entry.date.replace("T", " ").left(16), 21))
 
+func lantern() -> void:
+	var step=IslandStory.next_step(Game)
+	var story=Game.life.story
+	var harbor=step.place=="Harbor"
+	var complete=story.get("beacon_checked",false)
+	content.add_child(UI.label("Restoration complete" if complete else "Your next task",27,UI.TEAL))
+	content.add_child(UI.hint_label("Ren has opened the observation room." if complete else step.text,24))
+	var title="Visit Lighthouse" if complete else ("Explore with Ren" if step.place=="Moment:Cottage" else "Visit Cottage")
+	if harbor:
+		title="Meet Owen" if not story.get("welcome",false) else ("Collect lantern kit" if not story.get("kit",false) else "Collect repair crate")
+	var next=UI.button(title,func():
+		if not harbor:
+			host.request_page(step.place)
+			return
+		host.show_page("Harbor")
+		var dock=host.body.get_child(0)
+		if not story.get("welcome",false): dock.harbor_welcome()
+		else: dock.story_action("repair_supplies" if story.get("kit",false) else "kit")
+	,Color("c8eddd"))
+	next.custom_minimum_size.y=82
+	content.add_child(next)
+
 func deliveries() -> void:
-	content.add_child(UI.label("Owen's Harbor parcels", 27, UI.TEAL))
 	var info = IslandLife.delivery_info(Game)
-	content.add_child(UI.hint_label(info.text, 24))
-	content.add_child(UI.label("Deliveries completed: " + str(Game.life.delivery.completed), 23))
-	content.add_child(UI.label("Earn 6 coins and a biscuit if your Bag has room. One delivery each day.", 23))
-	if not feedback.is_empty():
-		content.add_child(UI.label(feedback, 23, UI.TEAL))
-	if Game.life.delivery.recipient != "":
-		tile("Visit " + info.person, UI.place_icon(info.place), host.request_page.bind("Life:Club Plans" if info.place=="Puppy Club" else "Plans:"+info.place))
-	elif Game.life.delivery.claimed < IslandLife.today():
-		tile("Collect parcel", preload("res://assets/manga/ui/menu_bag.svg"), func():
-			feedback = IslandLife.collect_delivery(Game,host.event_origin)
-			if not Game.save_error.is_empty():
-				feedback = Game.save_error
+	var carrying = Game.life.delivery.recipient != ""
+	var done = not carrying and Game.life.delivery.claimed >= IslandLife.today()
+	if not Game.life.story.get("welcome",false) and not carrying and not done:
+		content.add_child(UI.label("Meet Owen at the Harbor",27,UI.TEAL))
+		content.add_child(UI.button("Meet Owen",func():
+			host.show_page("Harbor")
+			host.body.get_child(0).harbor_welcome()
+		))
+		return
+	content.add_child(UI.label("Delivered today" if done else ("2 of 2    Deliver" if carrying else "1 of 2    Pick up"),27,UI.TEAL))
+	if done:
+		content.add_child(UI.label("Owen will have another parcel tomorrow.",24))
+		content.add_child(UI.label("Total delivered    "+str(Game.life.delivery.completed),22))
+		return
+	content.add_child(UI.label(info.person+" at "+info.place,26))
+	content.add_child(UI.label("Earn 6 coins and a biscuit if your Bag has room.",22))
+	if not Game.save_error.is_empty():
+		content.add_child(UI.label(Game.save_error,22))
+	var next=UI.button("Deliver to "+info.person if carrying else "Collect parcel",func():
+		if carrying:
+			host.show_page(info.place)
+			host.body.get_child(0).deliver_parcel()
+		else:
+			IslandLife.collect_delivery(Game,host.event_origin)
 			render()
-		)
-	tile("Back to Harbor", UI.place_icon("Harbor"), host.request_page.bind("Harbor"))
+	,Color("c8eddd"))
+	next.custom_minimum_size.y=82
+	content.add_child(next)
 
 func friends() -> void:
 	tile("Dog friends",preload("res://assets/manga/ui/club.svg"),host.request_page.bind("Life:Dog Friends"))

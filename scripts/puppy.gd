@@ -335,15 +335,20 @@ const PET_EYES = {
 
 func show_pet_blink(elapsed: float) -> void:
 	var closed = smoothstep(0.55,0.83,elapsed)*(1.0-smoothstep(0.95,1.24,elapsed))
-	if closed<=0: return
+	if closed<=0:
+		pet_material.set_shader_parameter("blink",0.0)
+		return
 	var frame: AtlasTexture = sprite.texture
 	var eyes: Vector4 = PET_EYES[Game.breed]
 	if outfit_equipped() and Game.breed=="Beagle": eyes=Vector4(.36,.20,.51,.13)
+	if Game.breed=="Shiba Inu":
+		eyes=Vector4(.62,.272,.795,.20)
 	var atlas_size = frame.atlas.get_size()
 	var left = (frame.region.position+Vector2(eyes.x,eyes.y)*frame.region.size)/atlas_size
 	var right = (frame.region.position+Vector2(eyes.z,eyes.w)*frame.region.size)/atlas_size
-	var radius = Vector2(.072,.075)*frame.region.size/atlas_size
+	var radius = (Vector2(.061,.044) if Game.breed=="Shiba Inu" else Vector2(.072,.065))*frame.region.size/atlas_size
 	pet_material.set_shader_parameter("eye_centers",Vector4(left.x,left.y,right.x,right.y))
+	pet_material.set_shader_parameter("shiba_lids",Game.breed=="Shiba Inu")
 	pet_material.set_shader_parameter("eye_radius",radius)
 	pet_material.set_shader_parameter("blink",closed)
 	pet_material.set_shader_parameter("recolor",outfit_equipped())
