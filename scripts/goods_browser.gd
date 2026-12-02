@@ -83,6 +83,12 @@ func _ready() -> void:
  list.add_theme_constant_override("v_separation", 18)
  list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  scroll.add_child(list)
+ if vet_supplies or not shopping:
+  list.minimum_size_changed.connect(func():
+   var fit=vet_supplies or rows.is_empty()
+   panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN if fit else Control.SIZE_EXPAND_FILL
+   scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*.45) if fit else 0.0
+  )
  Game.changed.connect(refresh)
  rebuild()
 
@@ -147,8 +153,12 @@ func rebuild() -> void:
   action.add_theme_font_size_override("font_size", 23)
   actions.add_child(action)
   rows[kind] = {"count": owned, "button": action}
+ list.columns=1 if rows.is_empty() else 2
+ list.set_meta("wide_columns",list.columns)
  if rows.is_empty():
-  list.add_child(UI.label("Nothing here yet. June's Shop has treats, toys, care goods and a cozy bed.", 25))
+  var empty=UI.label("Nothing here yet. Visit June's Shop for treats, toys and care goods.",25)
+  empty.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  list.add_child(empty)
  refresh()
 
 func refresh() -> void:

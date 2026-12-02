@@ -25,6 +25,10 @@ static func valid(data: Variant) -> bool:
 		for key in ["step","score","best"]:
 			if not IslandAdventure.integer(entry.get(key,0),3): return false
 		if not IslandAdventure.integer(entry.get("visits",0),100000): return false
+		if entry.has("picked"):
+			if not IslandAdventure.integer(entry.picked,7): return false
+			var mask=int(entry.picked)
+			if (mask&1)+((mask>>1)&1)+((mask>>2)&1)!=int(entry.get("step",0)): return false
 		if entry.get("score",0)>entry.get("step",0): return false
 		for key in ["started","claimed"]:
 			if not entry.get(key,"") is String: return false
@@ -48,6 +52,7 @@ static func begin(game: Node, id: String, origin: String = "Home") -> Dictionary
 	if id not in EVENTS: return {}
 	var entry: Dictionary = game.life.festivals[id]
 	if entry.step==3 and entry.claimed<IslandLife.today():
+		entry.erase("picked")
 		entry.step=0
 		entry.score=0
 		entry.started=""
@@ -57,12 +62,18 @@ static func begin(game: Node, id: String, origin: String = "Home") -> Dictionary
 		game.save_game()
 	return entry
 
-static func advance(game: Node, id: String, expected: int, success: bool = true) -> Dictionary:
+static func advance(game: Node, id: String, expected: int, success: bool = true, choice: int = -1) -> Dictionary:
 	if id not in EVENTS: return {"ok":false,"text":"Choose an island gathering."}
 	var entry: Dictionary = game.life.festivals[id]
 	if not game.can_explore() or game.paused_at>0: return {"ok":false,"text":"A little rest or recovery first. The neighbors will wait."}
 	if entry.started.is_empty() or entry.step!=expected or expected>=3 or entry.claimed>=IslandLife.today():
 		return {"ok":false,"text":"Your celebration progress is already saved."}
+	if id in ["Picnic","Tidy","Lanterns"]:
+		var mask=int(entry.get("picked",(1<<expected)-1))
+		if choice==-1: choice=expected
+		if choice<0 or choice>2 or (mask & (1<<choice))!=0:
+			return {"ok":false,"text":"Choose one you haven't tried yet."}
+		entry.picked=mask | (1<<choice)
 	entry.step+=1
 	if success: entry.score+=1
 	var text = ["Lovely teamwork!","Everyone is cheering you on!","What a lovely day together!"][expected]

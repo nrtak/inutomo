@@ -12,11 +12,15 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var small_dog_ink: ShaderMaterial = UI.art_cutout().duplicate()
 	small_dog_ink.set_shader_parameter("small_sprite",true)
-	for name in ["Momo","Pippin"]:
+	var friend=IslandAdventure.familiar_friend(Game)
+	for name in ["Momo","Milo" if friend=="Milo" else "Pippin"]:
 		var dog=Sprite2D.new()
 		dog.visible=not (name=="Momo" and Game.life.moments.shell)
 		dog.set_meta("breed",IslandAdventure.BUDDIES[name].breed)
 		dog.texture=Art.PUPPIES[dog.get_meta("breed")]
+		if name==friend and dog.visible:
+			dog.texture=MomentArt.dog(dog.get_meta("breed"),"Bow")
+		dog.add_to_group("island_lighting")
 		dog.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 		dog.material=small_dog_ink
 		add_child(dog)
@@ -35,7 +39,7 @@ func arrange() -> void:
 	if is_instance_valid(found_toy): found_toy.position=Vector2(size.x*.55,size.y*(.66 if portrait else .69))
 	for i in dogs.size():
 		var dog=dogs[i]
-		var height=150.0 if portrait else 130.0
+		var height=minf(160.0,size.x*.23*dog.texture.get_height()/dog.texture.get_width()) if portrait else 130.0
 		dog.scale=Vector2.ONE*(height/dog.texture.get_height())
 		dog.offset=Vector2(0,-dog.texture.get_height()*.5)
 		dog.position=Vector2(size.x*([.14,.68][i] if portrait else [.40,.63][i]),size.y*(.64 if portrait else .66))

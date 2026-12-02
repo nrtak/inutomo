@@ -287,6 +287,29 @@ func run():
 		check(Rect2(Vector2.ZERO,Vector2(dimensions)).has_point(map.map_dog.position),"Zoomed trips return to the overview")
 		map._process(map.travel_duration)
 		check(main.page=="Puppy Club","Zoomed travel arrives at the tapped building")
+	view.size=Vector2i(720,1558)
+	main.show_page("Beach")
+	main.open_beach_activity("Cleanup")
+	await settle()
+	var beach=main.body.get_child(0)
+	check(beach.beach_panel.size.x>550 and beach.beach_panel.global_position.y>view.size.y*.55,"Beach activities use a wide bottom tray")
+	for button in beach.content.find_children("*","Button",true,false):
+		if button.has_meta("caption"):
+			check(button.get_meta("caption").size.x>=95,"Beach labels have space to read")
+	game.cooldowns.Beach=2
+	beach._process(0)
+	check(beach.beach_props.get_child_count()>0,"Cleanup offers tappable objects on the sand")
+	for prop in beach.beach_props.get_children():
+		check(prop.disabled and prop.self_modulate.a<1,"Beach objects show the same cooldown as the tray")
+	game.cooldowns.Beach=0
+	beach._process(0)
+	for prop in beach.beach_props.get_children():
+		check(prop.disabled==not game.can_explore(),"Beach objects recover with the tray")
+	var room=main.habitat
+	var paws=room.puppy.position
+	room.roll_sand_ball()
+	room._resize_world()
+	check(room.puppy.target.distance_to(paws)>50,"Refreshing the beach tray preserves the sand fetch route")
 	main.queue_free()
 	view.queue_free()
 	await process_frame

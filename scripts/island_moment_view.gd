@@ -43,9 +43,10 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.awake_remaining = 3600
 	dog.decision = 3600
-	dog.scale = Vector2.ONE * (210.0 / dog.awake_height())
-	dog.illustrated_width = 300.0 / dog.scale.x
-	dog.illustrated_height = 250.0 / dog.scale.y
+	var portrait=host.size.y>host.size.x
+	dog.scale = Vector2.ONE * ((270.0 if portrait else 210.0) / dog.awake_height())
+	dog.illustrated_width = (365.0 if portrait else 300.0) / dog.scale.x
+	dog.illustrated_height = (295.0 if portrait else 250.0) / dog.scale.y
 	dog.reaction_above_head = true
 	if kind == "Home":
 		dog.walk_area = PackedVector2Array([Vector2(430,570),Vector2(850,570),Vector2(920,635),Vector2(430,655)])
@@ -85,6 +86,12 @@ func _ready() -> void:
 	refresh()
 
 func add_resident(person: String, feet: Vector2, height: float, flipped: bool = false) -> void:
+	if host.size.y>host.size.x:
+		var art=MomentArt.resident(person)
+		height=minf(height*1.25,410.0*art.get_height()/art.get_width())
+		var half=height*.5*art.get_width()/art.get_height()
+		feet.x=clampf(feet.x,190+half,1090-half)
+		feet.y=450 if kind=="Lighthouse" else 488
 	var shadow = Sprite2D.new()
 	shadow.texture = preload("res://assets/manga/puppies/shadow.svg")
 	shadow.scale = Vector2(1.75,0.8)

@@ -9,6 +9,9 @@ var greeting_pending = false
 var hit_source: Texture2D
 var hit_image: Image
 
+func _enter_tree() -> void:
+ add_to_group("island_lighting")
+
 func configure(source: Texture2D) -> void:
  frames = Art.resident_frames(Art.daily_portrait(source),true)
  # Nora opens with a hello, then joins the quieter conversation cycle.

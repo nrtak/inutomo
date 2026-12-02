@@ -4,6 +4,15 @@ var host: Control
 var event_id = "Run"
 var spec: Dictionary
 var state: Dictionary
+var chosen=-1
+var finale="Bow"
+
+func free_choice() -> bool:
+	return event_id in ["Picnic","Tidy","Lanterns"]
+
+func picked(i: int) -> bool:
+	return (int(state.get("picked",(1<<int(state.step))-1)) & (1<<i))!=0
+
 var phase = "ready"
 var elapsed = 0.0
 var race_progress = 0.0
@@ -36,11 +45,21 @@ func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	spec=IslandFestivals.EVENTS[event_id]
 	state=IslandFestivals.begin(Game,event_id,host.event_origin)
+	if event_id=="Tricks":
+		var learned=["Bow"]
+		for trick in ["Spin","Roll Over"]:
+			if int(Game.life.training.get(trick,0))>=5: learned.append(trick)
+		finale=learned[int(state.visits)%learned.size()]
+		spec=spec.duplicate(true)
+		spec.intro="Sit, paw, then "+finale.to_lower()+"! Little tries get the biggest cheers."
+		spec.steps[2]="Finish with "+finale.to_lower()
 	if state.step<3: host.event_origin=state.origin
 	var dog=host.habitat.puppy
 	dog.controlled=Game.can_explore()
 	if Game.can_explore(): dog.wake_briefly()
 	dog.expression_time=0
+	if event_id=="Run":
+		host.habitat.use_scenery(MomentArt.background("Recall"),"Moment:Recall")
 	if event_id=="Shells":
 		host.habitat.use_scenery(BeachStyle.BACKGROUND,"Beach Arrival")
 		dog.walk_area=WalkArea.AREAS.Park
@@ -137,13 +156,13 @@ func _ready() -> void:
 				toy_basket.add_child(stored)
 				collected_toys.append(stored)
 			button.expand_icon=true
-			button.add_theme_constant_override("icon_max_width",68)
+			button.add_theme_constant_override("icon_max_width",90)
 			button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 			for style in ["normal","hover","pressed","disabled","focus"]: button.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 			button.tooltip_text=("Lantern " if event_id=="Lanterns" else "Shell ")+str(i+1)
 			if event_id=="Tidy": button.tooltip_text=["Collect the ball","Find the rope toy","Gather the plush toy"][i]
 			button.accessibility_name=button.tooltip_text
-			button.custom_minimum_size=Vector2(80,84)
+			button.custom_minimum_size=Vector2(96,96)
 			add_child(button)
 			targets.append(button)
 	resized.connect(arrange)
@@ -161,36 +180,45 @@ func refresh() -> void:
 	host.set_event_finished(done)
 	expected_step=int(state.step)
 	step_label.text="A day to remember" if done else "%d of 3 · %s" % [state.step+1,spec.steps[state.step]]
+	if free_choice() and not done:
+		step_label.text="%d of 3    %s" % [state.step+1,{"Tidy":"Pick any toy","Lanterns":"Light any lantern","Picnic":"Choose what to share"}[event_id]]
 	meter.visible=event_id=="Run" and not done
 	action_button.visible=event_id=="Run" or done
 	action_button.text="Back to "+host.event_origin if done else "Start this lap"
 	action_button.disabled=false
 	if done: narration.text=result_text if not result_text.is_empty() else "Thank you for joining us! Your reward and memory are saved. Come again another day."
 	if not done and event_id in ["Picnic","Tricks"]:
-		var labels=["Snacks","Water","Toy"] if event_id=="Picnic" else ["Sit","Paw","Bow"]
+		var labels=["Snacks","Water","Toy"] if event_id=="Picnic" else ["Sit","Paw",finale]
 		var icons=[Goods.picture("Treat"),preload("res://assets/manga/ui/water_bowl.svg"),Goods.picture("Toy")] if event_id=="Picnic" else [preload("res://assets/manga/ui/training_treat.svg"),preload("res://assets/manga/ui/heart.svg"),preload("res://assets/manga/ui/club.svg")]
 		for i in 3:
 			var button=UI.picture_button(labels[i],icons[i],choose_prop.bind(i))
-			button.add_theme_stylebox_override("normal",UI.style(Color("fff0bd") if i==state.step else Color("eee5d9")))
+			button.add_theme_stylebox_override("normal",UI.style(Color("fff0bd") if (not picked(i) if free_choice() else i==state.step) else Color("eee5d9")))
 			button.custom_minimum_size=Vector2(110,105)
 			button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			button.disabled=picked(i)
 			choices.add_child(button)
 	for i in targets.size():
-		targets[i].disabled=done or i<state.step
-		targets[i].visible=event_id not in ["Shells","Tidy"] or i>=state.step
-		targets[i].modulate=Color("f4d684") if i<state.step else Color.WHITE
+		targets[i].disabled=done or picked(i)
+		targets[i].visible=event_id not in ["Shells","Tidy"] or not picked(i)
+		targets[i].modulate=Color("f4d684") if picked(i) else Color.WHITE
 	for buddy in buddies:
 		buddy.texture=Art.PUPPIES[buddy.get_meta("breed")]
 		buddy.region_enabled=false
 		buddy.offset=Vector2(0,-buddy.texture.get_height()*.5)
 		buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
-	for i in picnic_props.size(): picnic_props[i].visible=i<state.step
-	for i in collected_toys.size(): collected_toys[i].visible=i<state.step
+	for i in picnic_props.size(): picnic_props[i].visible=picked(i)
+	for i in collected_toys.size(): collected_toys[i].visible=picked(i)
 	arrange.call_deferred()
 	queue_redraw()
 
+func race_friend(i: int, progress: float) -> Vector2:
+	if size.y>size.x:
+		return Vector2(lerpf(320.0+i*295,690.0+i*265,progress),275+i*20)
+	return Vector2(390+430*progress,535+i*80)
+
 func prop_point(index: int) -> Vector2:
 	var points=[Vector2(420,610),Vector2(640,625),Vector2(860,600)]
+	if event_id=="Shells": index=(index+int(state.started.hash()%3))%3
 	return WalkArea.destination(host.habitat.puppy.walk_area,host.habitat.puppy.active_barriers(),points[index])
 
 func arrange() -> void:
@@ -208,14 +236,14 @@ func arrange() -> void:
 	footer.position=Vector2(safe.left if portrait else size.x-safe.right-width,size.y-safe.bottom-footer.size.y if portrait else safe.top+92)
 	for i in targets.size():
 		var point=host.habitat.world.to_global(prop_point(i))
-		targets[i].size=Vector2(80,84)
+		targets[i].size=Vector2(96,96)
 		var lower=speaker_card.get_rect().end.y+10 if portrait else maxf(speaker_card.get_rect().end.y,footer.get_rect().end.y)+20
-		var upper=footer.position.y-90 if portrait else size.y-safe.bottom-90
-		targets[i].position=(point-Vector2(40,62)).clamp(Vector2(safe.left,lower),Vector2(size.x-safe.right-80,maxf(lower,upper)))
+		var upper=footer.position.y-100 if portrait else size.y-safe.bottom-100
+		targets[i].position=(point-Vector2(48,36)).clamp(Vector2(safe.left,lower),Vector2(size.x-safe.right-96,maxf(lower,upper)))
 	for i in buddies.size():
-		if phase!="racing": buddies[i].position=Vector2(340+i*600,600) if event_id!="Run" else Vector2(390,535+i*80)
+		if phase!="racing": buddies[i].position=Vector2(340+i*600,600) if event_id!="Run" else race_friend(i,0.0)
 		var height=buddies[i].region_rect.size.y if buddies[i].region_enabled else buddies[i].texture.get_height()
-		buddies[i].scale=Vector2.ONE*(145.0/height)*(1.6 if portrait else 1.0)
+		buddies[i].scale=Vector2.ONE*(145.0/height)*(1.73 if portrait else 1.0)
 	if is_instance_valid(toy_basket):
 		var width_px=minf(size.x*.19,130)
 		toy_basket.size=Vector2(width_px,width_px*.85)
@@ -230,7 +258,9 @@ func choose_prop(index: int) -> void:
 	if not Game.can_explore():
 		narration.text="Let's rest or visit Leah first. We can celebrate when you're ready."
 		return
-	if index!=state.step:
+	if index<0 or index>=3 or (free_choice() and picked(index)): return
+	chosen=index
+	if not free_choice() and index!=state.step:
 		narration.text="First, "+spec.steps[state.step].to_lower()+". There's no rush."
 		return
 	host.habitat.puppy.controlled=true
@@ -277,7 +307,7 @@ func press_action() -> void:
 	dog.expression_time=0
 	narration.text="Cheer when the marker reaches the green zone! Every finish earns a welcome."
 	action_button.text="Cheer for "+Game.puppy_name
-	for i in buddies.size(): buddies[i].position=Vector2(390,535+i*80)
+	for i in buddies.size(): buddies[i].position=race_friend(i,0.0)
 
 func begin_performance() -> void:
 	phase="performing"
@@ -285,18 +315,24 @@ func begin_performance() -> void:
 	var dog=host.habitat.puppy
 	dog.target=dog.position
 	if event_id=="Tidy":
-		dog.show_action_item(targets[state.step].icon,"Find",1.1)
+		dog.show_action_item(targets[chosen].icon,"Find",1.1)
+		dog.begin_expression("Sniff",1.1)
+	elif event_id=="Picnic":
+		dog.show_action_item(picnic_props[chosen].texture,"Find",1.1)
+		dog.begin_expression(["Sniff","Tilt","Bow"][chosen],1.1)
+	elif event_id=="Shells":
+		dog.show_action_item(targets[chosen].icon,"Find",1.1)
 		dog.begin_expression("Sniff",1.1)
 	elif event_id=="Tricks":
 		if state.step==0: dog.begin_expression("Tilt",1.1)
 		else:
-			dog.trick_command="Paw" if state.step==1 else "Bow"
+			dog.trick_command="Paw" if state.step==1 else finale
 			dog.trick_elapsed=1.0
 	else: dog.begin_expression("Sniff" if event_id=="Shells" else "Greet",1.1)
 	Sound.play_effect("discovery" if event_id=="Shells" else "happy",-27)
 
 func finish_step() -> void:
-	var result=IslandFestivals.advance(Game,event_id,expected_step,good_cheer if event_id=="Run" else true)
+	var result=IslandFestivals.advance(Game,event_id,expected_step,good_cheer if event_id=="Run" else true,chosen)
 	var dog=host.habitat.puppy
 	dog.fetch_running=false
 	dog.activity_speed=0
@@ -324,7 +360,7 @@ func _process(delta: float) -> void:
 		meter.value=(sin(elapsed*2.0)+1)*50
 		for i in buddies.size():
 			var progress=clampf(elapsed/(3.15+i*0.55),0,1)
-			var next=Vector2(390+430*progress,535+i*80)
+			var next=race_friend(i,progress)
 			buddy_distance+=buddies[i].position.distance_to(next)
 			buddies[i].position=next
 			var breed: String=buddies[i].get_meta("breed")
@@ -335,7 +371,7 @@ func _process(delta: float) -> void:
 			buddies[i].region_enabled=true
 			buddies[i].region_rect=Rect2(box[0],box[1],box[2],box[3])
 			buddies[i].offset=Vector2(box[2]*0.5-data.anchors[frame],-box[3]*0.5)
-			buddies[i].scale=Vector2.ONE*(145.0/data.height)*(1.6 if size.y>size.x else 1.0)
+			buddies[i].scale=Vector2.ONE*(145.0/data.height)*(1.73 if size.y>size.x else 1.0)
 		if host.habitat.puppy.position.distance_to(race_finish)<3:
 			if player_finish==0: player_finish=elapsed
 			if elapsed>=3.8: finish_step()
@@ -354,5 +390,6 @@ func _draw() -> void:
 		var point=host.habitat.world.to_global(race_finish)
 		draw_line(point-Vector2(0,55),point+Vector2(0,24),Color("fff4dc"),7,true)
 	if event_id=="Lanterns":
-		for i in mini(state.get("step",0),targets.size()):
+		for i in targets.size():
+			if not picked(i): continue
 			draw_circle(targets[i].get_rect().get_center(),52,Color(1,.82,.45,.17))

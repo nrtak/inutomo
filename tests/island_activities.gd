@@ -81,7 +81,19 @@ func run():
   check(browser.beach_mode == game_kind and browser.content.get_child_count() > 0, "Every beach activity has controls")
  main.show_page("Life:Daily")
  await process_frame
- check(main.body.get_child(0).mode == "Daily", "Daily activity card opens")
+ var daily=main.body.get_child(0)
+ check(daily.mode == "Daily", "Daily activity card opens")
+ var energy_before=game.needs.Energy
+ var resting_before=game.resting
+ game.resting=false
+ game.needs.Energy=90
+ daily._process(0)
+ game.needs.Energy=20
+ daily._process(0)
+ var rest_prompt=daily.content.get_children().filter(func(b): return b is Button and "cozy rest" in b.text)
+ check(rest_prompt.size()==1,"An open daily card updates when a nap becomes the next priority")
+ game.needs.Energy=energy_before
+ game.resting=resting_before
  main.show_page("Home")
  check(main.daily_button.visible, "Home has a Today shortcut")
  game.resting = false

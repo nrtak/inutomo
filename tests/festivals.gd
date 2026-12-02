@@ -33,6 +33,8 @@ func run():
 	check(not IslandFestivals.valid({"Run":{"step":4}}),"Impossible progress cannot enter saved events")
 	check(not IslandFestivals.valid({"Run":{"step":1,"score":2}}),"Festival score cannot exceed completed steps")
 	check(not IslandFestivals.valid({"Run":{"step":3}}),"A completed event needs a saved reward date")
+	check(not IslandFestivals.valid({"Tidy":{"picked":7,"step":1}}),"Saved toys must match the completed count")
+	check(IslandFestivals.valid({"Tidy":{"picked":4,"step":1}}),"Players may pick the last toy first")
 	check(not IslandMemories.valid({"unknown":"2026-11-17"}),"Unknown memories cannot enter the save")
 	var rotation={}
 	for day in ["2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06"]: rotation[IslandFestivals.featured(day)]=true
@@ -40,16 +42,19 @@ func run():
 	for id in IslandFestivals.EVENTS:
 		IslandFestivals.begin(game,id)
 		check(not IslandFestivals.advance(game,id,2).ok,"Out-of-order event steps cannot grant progress")
-		check(IslandFestivals.advance(game,id,0).ok,"A neighbor gathering begins with its first activity")
+		var first=2 if id in ["Picnic","Lanterns","Tidy"] else 0
+		check(IslandFestivals.advance(game,id,0,true,first).ok,"A neighbor gathering begins with its first activity")
 		game.save_game()
 		game.load_game()
 		check(game.life.festivals[id].step==1,"Leaving and reloading preserves a festival checkpoint")
+		if id in ["Tidy","Lanterns","Picnic"]:
+			check(int(game.life.festivals[id].picked)==4 and not IslandFestivals.advance(game,id,1,true,first).ok,"Reload remembers used props")
 		game.resting=true
 		check(not IslandFestivals.advance(game,id,1).ok,"Resting dogs keep their event progress without being forced to play")
 		game.resting=false
 		IslandFestivals.advance(game,id,1,false)
 		var before=game.coins
-		check(IslandFestivals.advance(game,id,2,false).ok and game.coins==before+15,"Participation receives the same thank-you even without perfect timing")
+		check(IslandFestivals.advance(game,id,2,false,2-first).ok and game.coins==before+15,"Participation receives the same thank-you even without perfect timing")
 		IslandFestivals.begin(game,id)
 		check(not IslandFestivals.advance(game,id,2).ok and game.coins==before+15,"Reloading or rejoining cannot duplicate a festival reward")
 	check(game.life.memories.has("first_festival") and game.life.memories.has("festival_tour"),"A first gathering and all five gatherings leave distinct memories")
@@ -90,6 +95,11 @@ func run():
 					festival.press_action()
 					festival.meter.value=50
 					festival.press_action()
+				elif festival.free_choice():
+					if stage>0:
+						festival.choose_prop(stage%3)
+						check(festival.phase=="ready","A used prop cannot count twice")
+					festival.choose_prop((stage+1)%3)
 				else:
 					festival.choose_prop((stage+1)%3)
 					check(festival.phase=="ready","A different picnic or trick choice gives guidance without losing progress")

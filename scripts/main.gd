@@ -394,7 +394,31 @@ func arrange_screen() -> void:
 			ScreenLayout.fit_content(child,available.x)
 	if is_instance_valid(habitat): habitat._resize_world()
 
+var quiet_home_seconds=0.0
+var offered_trick_day=""
+
+func offer_favorite_trick(delta: float) -> void:
+	if page!="Home" or not Game.home_greeted or not Game.is_processing() or Game.paused_at>0 or has_open_overlay() or not Game.can_explore():
+		quiet_home_seconds=0
+		return
+	quiet_home_seconds+=delta
+	if quiet_home_seconds<10.0: return
+	quiet_home_seconds=0
+	var today=IslandLife.today()
+	if offered_trick_day==today: return
+	var dog=habitat.puppy
+	if dog.napping or dog.controlled or dog.carrying_toy or dog.move_speed>1 or not dog.ready_for_growth_moment() or dog.expression_time>0: return
+	var learned=[]
+	for command in Game.life.training:
+		if int(Game.life.training[command])>=5: learned.append(command)
+	if learned.is_empty(): return
+	offered_trick_day=today
+	var command=learned[today.hash()%learned.size()]
+	dog.react_to_care(command)
+	show_feedback(Game.puppy_name+" remembers "+command+"!")
+
 func _process(delta: float) -> void:
+	offer_favorite_trick(delta)
 	if page=="Home" and Game.intro_seen and not Game.home_greeted and Game.paused_at<=0 and Game.is_processing() and not has_open_overlay():
 		greet_at_home()
 	if not Game.pending_stage.is_empty() and Game.intro_seen and Game.paused_at<=0 and not has_open_overlay() and (page!="Home" or habitat.puppy.ready_for_growth_moment()):
@@ -622,6 +646,10 @@ func update_navigation() -> void:
 	if page=="Surprise": page_label.text="Little visits" if Game.life.surprises.kind=="Visit" else "Neighbor help"
 	if page.begins_with("Festival:"):
 		page_label.text=IslandFestivals.EVENTS.get(page.get_slice(":",1),{}).get("name","Island gathering")
+	if page=="Life:Events": page_label.text="Festivals"
+	if page_label.text=="Keeper’s Cottage" and page.begins_with("Moment:"): page_label.text="Cottage"
+	page_label.add_theme_color_override("font_outline_color",Color("fff9e9"))
+	page_label.add_theme_constant_override("outline_size",7)
 	var back_to = back_target()
 	var back_name: String = {"Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
 	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"Vet plans","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
@@ -647,10 +675,15 @@ func update_navigation() -> void:
 func set_scenery(location: String) -> void:
 	habitat = preload("res://scenes/home.tscn").instantiate()
 	habitat.location = location
+	habitat.scene_page = page
 	habitat.location_presentation = page in LOCATION_PAGES or page == "Life:Beach Activities"
 	habitat.indoor_page = page.begins_with("Plans:") or page in ["Shop Goods","Vet Supplies","Life:Club Plans","Life:Health Record","Life:Dog Friends","Life:Friends","Life:Stories","Life:Events"]
 	habitat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_host.add_child(habitat)
+	if page in ["Harbor","Park","Puppy Club","Beach"]:
+		var keepsakes=load("res://scripts/festival_decor.gd").new()
+		keepsakes.place=page
+		habitat.add_child(keepsakes)
 	if page == "Home" and not Game.pending_home_reaction.is_empty():
 		habitat.puppy.react_to_care(Game.pending_home_reaction)
 		Game.pending_home_reaction = ""
@@ -970,7 +1003,70 @@ func journal_page() -> void:
 	var content = UI.column(14)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	var sections=content
+	content=UI.column(12)
+	sections.add_child(content)
+	var goals=content
+	var memories=UI.column(12)
+	memories.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	sections.add_child(memories)
+	memories.hide()
+	var tabs=HBoxContainer.new()
+	col.add_child(tabs)
+	col.move_child(tabs,1)
+	var group=ButtonGroup.new()
+	for name in ["Goals","Memories"]:
+		var tab=UI.button(name,func():
+			goals.visible=name=="Goals"
+			memories.visible=not goals.visible
+			scroll.scroll_vertical=0
+		,Color("c8eddd"))
+		tab.toggle_mode=true
+		tab.button_group=group
+		tab.button_pressed=name=="Goals"
+		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		tabs.add_child(tab)
 	content.add_child(UI.label(Game.growth_stage(), 28, UI.TEAL))
+	var milestone = Game.growth_milestone()
+	content.add_child(UI.label("Next milestone: "+milestone.name if Game.is_puppy() else "Your grown-up companion",26,UI.TEAL))
+	var milestone_bar = ProgressBar.new()
+	milestone_bar.custom_minimum_size.y = 24
+	milestone_bar.value = milestone.progress
+	content.add_child(milestone_bar)
+	content.add_child(UI.label(milestone.hint,23))
+	var puppy_portrait = TextureRect.new()
+	puppy_portrait.texture = Art.PUPPIES[Game.breed]
+	puppy_portrait.material = UI.art_cutout()
+	puppy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	puppy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	puppy_portrait.custom_minimum_size = Vector2(0, 130)
+	content.add_child(puppy_portrait)
+	if Game.first_day.values().count(true)==3: content=memories
+	content.add_child(UI.label("Your first island day", 26, UI.TEAL))
+	content.add_child(UI.label("Three little moments, at your own pace.", 22))
+	for goal in ["Care", "Nora", "Outing"]:
+		var done: bool = Game.first_day.get(goal, false)
+		var caption: String = {"Care": "Care for your puppy at Home", "Nora": "Meet Nora at the Puppy Club", "Outing": "Finish a Walk or Fetch"}[goal]
+		var destination: String = {"Care": "Home", "Nora": "Puppy Club", "Outing": "Island"}[goal]
+		var button = UI.button(("✓  " if done else "○  ") + caption, request_page.bind(destination), Color("bdeab0") if done else Color("fff5e2"))
+		button.icon = load("res://assets/manga/ui/" + {"Care": "care", "Nora": "play", "Outing": "map"}[goal] + ".svg")
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 32)
+		content.add_child(button)
+	if Game.first_day.values().count(true) == 3:
+		content.add_child(UI.label("You're settling in! Keep making little memories together.", 22, UI.TEAL))
+	content=goals
+	if Game.is_puppy():
+		content.add_child(UI.label("Care and time together help your puppy grow. Nora shares milestones on a new day.",21))
+	content.add_child(UI.label("Health: " + PuppyHealth.status(Game), 25, UI.TEAL))
+	if PuppyHealth.unwell(Game):
+		content.add_child(UI.button("Visit Vet Clinic", request_page.bind("Vet Clinic"), Color("f9d8e2")))
+	var chapter = IslandStory.next_step(Game)
+	content.add_child(UI.label("A light for the harbor", 27, UI.TEAL))
+	content.add_child(UI.hint_label(chapter.text, 23))
+	content.add_child(UI.button(chapter.button, request_page.bind(chapter.place), Color("c2ecf4")))
+	content.add_child(UI.button("Island life: training, friends and keepsakes", show_page.bind("Life"), Color("c8eddd")))
+	content=memories
 	for key in IslandMemories.PAGE_TITLES:
 		if not Game.life.picture_pages.has(key): continue
 		var page_memory: Dictionary=Game.life.picture_pages[key]
@@ -986,42 +1082,6 @@ func journal_page() -> void:
 		content.add_child(strip)
 		strip.illustrate(key,page_memory)
 		strip.hide()
-	var milestone = Game.growth_milestone()
-	content.add_child(UI.label("Next milestone: "+milestone.name if Game.is_puppy() else "Your grown-up companion",26,UI.TEAL))
-	var milestone_bar = ProgressBar.new()
-	milestone_bar.custom_minimum_size.y = 24
-	milestone_bar.value = milestone.progress
-	content.add_child(milestone_bar)
-	content.add_child(UI.label(milestone.hint,23))
-	var puppy_portrait = TextureRect.new()
-	puppy_portrait.texture = Art.PUPPIES[Game.breed]
-	puppy_portrait.material = UI.art_cutout()
-	puppy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	puppy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	puppy_portrait.custom_minimum_size = Vector2(0, 130)
-	content.add_child(puppy_portrait)
-	content.add_child(UI.label("Your first island day", 26, UI.TEAL))
-	content.add_child(UI.label("Three little moments, at your own pace.", 22))
-	for goal in ["Care", "Nora", "Outing"]:
-		var done: bool = Game.first_day.get(goal, false)
-		var caption: String = {"Care": "Care for your puppy at Home", "Nora": "Meet Nora at the Puppy Club", "Outing": "Finish a Walk or Fetch"}[goal]
-		var destination: String = {"Care": "Home", "Nora": "Puppy Club", "Outing": "Island"}[goal]
-		var button = UI.button(("✓  " if done else "○  ") + caption, request_page.bind(destination), Color("bdeab0") if done else Color("fff5e2"))
-		button.icon = load("res://assets/manga/ui/" + {"Care": "care", "Nora": "play", "Outing": "map"}[goal] + ".svg")
-		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 32)
-		content.add_child(button)
-	if Game.first_day.values().count(true) == 3:
-		content.add_child(UI.label("You're settling in! Keep making little memories together.", 22, UI.TEAL))
-	content.add_child(UI.label("Growth needs care and time in the game. Time away does not rush growth. Memory times show hours and minutes together.", 21))
-	content.add_child(UI.label("Health: " + PuppyHealth.status(Game), 25, UI.TEAL))
-	if PuppyHealth.unwell(Game):
-		content.add_child(UI.button("Visit Vet Clinic", request_page.bind("Vet Clinic"), Color("f9d8e2")))
-	var chapter = IslandStory.next_step(Game)
-	content.add_child(UI.label("A light for the harbor", 27, UI.TEAL))
-	content.add_child(UI.hint_label(chapter.text, 23))
-	content.add_child(UI.button(chapter.button, request_page.bind(chapter.place), Color("c2ecf4")))
-	content.add_child(UI.button("Island life: training, friends and keepsakes", show_page.bind("Life"), Color("c8eddd")))
 	content.add_child(UI.label("Little memories", 26))
 	for key in IslandMemories.ENTRIES:
 		if not Game.life.memories.has(key): continue
@@ -1032,7 +1092,7 @@ func journal_page() -> void:
 		memory.custom_minimum_size.y = 76
 		content.add_child(memory)
 	if Game.journal.is_empty():
-		content.add_child(UI.label("Your first chapter is waiting. Try a little care at Home.", 22))
+		content.add_child(UI.label("Care for your dog at Home to save your first memory.", 22))
 	for entry in Game.journal:
 		if str(entry).begins_with("Memory: "): continue
 		content.add_child(UI.label("• " + str(entry), 22))

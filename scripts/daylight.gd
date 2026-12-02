@@ -103,7 +103,28 @@ func _ready() -> void:
 	refresh(true)
 	set_reduced_motion(bool(get_node("/root/Game").reduce_motion))
 
+var actor_clock=0.0
+
+func light_actors() -> void:
+	var night=float(material.get_shader_parameter("night_amount"))
+	for actor in get_tree().get_nodes_in_group("island_lighting"):
+		var scene=actor.get_parent()
+		while scene and not ("location" in scene or "current_place" in scene):
+			scene=scene.get_parent()
+		var place="" if not scene else str(scene.get("location") if "location" in scene else scene.get("current_place"))
+		var warm=place in Art.ROOM_PORTRAITS or place=="Home"
+		var tint=Color("f8dfbf") if warm else Color("b8c5e2")
+		if place=="Harbor" and get_node("/root/Game").life.festivals.Lanterns.claimed==IslandLife.today():
+			tint=Color("f4d7b1")
+		var color=Color.WHITE.lerp(tint,night*.86)
+		color.a=actor.self_modulate.a
+		actor.self_modulate=color
+
 func _process(delta: float) -> void:
+	actor_clock+=delta
+	if actor_clock>.18:
+		actor_clock=0
+		light_actors()
 	clock += delta
 	weather_clock += delta
 	if weather_clock>=1.0:

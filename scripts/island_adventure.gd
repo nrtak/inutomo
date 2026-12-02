@@ -92,6 +92,16 @@ static func choose_buddy(game: Node, name: String) -> String:
 static func buddy_visits(game: Node, name: String) -> int:
  return int(game.life.adventure.buddies.get(name,{}).get("visits",0))
 
+static func familiar_friend(game: Node) -> String:
+ var best=""
+ var count=1
+ for buddy in BUDDIES:
+  var visits=buddy_visits(game,buddy)
+  if visits>count:
+   count=visits
+   best=buddy
+ return best
+
 static func buddy_level(visits: int) -> String:
  return "Best friends" if visits >= 7 else ("Close friends" if visits >= 4 else ("Playmates" if visits >= 2 else "New friends"))
 

@@ -107,6 +107,7 @@ func _ready() -> void:
 	shadow.scale = Vector2(1.5, 1)
 	add_child(shadow)
 	sprite = Sprite2D.new()
+	sprite.add_to_group("island_lighting")
 	sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sleep_material = ShaderMaterial.new()
 	sleep_material.shader = preload("res://scripts/sleep_cutout.gdshader")
@@ -187,7 +188,10 @@ func wake_briefly() -> void:
 	awake_remaining = lerpf(10, 30, Game.growth_fraction())
 	napping = false
 
+var activity_height=0.0
+
 func natural_height() -> float:
+	if activity_height>0: return activity_height
 	return lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
 
 func sleeping_pose_width() -> float:

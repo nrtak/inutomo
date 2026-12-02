@@ -13,6 +13,7 @@ var shown_daily = ""
 var shown_event = ""
 var content: VBoxContainer
 var album_overlay: Control
+var beach_props: Control
 var beach_panel: PanelContainer
 var beach_layout: VBoxContainer
 var beach_status: Label
@@ -31,7 +32,7 @@ func _process(_delta: float) -> void:
 		render()
 	if mode == "Events" and shown_event != str(Game.life.daily) + str(Game.life.event_claimed) + str(Game.life.festivals):
 		render()
-	if mode == "Daily" and shown_daily != str(IslandActivities.daily_card(Game)):
+	if mode == "Daily" and shown_daily != daily_snapshot():
 		render()
 	if mode == "Health Record" and shown_health != health_snapshot():
 		render()
@@ -48,9 +49,13 @@ func _process(_delta: float) -> void:
 		if is_instance_valid(beach_status):
 			beach_status.text = reason+"." if not reason.is_empty() else ""
 			beach_status.visible = not reason.is_empty()
-		for button in content.get_children():
-			if button is Button and button.has_meta("beach_action"):
-				button.disabled = Game.cooldowns.get("Beach",0) > 0 or not Game.can_explore()
+		var blocked=Game.cooldowns.get("Beach",0)>0 or not Game.can_explore()
+		for prop in beach_props.get_children():
+			prop.disabled=blocked
+			prop.self_modulate.a=.48 if blocked else 1.0
+		for button in content.find_children("*","Button",true,false):
+			if button.has_meta("beach_action"):
+				button.disabled = blocked
 				button.tooltip_text = reason if not reason.is_empty() else ("A short breather before the next turn." if button.disabled else button.text)
 	for command in training_buttons:
 		var button: Button = training_buttons[command]
@@ -62,12 +67,16 @@ func choose(value: String) -> void:
 		host.habitat.puppy.preview_accessory = ""
 	host.request_page("Life:"+value)
 
+func daily_snapshot() -> String:
+	return str([IslandActivities.daily_card(Game),IslandMemories.suggestion(Game),
+		Game.life.surprises,Game.life.connections.mystery,Game.life.check_in])
+
 func health_snapshot() -> String:
 	return PuppyHealth.status(Game) + PuppyHealth.advice(Game) + str(Game.health.history.size())
 
 func render() -> void:
 	shown_event = str(Game.life.daily) + str(Game.life.event_claimed) + str(Game.life.festivals)
-	shown_daily = str(IslandActivities.daily_card(Game))
+	shown_daily = daily_snapshot() if mode=="Daily" else ""
 	shown_day = IslandLife.today()
 	shown_health = health_snapshot()
 	training_buttons.clear()
@@ -75,22 +84,26 @@ func render() -> void:
 		remove_child(child)
 		child.queue_free()
 	var compact = mode in ["Wardrobe", "Home", "Training", "Playdate", "Beach Activities"]
+	var portrait=host.size.y>host.size.x
+	var fitted=portrait and (compact or mode in ["Daily","Club Plans","Photos","Finds"])
+	var sidebar=compact and not portrait
 	if is_instance_valid(host.habitat):
-		host.habitat.view_offset.x = -minf(220, host.size.x * 0.16) if compact else 0.0
-		host.habitat._resize_world()
-	if compact:
+		host.habitat.view_offset.x = -minf(220, host.size.x * 0.16) if sidebar else 0.0
+		if mode!="Beach Activities" or not host.habitat.ball.visible:
+			host.habitat._resize_world()
+	if sidebar:
 		var space = Control.new()
 		space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		add_child(space)
 	var panel = UI.card()
-	panel.custom_minimum_size.x = 440 if compact else 0
-	if mode in ["Events","Deliveries","Health Record","Lantern"]:
+	panel.custom_minimum_size.x = 440 if sidebar else 0
+	if fitted or mode in ["Events","Deliveries","Health Record","Lantern"]:
 		panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if compact else Control.SIZE_EXPAND_FILL
+	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if sidebar else Control.SIZE_EXPAND_FILL
 	add_child(panel)
 	var layout = UI.column(10)
-	layout.custom_minimum_size.x = 400 if compact else 0
+	layout.custom_minimum_size.x = 400 if sidebar else 0
 	panel.add_child(layout)
 	if mode == "Beach Activities":
 		beach_panel = panel
@@ -107,9 +120,9 @@ func render() -> void:
 		title.add_theme_color_override("font_color",BeachStyle.INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	if mode in ["Deliveries","Health Record","Lantern"]: top.hide()
+	if mode in ["Deliveries","Health Record","Lantern","Training","Wardrobe","Daily","Playdate","Events"]: top.hide()
 	var tabs = GridContainer.new()
-	tabs.visible = mode in MODES and mode != "Events" and not compact
+	tabs.visible = mode in MODES and mode != "Events" and not compact and (not portrait or mode=="Dog")
 	tabs.columns = 4
 	tabs.add_theme_constant_override("h_separation", 5)
 	tabs.add_theme_constant_override("v_separation", 5)
@@ -133,7 +146,7 @@ func render() -> void:
 	var scroll = ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	if mode == "Events":
-		scroll.custom_minimum_size.y = 400
+		scroll.custom_minimum_size.y = minf(980,host.size.y*.70) if portrait else 400
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(scroll)
 	if mode == "Beach Activities":
@@ -141,9 +154,9 @@ func render() -> void:
 	content = UI.column(12)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
-	if mode in ["Deliveries","Health Record","Lantern"]:
+	if (fitted and mode!="Beach Activities") or mode in ["Deliveries","Health Record","Lantern"]:
 		var list = content
-		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*.62)
+		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*(.36 if compact else .66))
 		list.minimum_size_changed.connect(fit)
 	match mode:
 		"Dog": dog_page()
@@ -170,13 +183,15 @@ func render() -> void:
 func arrange_beach() -> void:
 	if mode != "Beach Activities" or not is_instance_valid(beach_panel) or not is_instance_valid(beach_layout):
 		return
-	var width = BeachStyle.column_width(host.size,UI.safe_insets())
+	var portrait=host.size.y>host.size.x
+	beach_panel.size_flags_vertical=Control.SIZE_SHRINK_END if portrait else Control.SIZE_SHRINK_BEGIN
+	var width = 0 if portrait else BeachStyle.column_width(host.size,UI.safe_insets())
 	beach_panel.custom_minimum_size.x = width
-	beach_layout.custom_minimum_size.x = width-40
+	beach_layout.custom_minimum_size.x = maxf(0,width-40)
 	if is_instance_valid(beach_scroller) and is_instance_valid(content):
 		var safe = UI.safe_insets()
 		var chrome = beach_panel.get_theme_stylebox("panel").get_minimum_size().y+beach_layout.get_child(0).get_combined_minimum_size().y+beach_layout.get_theme_constant("separation")
-		var available = host.size.y-safe.top-safe.bottom-84
+		var available = host.size.y*.38 if portrait else host.size.y-safe.top-safe.bottom-84
 		beach_scroller.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,maxf(96,available-chrome))
 
 func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color("c8eddd")) -> Button:
@@ -189,7 +204,19 @@ func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color(
 		button.get_meta("picture").offset_right = 82
 		button.get_meta("caption").offset_left = 90
 		button.get_meta("caption").add_theme_font_size_override("font_size",22)
-	content.add_child(button)
+	if mode=="Beach Activities" and host.size.y>host.size.x:
+		var grid=content.get_node_or_null("BeachChoices")
+		if grid==null:
+			grid=GridContainer.new()
+			grid.name="BeachChoices"
+			grid.columns=2
+			content.add_child(grid)
+		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		button.get_meta("picture").offset_right=63
+		button.get_meta("caption").offset_left=70
+		grid.add_child(button)
+	else:
+		content.add_child(button)
 	return button
 
 func respond(text: String) -> void:
@@ -538,7 +565,7 @@ func open_club_story(kind: String) -> void:
 func events() -> void:
 	IslandLife.refresh_day(Game)
 	content.add_child(UI.label("Island gatherings",30,UI.TEAL))
-	content.add_child(UI.label("Join the neighbors at your own pace. Unfinished gatherings stay saved. Participation earns 15 coins and happiness.",22))
+	content.add_child(UI.label("Earn 15 coins per gathering. You can stop and come back.",22))
 	var featured=IslandFestivals.featured()
 	var order=IslandFestivals.EVENTS.keys()
 	order.erase(featured)
@@ -702,7 +729,7 @@ func daily_card() -> void:
 	content.add_child(visits)
 	var reward_content=UI.column(6)
 	visits.add_child(reward_content)
-	reward_content.add_child(UI.label("Welcome-back streak · %d days" % Game.life.check_in.streak,23,UI.TEAL))
+	reward_content.add_child(UI.label("Welcome-back streak · %d %s" % [Game.life.check_in.streak,"day" if Game.life.check_in.streak==1 else "days"],23,UI.TEAL))
 	var pending=DailyCheckIn.pending(Game)
 	if not pending.is_empty():
 		reward_content.add_child(UI.button("Collect welcome-back gift",func():
@@ -712,18 +739,19 @@ func daily_card() -> void:
 	else:
 		reward_content.add_child(UI.label("3 days: 10 coins · 7 days: 20 coins · 14 days: a bandana" if Game.life.check_in.best<14 else "All three gifts earned. Best streak: %d days." % Game.life.check_in.best,20))
 	if not feedback.is_empty(): reward_content.add_child(UI.hint_label(feedback,21))
+	var suggestion=IslandMemories.suggestion(Game)
 	var request=Game.life.surprises
 	if request.kind!="" and not IslandSurprises.visit_expired(request):
 		var title="Visit with "+request.buddy if request.kind=="Visit" else "Help "+IslandSurprises.REQUESTS[request.kind].person
 		var returning=request.kind in IslandSurprises.REQUESTS and request.step==2
 		if returning: title="Return to "+IslandSurprises.REQUESTS[request.kind].person
-		tile(title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
-	var suggestion=IslandMemories.suggestion(Game)
-	tile("Try next: "+suggestion.text,load("res://assets/manga/ui/"+suggestion.icon+".svg"),host.daily_shortcut.bind(suggestion),Color("c8eddd"))
+		tile(("Try next: " if suggestion.place=="Surprise" else "")+title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
+	if suggestion.place!="Surprise": tile("Try next: "+suggestion.text,load("res://assets/manga/ui/"+suggestion.icon+".svg"),host.daily_shortcut.bind(suggestion),Color("c8eddd"))
 	if Game.life.connections.mystery<5:
 		var mystery = IslandConnections.mystery_step(Game)
 		tile(mystery.button,load("res://assets/manga/ui/"+mystery.icon+".svg"),host.request_page.bind("Life:Club Plans" if mystery.place=="Puppy Club" else "Plans:"+mystery.place),Color("f9d8e2"))
 	for idea in IslandActivities.daily_card(Game):
+		if not idea.done and idea.place==suggestion.place and idea.focus==suggestion.get("focus",""): continue
 		tile(("✓ " if idea.done else "") + idea.title, load("res://assets/manga/ui/" + idea.icon + ".svg"), host.daily_shortcut.bind(idea), Color("c8eddd") if idea.done else Color("fff0bd"))
 
 func choose_beach(kind: String) -> void:
@@ -732,6 +760,13 @@ func choose_beach(kind: String) -> void:
 	render()
 
 func beach_activities() -> void:
+	if is_instance_valid(beach_props):
+		beach_props.hide()
+		beach_props.queue_free()
+	beach_props=Control.new()
+	beach_props.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	beach_props.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	host.habitat.add_child(beach_props)
 	IslandActivities.refresh(Game)
 	host.event_origin = Game.life.beach.origins.get(beach_mode,entry_place)
 	beach_status = UI.label(Game.activity_block_reason(),22)
@@ -764,7 +799,7 @@ func beach_activities() -> void:
 				if index not in Game.life.beach.cleaned:
 					beach_button(["Bottle", "Wrapper", "Paper"][index], ["litter_bottle", "litter_wrapper", "litter_paper"][index], index)
 		else:
-			content.add_child(UI.hint_label("Three gentle rolls on dry sand. " + str(Game.life.beach.throws) + " of 3 returns.", 23))
+			if feedback.is_empty(): content.add_child(UI.hint_label("Three gentle rolls on dry sand. " + str(Game.life.beach.throws) + " of 3 returns.", 23))
 			beach_button("Roll the ball", "play", 0)
 		var destination: String=host.event_origin if host.event_finished else "Beach"
 		tile("Back to "+destination, UI.place_icon(destination), host.request_page.bind(destination), Color("ffe0a0"))
@@ -778,6 +813,7 @@ func beach_button(caption: String, icon: String, choice: int) -> void:
 		var before = Game.life.beach.duplicate(true)
 		feedback = IslandActivities.beach_action(Game, beach_mode, choice,entry_place)
 		if (beach_mode=="Shells" and Game.life.beach.shell and not before.shell) or (beach_mode=="Cleanup" and Game.life.beach.cleaned.size()>before.cleaned.size()):
+			host.habitat.puppy.begin_expression("Sniff",0.85)
 			host.habitat.puppy.show_action_item(picture)
 		if beach_mode == "Sand Fetch" and int(Game.life.beach.throws) > (int(before.throws) if before.day == IslandLife.today() else 0):
 			host.habitat.roll_sand_ball()
@@ -785,6 +821,27 @@ func beach_button(caption: String, icon: String, choice: int) -> void:
 			feedback = Game.save_error
 		render()
 	)
+	if host.size.y>host.size.x and beach_mode in ["Shells","Cleanup"]:
+		var find=TextureButton.new()
+		find.texture_normal=picture
+		find.ignore_texture_size=true
+		find.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		find.accessibility_name=caption
+		find.disabled=Game.cooldowns.get("Beach",0)>0 or not Game.can_explore()
+		find.self_modulate.a=.48 if find.disabled else 1.0
+		beach_props.add_child(find)
+		var point=[Vector2(.13,.53),Vector2(.74,.53),Vector2(.89,.49)][choice]
+		find.anchor_left=point.x
+		find.anchor_right=point.x
+		find.anchor_top=point.y
+		find.anchor_bottom=point.y
+		find.offset_left=-42
+		find.offset_right=42
+		find.offset_top=-42
+		find.offset_bottom=42
+		find.pressed.connect(func():
+			if is_instance_valid(button) and not button.disabled: button.pressed.emit()
+		)
 	button.set_meta("beach_action",true)
 	button.disabled = Game.cooldowns.get("Beach",0) > 0 or not Game.can_explore()
 

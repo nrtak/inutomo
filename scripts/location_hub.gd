@@ -233,6 +233,8 @@ func _ready() -> void:
  elif location=="Puppy Club" and Game.life.moments.shell:
   host.habitat.visiting_buddy="Momo"
   host.habitat.show_playmate()
+  if IslandAdventure.familiar_friend(Game)=="Momo":
+   host.habitat.playmate.texture=MomentArt.dog(IslandAdventure.BUDDIES.Momo.breed,"Tilt")
  if is_instance_valid(invitation_ball) or (location=="Puppy Club" and Game.life.moments.shell):
   set_process(true)
   host.resized.connect(set_process.bind(true))
@@ -668,6 +670,10 @@ func show_greeting() -> void:
   greeting.text = "A peaceful evening by the sea." if Daylight.current_period in ["Evening","Night","Late night"] else "A perfect day for the beach!"
  if location=="Puppy Club" and Game.life.moments.shell:
   greeting.text="Momo remembers you from the beach!"
+ if location=="Puppy Club":
+  var friend=IslandAdventure.familiar_friend(Game)
+  if friend!="":
+   greeting.text=friend+" came over to say hello!"
  greeting.text = IslandConnections.greeting(Game,person[1],greeting.text)
  if Game.life.welcome_day.started and not Game.life.welcome_day.celebrated:
   greeting.text = WelcomeDay.greeting(Game,person[1],greeting.text)

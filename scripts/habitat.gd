@@ -4,6 +4,7 @@ extends Control
 signal welcome_ball_rolled
 
 var location = "Home"
+var scene_page = ""
 var location_presentation = false
 var indoor_page = false
 var puppy: PuppyActor
@@ -48,6 +49,9 @@ func _ready() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.size = Vector2(1280, 720)
 	world = Node2D.new()
+	world.child_entered_tree.connect(func(node):
+		if node is Sprite2D: node.add_to_group("island_lighting")
+	)
 	add_child(world)
 	world.add_child(background)
 	var ambience = AmbientLife.new()
@@ -187,10 +191,15 @@ func _resize_world() -> void:
 				puppy.portrait_width=minf(340,size.x*0.52)
 				puppy.portrait_height=360.0
 				var beside_resident=location in ["Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
-				puppy.position=size*(Vector2(.48,.85) if beside_resident else Vector2(.42,.79))
-				if location=="Harbor":
-					puppy.position=size*Vector2(.56,.925)
+				if scene_page=="Life:Beach Activities" and is_instance_valid(ball) and ball.visible and playdate_tween and playdate_tween.is_running():
+					return
+				puppy.position=size*Vector2(.42,.79)
+				if beside_resident:
+					puppy.position=size*Vector2(.56 if location=="Harbor" else .50,.925)
 					puppy.portrait_height=minf(360,size.y*.228)
+				if scene_page=="Life:Beach Activities":
+					puppy.position=size*Vector2(.45,.55)
+					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.50),size*Vector2(.71,.50),size*Vector2(.71,.57),size*Vector2(.28,.57)])
 				puppy.target=puppy.position
 			return
 		background.position=Vector2.ZERO
@@ -228,9 +237,27 @@ func _resize_world() -> void:
 		if size.y>size.x and (cinematic or location!="Home"):
 			factor=size.x/960.0
 			world.scale=Vector2.ONE*factor
-			world.position=Vector2(size.x*0.5-640*factor,size.y*0.78-620*factor)
+			var outing=scene_page in ["Walk","Fetch","Scent Trail"]
+			var lesson=scene_page in ["Life:Training","Life:Playdate"]
+			world.position=Vector2(size.x*0.5-640*factor,size.y*(.70 if outing else (.87 if lesson else .78))-620*factor)
+			if outing or lesson:
+				puppy.activity_height=300.0 if scene_page!="Life:Playdate" else 245.0
+				if lesson:
+					puppy.controlled=false
+					if not Game.resting and not puppy.has_meta("lesson_start"):
+						puppy.wake_briefly()
+						puppy.awake_remaining=3600
+						puppy.decision=3600
+					if not puppy.has_meta("lesson_start"):
+						puppy.set_meta("lesson_start",true)
+						puppy.position=Vector2(450 if scene_page=="Life:Playdate" else 640,600)
+						puppy.target=puppy.position
+					if scene_page=="Life:Playdate": playmate_height=235.0
 			background.position=-world.position/factor
 			background.size=size/factor
+			if outing:
+				background.position.y-=size.y*.46/factor
+				background.size.y*=1.46
 		if location=="Home" and not cinematic and is_instance_valid(puppy) and factor>0:
 			var safe = UI.safe_insets(20)
 			puppy.home_headroom = (safe.top+150-world.position.y)/factor
@@ -438,6 +465,13 @@ func roll_sand_ball() -> void:
 	if playdate_tween != null and playdate_tween.is_valid():
 		playdate_tween.kill()
 	var origin = puppy.position
+	if size.y>size.x and scene_page=="Life:Beach Activities":
+		puppy.barriers.clear()
+		puppy.location_portrait=false
+		puppy.activity_speed=100
+		puppy.expression_time=0.0
+		puppy.action_item_time=0.0
+		puppy.action_item.hide()
 	var destination = WalkArea.nearest(puppy.walk_area,origin + Vector2(90, 0))
 	puppy.wake_briefly()
 	puppy.awake_remaining = 20
@@ -453,7 +487,13 @@ func roll_sand_ball() -> void:
 	playdate_tween.parallel().tween_property(ball,"rotation",TAU,1.3)
 	playdate_tween.tween_callback(func(): puppy.target = origin)
 	playdate_tween.tween_property(ball,"position",origin,1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	playdate_tween.tween_callback(func(): ball.visible = false)
+	playdate_tween.tween_callback(func():
+		ball.visible=false
+		puppy.location_portrait=location_presentation
+		puppy.activity_speed=0
+		puppy.position=origin
+		puppy.target=origin
+	)
 
 func _process(delta: float) -> void:
 	if location=="Home" and not cinematic:
