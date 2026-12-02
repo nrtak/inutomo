@@ -188,15 +188,17 @@ func _resize_world() -> void:
 				puppy.screen_width_limit=INF
 				puppy.include_actor_scale_in_width_limit=false
 				puppy.scale=Vector2.ONE
-				puppy.portrait_width=minf(340,size.x*0.52)
-				puppy.portrait_height=360.0
+				puppy.portrait_width=minf(340,size.x*0.52)*PuppyActor.SCENE_ZOOM
+				puppy.portrait_height=360.0*PuppyActor.SCENE_ZOOM
 				var beside_resident=location in ["Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
 				if scene_page=="Life:Beach Activities" and is_instance_valid(ball) and ball.visible and playdate_tween and playdate_tween.is_running():
 					return
-				puppy.position=size*Vector2(.42,.79)
+				puppy.position=size*(Vector2(.40,.89) if location=="Puppy Club" else Vector2(.37,.82))
 				if beside_resident:
-					puppy.position=size*Vector2(.56 if location=="Harbor" else .50,.925)
-					puppy.portrait_height=minf(360,size.y*.228)
+					puppy.position=size*Vector2(.60 if location=="Harbor" else (.57 if location=="Beach" else .52),.955)
+					puppy.position.y=minf(puppy.position.y,size.y-UI.safe_insets(20).bottom-8)
+					var resident_feet=size.y*(.665 if location=="Harbor" else .70)
+					puppy.portrait_height=minf(minf(360,size.y*.228)*PuppyActor.SCENE_ZOOM,puppy.position.y-resident_feet-12)
 				if scene_page=="Life:Beach Activities":
 					puppy.position=size*Vector2(.45,.55)
 					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.50),size*Vector2(.71,.50),size*Vector2(.71,.57),size*Vector2(.28,.57)])
@@ -204,6 +206,8 @@ func _resize_world() -> void:
 			return
 		background.position=Vector2.ZERO
 		background.size=Vector2(1280,720)
+		if scene_page in ["Walk","Fetch","Scent Trail","Life:Training","Life:Playdate"]:
+			puppy.activity_height=0.0
 		puppy.presentation_style="Beach" if location=="Beach" and location_presentation else ""
 		puppy.screen_width_limit=INF
 		puppy.include_actor_scale_in_width_limit=false
@@ -235,13 +239,17 @@ func _resize_world() -> void:
 		if size.y>size.x and location=="Home" and not cinematic:
 			world.position.y=clampf(world.position.y,size.y-720.0*factor,0.0)
 		if size.y>size.x and (cinematic or location!="Home"):
-			factor=size.x/960.0
+			# Reserve space for a full side-on stride at either end of an outing.
+			factor=size.x/(1280.0 if scene_page in ["Walk","Fetch","Scent Trail"] else 960.0)
 			world.scale=Vector2.ONE*factor
 			var outing=scene_page in ["Walk","Fetch","Scent Trail"]
 			var lesson=scene_page in ["Life:Training","Life:Playdate"]
 			world.position=Vector2(size.x*0.5-640*factor,size.y*(.70 if outing else (.87 if lesson else .78))-620*factor)
 			if outing or lesson:
-				puppy.activity_height=300.0 if scene_page!="Life:Playdate" else 245.0
+				puppy.activity_height=(245.0*PuppyActor.SCENE_ZOOM if scene_page=="Life:Playdate" else 300.0*PuppyActor.PLAY_ZOOM)
+				if outing:
+					puppy.activity_height*=1280.0/960.0
+					puppy.screen_width_limit=616.0
 				if lesson:
 					puppy.controlled=false
 					if not Game.resting and not puppy.has_meta("lesson_start"):
@@ -264,7 +272,8 @@ func _resize_world() -> void:
 			var floor_bottom = maxf(500,(size.y-safe.bottom-world.position.y)/factor-4)
 			var visible_floor = PackedVector2Array([Vector2(0,0),Vector2(1280,0),Vector2(1280,floor_bottom),Vector2(0,floor_bottom)])
 			if size.y>size.x:
-				puppy.screen_width_limit=size.x*0.46/factor
+				# Use one body reference for every facing direction and leave room for growth.
+				puppy.screen_width_limit=size.x*0.46*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
 				var half=puppy.screen_width_limit*0.5+8
 				var left=(-world.position.x)/factor
 				var right=(size.x-world.position.x)/factor

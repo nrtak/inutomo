@@ -71,8 +71,6 @@ func _ready() -> void:
 	pull_button.button_down.connect(func(): start_pull(Vector2.ZERO,true))
 	pull_button.button_up.connect(release_pull)
 	content.add_child(pull_button)
-	var back = UI.button("Back to Home",host.request_page.bind("Home"),Color("fff0cf"))
-	content.add_child(back)
 	content.minimum_size_changed.connect(arrange)
 	resized.connect(arrange)
 	arrange.call_deferred()
@@ -97,7 +95,11 @@ func arrange() -> void:
 		dog.target = dog.position
 		var pose_size = Art.expression_texture(Game.breed,"Tug",dog.outfit_equipped()).get_size()
 		var mouth = Art.tug_mouth(Game.breed,dog.outfit_equipped())
-		var factor = minf(330.0/pose_size.x,300.0/pose_size.y)
+		var zoom = PuppyActor.PLAY_ZOOM if size.y>size.x else 1.0
+		dog.activity_height=300.0 if size.y>size.x else 0.0
+		dog.scale=Vector2.ONE*zoom
+		dog._process(0)
+		var factor = dog.sprite.scale.x*zoom
 		rope_origin = dog_origin+(mouth-Vector2(pose_size.x*0.5,pose_size.y))*factor+Vector2(25,8)
 		rope.position = rope_origin+Vector2(tension*25,0)
 

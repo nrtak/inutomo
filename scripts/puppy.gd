@@ -1,6 +1,9 @@
 class_name PuppyActor
 extends Node2D
 
+const PLAY_ZOOM := 1.25
+const SCENE_ZOOM := 1.15
+
 var sprite: Sprite2D
 var shadow: Sprite2D
 var walk_area = PackedVector2Array()
@@ -196,7 +199,8 @@ func natural_height() -> float:
 
 func sleeping_pose_width() -> float:
 	var width = lerpf(200,290,Game.growth_fraction()) if Game.is_puppy() else Art.sleeping_width(Game.breed)
-	return minf(available_sprite_width(),width*pose_height()/natural_height())
+	var reference = lerpf(180,280,Game.growth_fraction()) if Game.is_puppy() else Art.adult_height(Game.breed)
+	return minf(available_sprite_width(),width*pose_height()/reference)
 
 func awake_height() -> float:
 	var height = natural_height()

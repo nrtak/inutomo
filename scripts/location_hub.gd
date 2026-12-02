@@ -23,7 +23,7 @@ var invitation_ball: TextureButton
 var arrival_clock=0.0
 
 static func plans_title(place: String) -> String:
- return {"Vet Clinic":"Care & health records","Shop":"Care & shop plans","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Neighbor requests"}.get(place,place+" plans")
+ return {"Vet Clinic":"Care & health records","Shop":"Picks & errands","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Neighbor requests"}.get(place,place+" plans")
 
 func _ready() -> void:
  set_process(false)
@@ -127,7 +127,6 @@ func _ready() -> void:
     pass
    else:
     add_choice("Visit Cottage", UI.place_icon("Keeper’s Cottage"), host.request_page.bind("Keeper’s Cottage"))
-   add_choice("Harbor light", UI.place_icon("Lighthouse"), host.request_page.bind("Life:Lantern"))
    add_choice("Parcels", preload("res://assets/manga/ui/menu_bag.svg"), host.show_page.bind("Life:Deliveries"), Color("c8eddd"))
    feedback.text = IslandStory.next_step(Game).text
   "Keeper’s Cottage":
@@ -152,7 +151,7 @@ func _ready() -> void:
     add_primary("Visit lighthouse", UI.place_icon("Lighthouse"), host.enter_lighthouse)
    if story.get("met_keeper", false) and not story.get("lantern", false):
     pass
-   else:
+   elif not story.get("lantern",false) or story.get("beacon_checked",false) or IslandStory.restoration_step(Game).place!="Harbor":
     add_choice("Visit Harbor", UI.place_icon("Harbor"), host.request_page.bind("Harbor"))
    add_choice("Story Journal", preload("res://assets/manga/ui/menu_journal.svg"), host.request_page.bind("Journal"))
    feedback.text = IslandStory.next_step(Game).text
@@ -176,9 +175,9 @@ func _ready() -> void:
    add_primary("Club events & stories", preload("res://assets/manga/ui/sunset.svg"), host.show_page.bind("Life:Club Plans"), Color("fff0bd"))
   "Shop":
    add_primary("Food & treats", Goods.picture("Treat"), host.browse_shop.bind("Food"), Color("ffdfb5"))
-   add_primary("Toys & play", Goods.picture("Toy"), host.browse_shop.bind("Toys"), Color("c8eddd"))
+   add_primary("Toys & care", Goods.picture("Toy"), host.browse_shop.bind("Toys"), Color("c8eddd"))
    add_primary("Style & comfort", Goods.picture("CoralBandana"), host.browse_shop.bind("Accessories"), Color("f9d8e2"))
-   add_choice("Care goods", Goods.picture("Brush"), host.browse_shop.bind("Care"))
+   add_choice("Daily picks", Goods.picture("CelebrationTreat"), host.browse_shop.bind("Featured"))
   "Vet Clinic":
    description.text = "Checkups, treatment and supplies."
    health_button = add_primary("Free checkup", UI.resident_icon(Art.LEAH), clinic_main_action, Color("c2ecf4"))
@@ -475,7 +474,7 @@ func arrange_beach() -> void:
   caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
   caption.add_theme_font_size_override("font_size",20 if portrait else (23 if width<350 else 25))
   if portrait:
-   var short_names={"Care & health records":"More care","Care & shop plans":"More shelves","Visit observation room":"Go inside","Take a keepsake photo":"Take photo","Walks & beach plans":"More outings","Collect lantern kit":"Pick up kit","Collect repair crate":"Pick up crate","Parcels":"Daily parcel","Deliver lantern kit":"Deliver kit","Grooming":"Groom\n12 coins"}
+   var short_names={"Care & health records":"More care","Visit observation room":"Go inside","Take a keepsake photo":"Take photo","Walks & beach plans":"More outings","Collect lantern kit":"Pick up kit","Collect repair crate":"Pick up crate","Parcels":"Daily parcel","Deliver lantern kit":"Deliver kit","Grooming":"Groom\n12 coins"}
    if button.text in short_names: caption.text=short_names[button.text]
   caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   button.get_child(2).visible=not portrait

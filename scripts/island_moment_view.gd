@@ -44,9 +44,9 @@ func _ready() -> void:
 	dog.awake_remaining = 3600
 	dog.decision = 3600
 	var portrait=host.size.y>host.size.x
-	dog.scale = Vector2.ONE * ((270.0 if portrait else 210.0) / dog.awake_height())
-	dog.illustrated_width = (365.0 if portrait else 300.0) / dog.scale.x
-	dog.illustrated_height = (295.0 if portrait else 250.0) / dog.scale.y
+	dog.scale = Vector2.ONE * ((270.0*PuppyActor.SCENE_ZOOM if portrait else 210.0) / dog.awake_height())
+	dog.illustrated_width = (365.0*PuppyActor.SCENE_ZOOM if portrait else 300.0) / dog.scale.x
+	dog.illustrated_height = (295.0*PuppyActor.SCENE_ZOOM if portrait else 250.0) / dog.scale.y
 	dog.reaction_above_head = true
 	if kind == "Home":
 		dog.walk_area = PackedVector2Array([Vector2(430,570),Vector2(850,570),Vector2(920,635),Vector2(430,655)])

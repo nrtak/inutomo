@@ -27,7 +27,7 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.position = WalkArea.nearest(dog.walk_area,Vector2(605,610))
 	dog.target = dog.position
-	dog.scale = Vector2.ONE*(190.0/dog.awake_height())
+	dog.scale = Vector2.ONE*(190.0*(PuppyActor.SCENE_ZOOM if host.size.y>host.size.x else 1.0)/dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.moment_input = handle_input
 	for point in [Vector2(590,575),Vector2(635,600),Vector2(710,610)]:
@@ -126,8 +126,8 @@ func _process(_delta: float) -> void:
 			var dog = host.habitat.puppy
 			dog.target = dog.position
 			dog.illustrated_pose = "Sniff"
-			dog.illustrated_width = 260.0/dog.scale.x
-			dog.illustrated_height = 185.0/dog.scale.y
+			dog.illustrated_width = 260.0*(PuppyActor.SCENE_ZOOM if host.size.y>host.size.x else 1.0)/dog.scale.x
+			dog.illustrated_height = 185.0*(PuppyActor.SCENE_ZOOM if host.size.y>host.size.x else 1.0)/dog.scale.y
 			for i in props.size():
 				props[i].visible = i==IslandConnections.MYSTERY[step].spot
 				if props[i].visible:

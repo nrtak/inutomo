@@ -102,7 +102,7 @@ func run() -> void:
 			check(framing.position.x >= 105 and framing.end.x <= view.x * 0.46, "Both torso wardrobe variants preserve their gestures at phone aspect ratios")
 			check(framing.position.y >= 106 and framing.end.y >= view.y, "Portrait framing keeps heads visible and crops only at the screen bottom")
 	main.show_page("Home")
-	check(main.days_label.text.begins_with("Days played:"), "Dog card includes days played")
+	check(main.days_label.text=="Day %d" % game.days_played(), "Dog card includes days played")
 	check(not main.camera_button.visible and main.travel.get_child_count()==2, "Home shortcuts contain only Island and Today")
 	main.show_page("Beach")
 	check(main.body.get_child(0).primary_actions.get_child_count() == 3, "All three beach games are on the arrival screen")

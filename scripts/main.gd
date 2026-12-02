@@ -3,6 +3,8 @@ extends Control
 var navigation_overlay: Control
 var menu_button: Button
 var identity_card: PanelContainer
+var status_paper := Panel.new()
+var identity_line := BoxContainer.new()
 var tip_overlay: Control
 var arrival_overlay: Control
 var notice_overlay: Control
@@ -44,6 +46,7 @@ var bag_button: Button
 var message_card: PanelContainer
 var event_origin = "Home"
 var event_finished = false
+var festival_list_origin := "Home"
 var activity_origin = "Park"
 var needs_card: PanelContainer
 var page_label: Label
@@ -95,6 +98,13 @@ func _ready() -> void:
 	for edge in safe_edges:
 		margin.add_theme_constant_override("margin_" + edge, safe_edges[edge])
 	add_child(margin)
+	var backing := Control.new()
+	backing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(backing)
+	status_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status_paper.add_theme_stylebox_override("panel", UI.style(Color("fff6e5")))
+	backing.add_child(status_paper)
+	margin.move_child(backing, 0)
 	var layout = UI.column(10)
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(layout)
@@ -110,20 +120,24 @@ func _ready() -> void:
 	header.add_child(identity)
 	var identity_col = UI.column(4)
 	identity.add_child(identity_col)
+	identity_col.add_child(identity_line)
 	name_label = UI.label(Game.puppy_name, 32)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	identity_col.add_child(name_label)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	identity_line.add_child(name_label)
 	age_label = UI.label("", 24)
 	age_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	age_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	identity_col.add_child(age_label)
-	days_label = UI.label("", 20, UI.TEAL)
-	identity_col.add_child(days_label)
+	identity_line.add_child(age_label)
+	days_label = UI.label("", 23, UI.TEAL)
+	days_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	identity_line.add_child(days_label)
 	health_badge = UI.button("Visit Vet", request_page.bind("Vet Clinic"), Color("f9d8e2"))
 	health_badge.custom_minimum_size.y = 44
 	health_badge.add_theme_font_size_override("font_size", 20)
 	health_badge.visible = false
+	health_badge.visibility_changed.connect(func(): arrange_screen.call_deferred())
 	identity_col.add_child(health_badge)
 	header_space = Control.new()
 	header_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -215,6 +229,7 @@ func _ready() -> void:
 		icon.tooltip_text = key
 		line.add_child(icon)
 		var need_name = UI.label(key, 18)
+		need_name.name = "Caption"
 		need_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		need_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		line.add_child(need_name)
@@ -341,16 +356,42 @@ func arrange_screen() -> void:
 	for item in [identity_card,needs_card]:
 		var destination = utility_layer if portrait else header
 		if item.get_parent()!=destination: item.reparent(destination)
+	identity_line.vertical = not portrait
+	identity_line.add_theme_constant_override("separation", 18 if portrait else 4)
+	age_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if portrait else TextServer.OVERRUN_TRIM_ELLIPSIS
+	status_paper.visible = portrait and identity_card.visible
+	for card in [identity_card,needs_card]:
+		var paper = card.get_theme_stylebox("panel") as StyleBoxFlat
+		paper.draw_center = not status_paper.visible
+		paper.set_border_width_all(0 if status_paper.visible else 2)
+		paper.content_margin_top = 0 if status_paper.visible and card==needs_card else 14
+	var inline_needs = portrait and available.x>=560
+	needs_card.get_child(0).columns = 4 if inline_needs else 2
+	for key in meters:
+		var col = meters[key].get_parent()
+		var line = meter_labels[key].get_parent()
+		var caption = col.get_node("Caption") if col.has_node("Caption") else line.get_node("Caption")
+		caption.add_theme_font_size_override("font_size",21 if inline_needs and available.x>=640 else 18)
+		meter_labels[key].add_theme_font_size_override("font_size",23 if inline_needs else 20)
+		var target = col if inline_needs else line
+		if caption.get_parent()!=target:
+			caption.reparent(target)
+			target.move_child(caption, 0 if inline_needs else 1)
+		meter_labels[key].size_flags_horizontal = Control.SIZE_EXPAND_FILL if inline_needs else Control.SIZE_FILL
+		meters[key].custom_minimum_size.x = 0 if inline_needs else 166
 	if portrait:
 		header.add_theme_constant_override("separation",10)
 		page_label.clip_text = true
 		page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		identity_card.position = Vector2(0,0 if page=="Home" else 84)
-		identity_card.custom_minimum_size.x = 260
-		identity_card.size = Vector2(260,identity_card.get_combined_minimum_size().y)
-		needs_card.position = Vector2(0,identity_card.position.y+identity_card.size.y+14)
+		var width = available.x-(menu_button.get_combined_minimum_size().x+8 if page=="Home" else 0)
+		identity_card.custom_minimum_size.x = width
+		identity_card.size = Vector2(width,identity_card.get_combined_minimum_size().y)
+		needs_card.position = Vector2(0,identity_card.position.y+(maxf(72,identity_card.size.y) if identity_card.visible else 0))
 		needs_card.custom_minimum_size.x = available.x
 		needs_card.size = Vector2(available.x,needs_card.get_combined_minimum_size().y)
+		status_paper.position = identity_card.position
+		status_paper.size = needs_card.position+needs_card.size-status_paper.position
 		travel.vertical = false
 		travel.add_theme_constant_override("separation",10)
 		travel.position = Vector2(0,available.y-238)
@@ -587,7 +628,7 @@ func _update_needs() -> void:
 	name_label.text = Game.puppy_name
 	age_label.text = Game.growth_stage()
 	age_label.add_theme_font_size_override("font_size",20 if age_label.text.length()>14 else 24)
-	days_label.text = "Days played: %d" % Game.days_played()
+	days_label.text = "Day %d" % Game.days_played()
 	health_badge.visible = page == "Home" and PuppyHealth.unwell(Game)
 	var travel = hud.find_child("TravelNavigation", true, false)
 	if is_instance_valid(travel) and size.x>=size.y:
@@ -602,6 +643,7 @@ func clear_body() -> void:
 			child.queue_free()
 
 func update_navigation() -> void:
+	ScreenLayout.schedule()
 	for button in [back_button,camera_button,menu_button]:
 		if page in LOCATION_PAGES or page == "Home":
 			BeachStyle.style_button(button,BeachStyle.PAPER)
@@ -633,7 +675,7 @@ func update_navigation() -> void:
 	if page == "Life:Welcome Day":
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
-	page_label.text = {"Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
+	page_label.text = {"Life:Photos":"Photo Album", "Life:Home":"Home Décor", "Life:Finds":"Keepsakes", "Life:Dog":"My Dog", "Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
 	daily_button.visible = page == "Home"
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
@@ -641,7 +683,7 @@ func update_navigation() -> void:
 		camera_button.visible = false
 	if page == "Life:Welcome Day":
 		page_label.text = "Welcome Day"
-	if page=="Life:Club Plans": page_label.visible=false
+	if page in ["Life:Club Plans","Shop Goods","Vet Supplies"]: page_label.visible=false
 	if page.begins_with("Plans:"): page_label.visible=false
 	if page=="Surprise": page_label.text="Little visits" if Game.life.surprises.kind=="Visit" else "Neighbor help"
 	if page.begins_with("Festival:"):
@@ -651,8 +693,8 @@ func update_navigation() -> void:
 	page_label.add_theme_color_override("font_outline_color",Color("fff9e9"))
 	page_label.add_theme_constant_override("outline_size",7)
 	var back_to = back_target()
-	var back_name: String = {"Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
-	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"Vet plans","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
+	var back_name: String = {"Life:Home":"Home Décor","Life:Photos":"Photo Album","Life:Finds":"Keepsakes","Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
+	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"More care","Shop":"Picks & errands","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
 	if page.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage","Lighthouse Room":"Lookout room"}.get(back_to,back_name)
 	if back_name.length()<=16 and not back_to.begins_with("Moment:"):
 		back_button.text = "‹ Back to "+back_name
@@ -705,6 +747,8 @@ func has_open_overlay() -> bool:
 	return false
 
 func show_page(dest: String) -> void:
+	if dest.begins_with("Festival:") and dest.get_slice(":",1) not in IslandFestivals.EVENTS:
+		dest = "Life:Events"
 	if dest=="Tug" and (not Game.can_explore() or Game.cooldowns.get("Play",0)>0):
 		show_feedback("A little rest or breather first. Tug will wait.")
 		return
@@ -729,7 +773,13 @@ func show_page(dest: String) -> void:
 			return
 		get_tree().change_scene_to_file("res://scenes/start_menu.tscn")
 		return
-	if dest == "Home":
+	var leaving_festival = page.begins_with("Festival:") and dest=="Life:Events"
+	if leaving_festival:
+		event_origin = festival_list_origin
+		# A featured event can also be entered directly from the Club.
+		if not page_history.is_empty() and page_history.back()==dest:
+			page_history.pop_back()
+	elif dest == "Home":
 		page_history.clear()
 	elif not returning_to_page and page != dest:
 		page_history.append(activity_origin if page in ["Fetch", "Walk"] else page)
@@ -737,7 +787,7 @@ func show_page(dest: String) -> void:
 			page_history.pop_front()
 	if page in LOCATION_PAGES:
 		event_origin = page
-	elif not (page.begins_with("Plans:") or page.begins_with("Moment:") or page in ["Life:Club Plans","Life:Events","Life:Welcome Day","Life:Training","Life:Dog Friends","Life:Beach Activities"]):
+	elif not (leaving_festival or page.begins_with("Plans:") or page.begins_with("Moment:") or page in ["Life:Club Plans","Life:Events","Life:Welcome Day","Life:Training","Life:Dog Friends","Life:Beach Activities"]):
 		event_origin = "Home"
 	event_finished = false
 	page = dest
@@ -754,10 +804,8 @@ func show_page(dest: String) -> void:
 		world_host.add_child(mystery)
 		return
 	if dest.begins_with("Festival:"):
+		festival_list_origin = event_origin
 		var id=dest.get_slice(":",1)
-		if id not in IslandFestivals.EVENTS:
-			show_page("Life:Events")
-			return
 		current_place=IslandFestivals.EVENTS[id].place
 		set_scenery(current_place)
 		var festival=load("res://scripts/festival_view.gd").new()
@@ -1246,11 +1294,14 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration)
 	content.add_child(UI.hint_label(text, 25))
 
+var shop_shelf := "Food"
+
 func goods_page(shop: bool, vet_supplies: bool = false) -> void:
 	set_scenery("Vet Clinic" if vet_supplies else ("Shop" if shop else "Home"))
 	var browser = load("res://scripts/goods_browser.gd").new()
 	browser.host = self
 	browser.shopping = shop
+	if shop and not vet_supplies: browser.category = shop_shelf
 	browser.vet_supplies = vet_supplies
 	browser.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(browser)
@@ -1669,9 +1720,8 @@ func open_beach_activity(kind: String) -> void:
 	request_page("Life:Beach Activities")
 
 func browse_shop(category: String = "Food") -> void:
+	shop_shelf = category
 	show_page("Shop Goods")
-	var browser = body.get_child(0)
-	browser.select_category(category)
 
 func daily_shortcut(idea: Dictionary) -> void:
 	request_page(idea.place)

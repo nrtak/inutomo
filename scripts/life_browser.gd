@@ -85,7 +85,7 @@ func render() -> void:
 		child.queue_free()
 	var compact = mode in ["Wardrobe", "Home", "Training", "Playdate", "Beach Activities"]
 	var portrait=host.size.y>host.size.x
-	var fitted=portrait and (compact or mode in ["Daily","Club Plans","Photos","Finds"])
+	var fitted=portrait and (compact or mode in ["Daily","Club Plans","Photos","Finds","Dog Friends","Stories"])
 	var sidebar=compact and not portrait
 	if is_instance_valid(host.habitat):
 		host.habitat.view_offset.x = -minf(220, host.size.x * 0.16) if sidebar else 0.0
@@ -121,6 +121,7 @@ func render() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	if mode in ["Deliveries","Health Record","Lantern","Training","Wardrobe","Daily","Playdate","Events"]: top.hide()
+	elif host.page=="Life:"+mode and mode in ["Home","Photos","Finds","Dog","Friends","Dog Friends","Stories"]: top.hide()
 	var tabs = GridContainer.new()
 	tabs.visible = mode in MODES and mode != "Events" and not compact and (not portrait or mode=="Dog")
 	tabs.columns = 4
@@ -156,7 +157,7 @@ func render() -> void:
 	scroll.add_child(content)
 	if (fitted and mode!="Beach Activities") or mode in ["Deliveries","Health Record","Lantern"]:
 		var list = content
-		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*(.36 if compact else .66))
+		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*(.36 if compact else (.78 if mode=="Stories" else .66)))
 		list.minimum_size_changed.connect(fit)
 	match mode:
 		"Dog": dog_page()
@@ -359,19 +360,12 @@ func playdate() -> void:
 			var shared = tile(kind,preload("res://assets/manga/ui/heart.svg"),shared_game.bind(buddy_name,kind))
 			shared.set_meta("shared_buddy",buddy_name)
 			shared.disabled = not Game.can_explore() or Game.life.adventure.buddies.get(buddy_name,{}).get("bonus_day","")>=IslandLife.today()
-	var destination: String=host.event_origin if done else "Puppy Club"
-	var back = UI.button("Back to "+destination,host.request_page.bind(destination),Color("fff6e5"))
-	back.custom_minimum_size = Vector2(220,56)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	content.add_child(back)
 
 func health_record() -> void:
 	content.add_child(UI.label(Game.puppy_name + " · " + PuppyHealth.status(Game), 27, UI.TEAL))
 	content.add_child(UI.hint_label(PuppyHealth.advice(Game), 23))
-	var actions = HBoxContainer.new()
-	content.add_child(actions)
-	actions.add_child(UI.icon_button("Ask Leah", UI.resident_icon(Art.LEAH), func(): host.show_resident(Art.LEAH, "Leah", "Veterinarian", PuppyHealth.advice(Game)), Color("c8eddd")))
-	actions.add_child(UI.icon_button("Visit clinic", UI.place_icon("Vet Clinic"), host.request_page.bind("Vet Clinic"), Color("c2ecf4")))
+	if host.back_target() not in ["Vet Clinic","Plans:Vet Clinic"]:
+		content.add_child(UI.icon_button("Visit clinic", UI.place_icon("Vet Clinic"), host.request_page.bind("Vet Clinic"), Color("c2ecf4")))
 	content.add_child(UI.label("Recent health history", 25, UI.TEAL))
 	if Game.health.history.is_empty():
 		content.add_child(UI.label("No health records yet. Future diagnoses, treatments and recoveries appear here.", 23))
@@ -801,8 +795,6 @@ func beach_activities() -> void:
 		else:
 			if feedback.is_empty(): content.add_child(UI.hint_label("Three gentle rolls on dry sand. " + str(Game.life.beach.throws) + " of 3 returns.", 23))
 			beach_button("Roll the ball", "play", 0)
-		var destination: String=host.event_origin if host.event_finished else "Beach"
-		tile("Back to "+destination, UI.place_icon(destination), host.request_page.bind(destination), Color("ffe0a0"))
 	tile("Ask Kai", UI.resident_icon(Art.KAI), func(): host.show_resident(Art.KAI,"Kai","Beach lifeguard",IslandActivities.greeting(Game,"Kai","Choose Shells to identify a find, Cleanup to tidy the shore, or Sand Fetch for three gentle rolls. Rest first if your puppy is tired.")))
 
 func beach_button(caption: String, icon: String, choice: int) -> void:
@@ -880,15 +872,12 @@ func dog_friends() -> void:
 		choose.custom_minimum_size.y = 64
 		choose.disabled = Game.life.playdate.day==IslandLife.today() and Game.life.playdate.step>0 and Game.life.playdate.step<3
 		box.add_child(choose)
-	var back = UI.button("Back to Puppy Club",host.request_page.bind("Puppy Club"),Color("fff6e5"))
-	back.custom_minimum_size = Vector2(220,56)
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	content.add_child(back)
 
 func select_buddy(name: String) -> void:
 	var reply = IslandAdventure.choose_buddy(Game,name)
 	if Game.life.adventure.playmate == name:
-		host.request_page("Life:Playdate")
+		if host.back_target()=="Life:Playdate": host.go_back()
+		else: host.request_page("Life:Playdate")
 	else:
 		respond(reply)
 

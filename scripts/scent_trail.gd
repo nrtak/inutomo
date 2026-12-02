@@ -9,7 +9,6 @@ var spots: Array[Button] = []
 var pending = -1
 var day = ""
 var shown_route = -1
-var exit_button: Button
 
 func _ready() -> void:
  mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -37,8 +36,6 @@ func _ready() -> void:
  content.add_child(clue)
  feedback = UI.label("Choose a scent spot on the path.",21)
  content.add_child(feedback)
- exit_button=UI.button("Back to Park",host.go_back,Color("c8eddd"))
- content.add_child(exit_button)
  for i in 3:
   var spec: Dictionary = IslandAdventure.TRAILS[0][i]
   var button = UI.button(["Tree","Path","Bench"][i],choose_spot.bind(i),Color("fff0bd"))
@@ -91,7 +88,6 @@ func update_state() -> void:
  var done = state.step>=3 and current_day
  if done: host.event_origin=state.get("origin","Home")
  host.set_event_finished(done)
- exit_button.text="Back to "+host.back_target()
  progress.text = "Trail complete!" if done else "Scent trail: %d of 3" % state.step
  clue.text = "A lovely discovery together. Return tomorrow for a fresh trail." if done else IslandAdventure.scent_stop(Game).clue
  if not done and IslandLife.personality(Game)=="Curious":

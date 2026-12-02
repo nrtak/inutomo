@@ -226,8 +226,8 @@ func arrange() -> void:
 	var safe=UI.safe_insets(20)
 	var portrait=size.y>size.x
 	var dog=host.habitat.puppy
-	dog.scale=Vector2.ONE*(minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
-	dog.screen_width_limit=size.x*.42/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
+	dog.scale=Vector2.ONE*(PuppyActor.SCENE_ZOOM*minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
+	dog.screen_width_limit=size.x*.42*PuppyActor.SCENE_ZOOM/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
 	var width=minf(580,size.x-safe.left-safe.right) if portrait else minf(480,(size.x-safe.left-safe.right-28)*.5)
 	speaker_card.size=Vector2(width,speaker_card.get_combined_minimum_size().y)
 	speaker_card.position=Vector2(safe.left,safe.top+92)

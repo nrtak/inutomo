@@ -47,18 +47,22 @@ func _ready() -> void:
  balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
  purse.add_child(balance)
  wallet.set_meta("balance", balance)
- var visit = UI.icon_button("Ask Leah" if vet_supplies else ("Talk to June" if shopping else "Visit Shop"), UI.resident_icon(Art.LEAH if vet_supplies else Art.JUNE) if shopping else UI.place_icon("Shop"), talk_to_leah if vet_supplies else (talk_to_june if shopping else host.show_page.bind("Shop")), Color("ffdfb5"))
- visit.size_flags_horizontal = Control.SIZE_SHRINK_END
- visit.custom_minimum_size = Vector2(180, 84)
- header.add_child(visit)
- visit.visible=not shopping or vet_supplies
+ if not shopping:
+  var visit = UI.icon_button("Visit Shop", UI.place_icon("Shop"), host.show_page.bind("Shop"), Color("ffdfb5"))
+  visit.custom_minimum_size = Vector2(180, 84)
+  visit.size_flags_horizontal = Control.SIZE_SHRINK_END
+  header.add_child(visit)
+ if vet_supplies:
+  content.add_child(UI.hint_label("Get a free checkup first. One treatment starts recovery.", 22))
  var tabs = GridContainer.new()
  tabs.columns = 6
  tabs.set_meta("portrait_columns",3)
  tabs.add_theme_constant_override("separation", 8)
  content.add_child(tabs)
- var categories = ["Care"] if vet_supplies else (["Featured"] + Goods.CATEGORIES if shopping else ["All"] + Goods.CATEGORIES)
- category = "Care" if vet_supplies else ("Food" if shopping else "All")
+ tabs.visible = not shopping
+ var categories = [] if shopping else ["All"] + Goods.CATEGORIES
+ if vet_supplies: category = "Care"
+ elif shopping and category=="All": category = "Food"
  for title in categories:
   var tab = UI.icon_button(title, Goods.icon({"Featured": "CelebrationTreat", "All": "Treat", "Food": "Treat", "Toys": "Toy", "Care": "Brush", "Comfort": "Bed", "Accessories": "CoralBandana"}[title]), select_category.bind(title), CATEGORY_COLORS[title])
   tab.custom_minimum_size.y = 84
@@ -124,7 +128,7 @@ func rebuild() -> void:
   var item: Dictionary = Goods.ITEMS[kind]
   if shopping and item.get("vet_only", false) != vet_supplies:
    continue
-  if category not in ["All", "Featured"] and item.category != category:
+  if category not in ["All", "Featured"] and item.category != category and not (shopping and item.category == {"Toys":"Care","Accessories":"Comfort"}.get(category,"")):
    continue
   if not shopping and Game.items.get(kind, 0) == 0:
    continue
@@ -163,7 +167,7 @@ func rebuild() -> void:
 
 func refresh() -> void:
  wallet.text = "Leah’s Supplies" if vet_supplies else ("June's Shop" if shopping else Game.puppy_name + "'s Bag")
- if shopping and not vet_supplies: wallet.text={"Food":"Food & treats","Toys":"Toys & play","Accessories":"Accessories","Comfort":"Home comforts","Care":"Care goods"}.get(category,"June’s daily picks")
+ if shopping and not vet_supplies: wallet.text={"Food":"Food & treats","Toys":"Toys & care","Accessories":"Style & comfort","Comfort":"Home comforts","Care":"Care goods"}.get(category,"June’s daily picks")
  if category == "Featured":
   wallet.text = "June’s daily picks"
  wallet.get_meta("balance").text = "%d coins" % Game.coins

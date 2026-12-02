@@ -158,6 +158,23 @@ func run():
 	await settle()
 	check(active.phase=="racing" and active.elapsed==0.5,"Rotating during a race preserves the current lap and timing")
 	check(main.back_button.text=="‹ Back to Festivals","Rotation restores a readable landscape return button")
+	for origin in ["Home","Puppy Club"]:
+		main.show_page("Home")
+		if origin=="Puppy Club":
+			main.show_page(origin)
+			main.show_page("Life:Club Plans")
+		var previous: String = main.page
+		main.show_page("Life:Events")
+		for attempt in 2:
+			main.show_page("Festival:Run")
+			await settle()
+			main.go_back()
+			await settle()
+			check(main.page=="Life:Events" and main.back_target()==previous,"Leaving a festival does not trap Back in a loop")
+			check(main.event_origin==origin,"Browsing another festival preserves the starting location")
+		main.go_back()
+		await settle()
+		check(main.page==previous,"Back from Festivals returns to its entry screen")
 	main.queue_free()
 	view.queue_free()
 	await process_frame

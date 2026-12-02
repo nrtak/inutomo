@@ -84,13 +84,27 @@ func run():
 			check(clinic.beach_scroll.get_global_rect().grow(1).encloses(clinic.talk_button.get_global_rect()),"Illness details keep the vet's Talk action reachable: "+condition+str(dimensions)+str(clinic.beach_scroll.get_global_rect())+str(clinic.talk_button.get_global_rect()))
 	game.health=PuppyHealth.fresh()
 	game.life=IslandLife.fresh()
+	main.show_page("Shop")
+	await settle()
+	var stocked = {}
+	for shelf in 3:
+		main.body.get_child(0).primary_actions.get_child(shelf).pressed.emit()
+		await settle()
+		var goods=main.body.get_child(0)
+		check(main.page=="Shop Goods" and goods.category_buttons.is_empty(),"Shelf opens directly to goods")
+		stocked.merge(goods.rows)
+		main.go_back()
+		await settle()
+		check(main.page=="Shop","One Back returns to the storefront")
+	for kind in Goods.ITEMS:
+		check(stocked.has(kind)!=Goods.ITEMS[kind].get("vet_only",false),"Correct store stocks "+kind)
 	main.show_page("Plans:Shop")
 	await settle()
 	var plans=main.body.get_child(0)
 	for button in plans.primary_actions.get_children():
-		if button.text=="Care goods": button.pressed.emit(); break
+		if button.text=="Daily picks": button.pressed.emit(); break
 	await settle()
-	check(main.page=="Shop Goods" and main.body.get_child(0).category=="Care","Shop care goods remain usable after grouping")
+	check(main.page=="Shop Goods" and main.body.get_child(0).category=="Featured","Daily picks remain usable after grouping")
 	main.go_back()
 	await settle()
 	check(main.page=="Plans:Shop","Browsing shop goods returns to the grouped shop page")

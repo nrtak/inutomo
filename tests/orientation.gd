@@ -87,6 +87,10 @@ func run():
 			check(main.habitat.background.texture==Art.HOME_PORTRAIT,"Home uses the illustrated portrait terrace")
 			check(main.habitat.background.get_global_rect().grow(0.1).encloses(Rect2(Vector2.ZERO,Vector2(dimensions))),"Home scenery fills the portrait screen beneath the safe area")
 			check(main.needs_card.get_global_rect().position.y>=main.identity_card.get_global_rect().end.y,"Portrait needs have their own row")
+			for detail in [main.age_label,main.days_label]:
+				check(abs(detail.get_global_rect().get_center().y-main.name_label.get_global_rect().get_center().y)<=1,"Name, growth and day share one row")
+			check(not main.identity_card.get_global_rect().intersects(main.menu_button.get_global_rect()),"Menu stays clear of dog details")
+			check(main.status_paper.visible and main.status_paper.get_global_rect().grow(1).encloses(main.needs_card.get_global_rect()),"Care meters share the dog status panel")
 			var previous: Control
 			for button in main.action_buttons.values():
 				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls form a separated bottom row")
@@ -240,6 +244,12 @@ func run():
 		check(main.body.get_child(0)==fetch and fetch.rounds==2 and fetch.busy and fetch.leg=="out","Rotation keeps the active Fetch throw")
 		in_view(fetch.throw_button,dimensions,"Fetch controls stay reachable after rotation")
 		if dimensions.y>dimensions.x:
+			var runner=main.habitat.puppy
+			var half_stride=runner.pose_height()*runner.widest_travel_ratio*main.habitat.world.scale.x*.5
+			for corner in runner.walk_area:
+				var x=main.habitat.world.to_global(corner).x
+				check(x-half_stride>=0 and x+half_stride<=dimensions.x,"The largest Fetch stride fits at every turn")
+			check(runner.pose_height()*main.habitat.world.scale.y>dimensions.x*.32,"Fetch keeps the dog prominent in portrait")
 			check(not main.back_button.get_global_rect().intersects(main.identity_card.get_global_rect()),"Portrait outing identity clears Back")
 	view.size=Vector2i(720,1558)
 	await settle()

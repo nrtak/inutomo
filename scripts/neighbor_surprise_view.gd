@@ -191,10 +191,10 @@ func arrange() -> void:
 	if visit_mode:
 		var floor_y=panel.position.y-26 if portrait else size.y-safe.bottom-16
 		var top=speaker.get_rect().end.y+30 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+25
-		var height=minf(260 if portrait else 240,maxf(100,floor_y-top))
+		var height=minf(260*PuppyActor.SCENE_ZOOM if portrait else 240,maxf(100,floor_y-top))
 		var factor=maxf(.01,host.habitat.world.scale.x)
 		dog.scale=Vector2.ONE*minf(1.0,height/maxf(1,dog.awake_height()*factor))
-		dog.screen_width_limit=size.x*(.4 if portrait else .23)/(factor*dog.scale.x)
+		dog.screen_width_limit=size.x*(.4*PuppyActor.SCENE_ZOOM if portrait else .23)/(factor*dog.scale.x)
 		dog.fit_screen_width()
 		dog.position=host.habitat.world.to_local(Vector2(size.x*(.27 if portrait else .4),floor_y))
 		dog.target=dog.position
@@ -205,8 +205,8 @@ func arrange() -> void:
 			friend.scale=Vector2.ONE*minf(height/(friend_size.y*factor),size.x*(.4 if portrait else .23)/(friend_size.x*factor))
 			friend.position=host.habitat.world.to_local(Vector2(size.x*(.74 if portrait else .66),floor_y))
 	elif host.habitat.location!="Home":
-		dog.scale=Vector2.ONE*(minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
-		dog.screen_width_limit=size.x*.42/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
+		dog.scale=Vector2.ONE*(PuppyActor.SCENE_ZOOM*minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
+		dog.screen_width_limit=size.x*.42*PuppyActor.SCENE_ZOOM/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
 	if recovered_item.visible:
 		var item_width=minf(size.x*.25,176)
 		recovered_item.size=Vector2.ONE*item_width

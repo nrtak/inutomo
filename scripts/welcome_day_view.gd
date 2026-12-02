@@ -68,7 +68,7 @@ func _ready() -> void:
 	host.habitat.playmate_height = 205
 	host.habitat.show_playmate()
 	var dog = host.habitat.puppy
-	dog.scale = Vector2.ONE * (210.0 / dog.awake_height())
+	dog.scale = Vector2.ONE * (210.0*(PuppyActor.SCENE_ZOOM if host.size.y>host.size.x else 1.0)/dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.puppy.wake_briefly()
 	refresh()
