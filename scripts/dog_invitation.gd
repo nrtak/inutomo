@@ -8,6 +8,8 @@ var home_clock = 0.0
 var last_invitation = ""
 var surprise_shown = false
 var door_guest: TextureButton
+var rain_ball: TextureButton
+var rainy_idle_seconds := 0.0
 
 func _ready() -> void:
 	name = "DogInvitation"
@@ -51,6 +53,20 @@ func _process(delta: float) -> void:
 	var surprise=IslandSurprises.info(Game)
 	surprise_shown=not surprise.is_empty()
 	var info=surprise if surprise_shown else IslandConnections.invitation_info(Game)
+	var rainy_idle = awake and info.is_empty() and not host.return_memory_pending and IslandWeather.current()=="Light rain"
+	if is_instance_valid(rain_ball):
+		if not rainy_idle: rain_ball.queue_free()
+	elif rainy_idle and Game.life.moments.get("rain_ball_day","")<IslandLife.today():
+		var dog = host.habitat.puppy
+		rainy_idle_seconds += delta
+		if dog.ready_for_growth_moment() and dog.expression_time<=0 and not dog.carrying_toy and Game.cooldowns.get("Play",0)<=0:
+			if rainy_idle_seconds>=12:
+				rainy_idle_seconds = 0
+				rain_ball = preload("res://scripts/rain_ball.gd").new()
+				rain_ball.host = host
+				host.habitat.add_child(rain_ball)
+	else:
+		rainy_idle_seconds = 0
 	var at_door=awake and Game.life.surprises.kind=="Visit" and Game.life.surprises.day==IslandLife.today() and not Game.life.surprises.accepted and IslandSurprises.eligible(Game) and host.habitat.puppy.ready_for_growth_moment()
 	if at_door and (not is_instance_valid(door_guest) or door_guest.get_parent()!=host.habitat or door_guest.get_meta("buddy")!=Game.life.surprises.buddy):
 		if is_instance_valid(door_guest): door_guest.queue_free()

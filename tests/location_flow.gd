@@ -72,6 +72,24 @@ func run():
 				var bounds: Rect2=dog.sprite.get_global_transform()*dog.sprite.get_rect()
 				check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(bounds),"Every dog breed fits its location presentation: "+place+" "+breed)
 				for button in hub.primary_actions.get_children()+hub.choices.get_children(): check(not bounds.intersects(button.get_global_rect()),"Location activities stay clear of wide dog breeds: "+place+" "+breed)
+	view.size=Vector2i(720,1558)
+	game.breed="Shiba Inu"
+	var detail_pages = {"Vet Clinic":["Vet Supplies","Life:Health Record","Plans:Vet Clinic"],"Harbor":["Life:Deliveries","Life:Lantern"],"Puppy Club":["Life:Dog Friends","Life:Club Plans"],"Shop":["Shop Goods"]}
+	for asleep in [false,true]:
+		game.resting=asleep
+		for place in detail_pages:
+			main.show_page(place)
+			await settle()
+			var arrival = main.habitat.puppy
+			var feet: Vector2 = arrival.global_position
+			var height: float = arrival.pose_height()*arrival.global_scale.y
+			for detail in detail_pages[place]:
+				main.show_page(detail)
+				await settle()
+				var dog=main.habitat.puppy
+				check(dog.location_portrait and dog.napping==asleep,"%s keeps the visiting dog's awake/resting state" % detail)
+				check(dog.global_position.is_equal_approx(feet) and is_equal_approx(dog.pose_height()*dog.global_scale.y,height),"%s keeps the arrival scale and floor position" % detail)
+	game.resting=false
 	game.breed="Puppy"
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720),Vector2i(720,1558)]:
 		view.size=dimensions

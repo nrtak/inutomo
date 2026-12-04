@@ -261,6 +261,9 @@ func run() -> void:
 		handoff.pressed.emit()
 	await process_frame
 	check(game.coins == delivery_coins + 6 and game.life.delivery.completed == 1 and game.items.Treat == Goods.ITEMS.Treat.limit, "Delivery pays once without overflowing a full Bag")
+	if is_instance_valid(main.resident_overlay):
+		visible_button(main.resident_overlay,"Back to Home").pressed.emit()
+		await process_frame
 	IslandLife.deliver_parcel(game, destination)
 	IslandLife.collect_delivery(game)
 	check(game.coins == delivery_coins + 6 and game.life.delivery.recipient == "", "Daily delivery rewards cannot repeat")
@@ -271,6 +274,27 @@ func run() -> void:
 	check(not IslandLife.valid({"delivery":{"recipient":"Unknown"}}), "Unknown delivery recipients are rejected")
 	main.show_page("Life:Friends")
 	var friend_browser = main.body.get_child(0)
+	var favors_before: Dictionary = game.life.favors.duplicate(true)
+	game.life.favors.clear()
+	IslandLife.favor(game,"Ben")
+	IslandLife.record(game,"Fetch")
+	IslandLife.favor(game,"Owen")
+	friend_browser.render()
+	var reward = visible_button(friend_browser,"Collect reward")
+	var next = visible_button(friend_browser,"Go to Beach")
+	check(reward!=null and next!=null,"Friends shows the reward and the destination as direct actions")
+	if reward and next:
+		check(reward.get_parent().get_parent().get_index()<next.get_parent().get_parent().get_index(),"Ready rewards appear before unfinished favors")
+		next.pressed.emit()
+		await process_frame
+		check(main.page=="Beach","An accepted walking favor opens the Beach")
+		main.show_page("Life:Friends")
+		friend_browser=main.body.get_child(0)
+	game.life.favors.Owen={"day":"2000-01-01","start":0,"claimed":"2000-01-01"}
+	friend_browser.shown_day="2000-01-01"
+	friend_browser._process(0)
+	check(visible_button(friend_browser,"Go to Beach")==null and IslandLife.favor_status(game,"Owen").state=="ask","Yesterday's favor refreshes while Friends stays open")
+	game.life.favors=favors_before
 	for person in IslandLife.PEOPLE:
 		var portrait = {"Kai": Art.KAI, "Nora": Art.NORA, "Ben": Art.BEN, "June": Art.JUNE, "Leah": Art.LEAH, "Owen": Art.OWEN, "Ren": Art.REN}[person]
 		for asking in [false, true]:

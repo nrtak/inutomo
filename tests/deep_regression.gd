@@ -37,7 +37,10 @@ func check_rewards(game: Node):
 		game.life.day = IslandLife.today()
 		game.life.daily.Care = 1
 		game.life.favors.Nora = {"day":IslandLife.today(),"start":0,"claimed":""}
+		var starting_hearts = 19 if balance==999999 else 20
+		game.life.friends.Nora = {"hearts":starting_hearts,"talked":""}
 		var reply = IslandLife.favor(game,"Nora")
+		check(game.life.friends.Nora.hearts==20 and ("friendship grew" in reply)==(starting_hearts<20),"Favor feedback reports friendship growth only when hearts increase")
 		check(game.coins==1000000 and ("1 coin." in reply if balance==999999 else "purse is full" in reply),"Favor feedback reports only coins actually received")
 		reset(game)
 		game.coins = balance

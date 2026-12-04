@@ -27,7 +27,7 @@ func _ready() -> void:
 	render()
 
 func _process(_delta: float) -> void:
-	if mode in ["Playdate", "Deliveries", "Events", "Beach Activities", "Daily", "Dog Friends", "Stories"] and shown_day != IslandLife.today():
+	if mode in ["Playdate", "Deliveries", "Events", "Beach Activities", "Daily", "Dog Friends", "Stories", "Friends"] and shown_day != IslandLife.today():
 		feedback = ""
 		render()
 	if mode == "Events" and shown_event != str(Game.life.daily) + str(Game.life.event_claimed) + str(Game.life.festivals):
@@ -144,7 +144,7 @@ func render() -> void:
 			box.content_margin_bottom = 8
 			tab.add_theme_stylebox_override(state, box)
 		tabs.add_child(tab)
-	var scroll = ScrollContainer.new()
+	var scroll = preload("res://scripts/remembered_list.gd").new() if mode=="Friends" else ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	if mode == "Events":
 		scroll.custom_minimum_size.y = minf(980,host.size.y*.70) if portrait else 400
@@ -177,6 +177,9 @@ func render() -> void:
 		"Photos": photos()
 		"Dog Friends": dog_friends()
 		"Stories": stories()
+	if mode=="Friends":
+		scroll.bookmarks = host.list_bookmarks
+		scroll.open_section("Friends")
 	if mode == "Beach Activities":
 		arrange_beach()
 		content.minimum_size_changed.connect(arrange_beach)
@@ -427,37 +430,49 @@ func deliveries() -> void:
 	content.add_child(next)
 
 func friends() -> void:
-	tile("Dog friends",preload("res://assets/manga/ui/club.svg"),host.request_page.bind("Life:Dog Friends"))
-	tile("Island stories",preload("res://assets/manga/ui/menu_journal.svg"),host.request_page.bind("Life:Stories"),Color("f9d8e2"))
-	content.add_child(UI.label("Little favors, growing friendships", 27, UI.TEAL))
+	var links = HBoxContainer.new()
+	content.add_child(links)
+	links.add_child(UI.icon_button("Dog friends",preload("res://assets/manga/ui/club.svg"),host.request_page.bind("Life:Dog Friends"),Color("c8eddd")))
+	links.add_child(UI.icon_button("Island stories",preload("res://assets/manga/ui/menu_journal.svg"),host.request_page.bind("Life:Stories"),Color("f9d8e2")))
+	content.add_child(UI.label("Neighbors’ favors", 27, UI.TEAL))
 	var residents = {"Kai": Art.KAI, "Nora": Art.NORA, "Ben": Art.BEN, "June": Art.JUNE, "Leah": Art.LEAH, "Owen": Art.OWEN, "Ren": Art.REN}
-	var grid = GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(grid)
+	var groups = {"ready":[], "active":[], "ask":[], "claimed":[]}
 	for person in residents:
-		var box = UI.column(8)
-		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_child(box)
-		var hearts = Game.life.friends.get(person, {}).get("hearts", 0)
-		var portrait_button = UI.picture_button(person + " · " + str(hearts) + " hearts", UI.resident_icon(residents[person]), func():
-			friend_conversation(person, residents[person])
-		)
-		portrait_button.custom_minimum_size.y = 160
-		box.add_child(portrait_button)
 		var status = IslandLife.favor_status(Game, person)
-		box.add_child(UI.hint_label(status.text, 22, UI.TEAL))
-		var favor_button = UI.button(status.button, friend_conversation.bind(person, residents[person], true), Color("f9d8e2"))
-		favor_button.custom_minimum_size.y = 64
-		favor_button.disabled = status.state == "claimed"
-		box.add_child(favor_button)
-		if status.state == "active":
-			var destination: String = {"Care": "Home", "Feed": "Home", "Fetch": "Park", "Walk": "Beach"}[IslandLife.PEOPLE[person]]
-			var go = UI.button("Go to " + destination, host.show_page.bind(destination), Color("c2ecf4"))
-			go.custom_minimum_size.y = 64
-			box.add_child(go)
+		groups[status.state].append({"person":person, "status":status})
+	for group in groups.values():
+		for entry in group:
+			add_favor_row(entry.person, residents[entry.person], entry.status)
+
+func add_favor_row(person: String, portrait: Texture2D, status: Dictionary) -> void:
+	var row = HBoxContainer.new()
+	row.name = person
+	row.add_theme_constant_override("separation",16)
+	content.add_child(row)
+	var hearts: int = Game.life.friends.get(person, {}).get("hearts", 0)
+	var contact = UI.picture_button(person, UI.resident_icon(portrait), friend_conversation.bind(person,portrait))
+	contact.custom_minimum_size = Vector2(136,158)
+	contact.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	contact.tooltip_text = "Talk to " + person
+	contact.accessibility_name = contact.tooltip_text
+	row.add_child(contact)
+	var details = UI.column(4)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(details)
+	var activity: Dictionary = IslandLife.FAVOR_ACTIONS[IslandLife.PEOPLE[person]]
+	details.add_child(UI.label(IslandLife.FAVOR_TITLES[person],25))
+	details.add_child(UI.label(str(activity.place) + " · %d %s" % [hearts,"heart" if hearts==1 else "hearts"],22,Color("35645e")))
+	var action = func():
+		content.get_parent().selected_row = person
+		if status.state=="active": host.visit_for_favor(activity.place)
+		else: friend_conversation(person,portrait,true)
+	var button = UI.button(status.button,action, Color("c8eddd") if status.state=="ready" else Color("fff0d2"))
+	button.custom_minimum_size.y = 86
+	button.disabled = status.state=="claimed"
+	details.add_child(button)
 
 func friend_conversation(person: String, portrait: Texture2D, asking_favor: bool = false) -> void:
+	content.get_parent().selected_row = person
 	IslandLife.talk(Game, person)
 	var reply = IslandLife.favor(Game, person) if asking_favor else IslandActivities.greeting(Game, person, "Lovely to see you and " + Game.puppy_name + "! Shall we make another little island memory?")
 	render()
@@ -771,7 +786,8 @@ func beach_activities() -> void:
 		content.add_child(UI.hint_label("Kai's gentle beach games. Each earns 4 coins once a day.", 23))
 		for kind in IslandActivities.BEACH_GAMES:
 			var done = kind in Game.life.beach.done
-			tile(kind + (" · Done today" if done else ""), load("res://assets/manga/ui/" + {"Shells":"shell", "Cleanup":"menu_bag", "Sand Fetch":"play"}[kind] + ".svg"), choose_beach.bind(kind))
+			var activity_name: String = {"Shells":"Find shells","Cleanup":"Beach cleanup","Sand Fetch":"Sand fetch"}[kind]
+			tile(activity_name + (" · Done today" if done else ""), load("res://assets/manga/ui/" + {"Shells":"shell", "Cleanup":"menu_bag", "Sand Fetch":"play"}[kind] + ".svg"), choose_beach.bind(kind))
 	else:
 		if not feedback.is_empty():
 			content.add_child(UI.hint_label(feedback, 23, UI.TEAL))

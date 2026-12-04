@@ -2,6 +2,15 @@ class_name IslandConnections
 extends RefCounted
 
 const INVITATIONS = ["Toy", "Cuddle", "Explore"]
+const RECENT_LINES = {
+	"Kai":{"Walk":"Back from patrol? Those sandy paws give you away."},
+	"Ben":{"Fetch":"Look at %s watching my hand. Still hoping for one more throw?"},
+	"Leah":{"Groom":"There's that freshly brushed coat! Looking good, %s.", "Care":"Look how neatly that fur lies. You've been taking good care of %s."},
+	"Ren":{"Care":"You got the tangles out! Come sit by me, %s."},
+	"Nora":{"Care":"All brushed and ready for club day, %s!"},
+	"June":{"Feed":"A full tummy and a happy face. That meal hit the spot, %s."},
+	"Owen":{"Walk":"Look at those sandy paws! How was the shoreline?"}
+}
 const MYSTERY = [
 	{"place":"Puppy Club", "person":"Nora", "title":"The missing welcome star", "button":"Nora's missing star", "hint":"The wooden star above our Club door is missing. A pink ribbon blew toward the Park. Shall we look together?", "icon":"heart", "spot":-1},
 	{"place":"Park", "person":"Ben", "title":"A ribbon on the breeze", "button":"Follow the ribbon", "hint":"Look near the bench. A pink ribbon caught on the sunny path.", "icon":"welcome_ribbon", "spot":2},
@@ -11,10 +20,14 @@ const MYSTERY = [
 ]
 
 static func fresh() -> Dictionary:
-	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "mystery_origin":"Home", "memory_breed":"", "memory_name":"", "arrivals":{}}
+	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "mystery_origin":"Home", "memory_breed":"", "memory_name":"", "arrivals":{}, "recent_greetings":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	var recent = data.get("recent_greetings",{})
+	if not recent is Dictionary: return false
+	for person in recent:
+		if person not in RECENT_LINES or recent[person] not in RECENT_LINES[person]: return false
 	if not IslandLife.valid_event_origin(data.get("mystery_origin","Home")): return false
 	for pair in [["shared",100000],["offers",3],["joined",10000],["mystery",5]]:
 		if not IslandAdventure.integer(data.get(pair[0],0),pair[1]): return false
@@ -148,6 +161,15 @@ static func arrive(game: Node, person: String) -> void:
 	var arrivals: Dictionary = game.life.connections.arrivals
 	arrivals[person] = mini(10000,int(arrivals.get(person,0))+1)
 	game.save_game()
+
+static func take_recent_greeting(game: Node, person: String) -> String:
+	var recent: Dictionary = game.life.connections.recent_greetings
+	if game.life.day != IslandLife.today() or not recent.has(person) or PuppyHealth.unwell(game):
+		return ""
+	var line: String = RECENT_LINES[person][recent[person]]
+	recent.erase(person)
+	game.save_game()
+	return line.replace("%s",game.puppy_name)
 
 static func greeting(game: Node, person: String, fallback: String) -> String:
 	var visits: int = game.life.connections.arrivals.get(person,0)

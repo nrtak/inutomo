@@ -74,6 +74,9 @@ var home_headroom = 300.0
 var pending_decor_action = ""
 var arriving_at_decor = false
 var settling_for_rest = false
+var curl_elapsed := 0.0
+const CURL_DURATION := 1.05
+const FIRST_BITE := 0.65
 var reaction_above_head = false
 var illustrated_pose = ""
 var illustrated_width = 0.0
@@ -298,7 +301,7 @@ func show_reaction_pose(pose: String) -> void:
 
 func show_meal_reaction() -> void:
 	var elapsed = reaction_duration-reaction_time
-	var eating = elapsed>=0.65 and reaction_time>=0.45
+	var eating = elapsed>=FIRST_BITE and reaction_time>=0.45
 	show_reaction_pose("Sniff" if eating else ("Greet" if elapsed<0.65 else "Tilt"))
 	if home_interactions and reaction_time>=0.45 and Game.life.bowl:
 		sprite.flip_h = bowl_bounds().get_center().x<position.x
@@ -311,6 +314,9 @@ func show_meal_reaction() -> void:
 
 func bowl_bounds() -> Rect2:
 	return feeding_barrier if feeding_barrier.has_area() else IslandLife.bowl_barrier(Game)
+
+func waiting_for_bite() -> bool:
+	return pending_decor_action=="Feed" or (reaction_kind=="Feed" and reaction_time>0 and reaction_duration-reaction_time<FIRST_BITE)
 
 func meal_approach() -> Vector2:
 	var bowl = bowl_bounds()
@@ -537,8 +543,20 @@ func _animate(delta: float) -> void:
 	if command_delay > 0:
 		command_delay = maxf(0, command_delay-delta)
 		return
-	if settling_for_rest and (not Game.resting or position.distance_to(target) < 1):
-		settling_for_rest = false
+	if settling_for_rest:
+		if not Game.resting:
+			settling_for_rest = false
+		elif position.distance_to(target)<1:
+			move_speed = 0
+			motion_velocity = Vector2.ZERO
+			curl_elapsed += delta
+			if not Game.reduce_motion and curl_elapsed<CURL_DURATION:
+				if curl_elapsed<0.72:
+					draw_trick_frame("Spin",mini(2,int(curl_elapsed/0.24)))
+				else:
+					show_reaction_pose("Bow")
+				return
+			settling_for_rest = false
 	if not pending_decor_action.is_empty() and position.distance_to(target) < 2:
 		var action = pending_decor_action
 		pending_decor_action = ""
@@ -902,12 +920,12 @@ func react_to_care(kind: String) -> void:
 			elif Game.life.bowl and sleep_overlaps_bowl():
 				rest_point = beside_bowl()
 			target = WalkArea.nearest(walk_area,rest_point)
-			settling_for_rest = position.distance_to(target) > 1
-			if settling_for_rest:
-				wake_briefly()
-				reaction_time = 0
-				decision = 20
-				return
+			curl_elapsed = 0
+			settling_for_rest = true
+			wake_briefly()
+			reaction_time = 0
+			decision = 20
+			return
 	sleepy_reaction = kind in ["Pet", "Treat"] and ((Game.is_puppy() and napping) or Game.resting)
 	if not sleepy_reaction:
 		wake_briefly()
@@ -1002,17 +1020,19 @@ func begin_toy_visit() -> bool:
 	return true
 
 func show_trick_pose() -> void:
-	var frames = Art.trick_frames(Game.breed,trick_command,outfit_equipped())
-	if frames.is_empty():
-		trick_command = ""
-		return
-	# Preserve the dog's outfit and size while showing actual new limb poses.
-	set_pose(false)
 	var phase = trick_elapsed / 3.2
 	var order = [0,1,2,1,0] if trick_command == "Paw" else ([0,1,2,0] if trick_command == "Spin" else [0,1,2])
 	var index: int = order[mini(order.size()-1,int(phase*order.size()))]
 	if Game.reduce_motion:
 		index = 1
+	draw_trick_frame(trick_command,index)
+
+func draw_trick_frame(command: String,index: int) -> void:
+	var frames = Art.trick_frames(Game.breed,command,outfit_equipped())
+	if frames.is_empty():
+		set_pose(false)
+		return
+	set_pose(false)
 	if sprite.material == null:
 		sprite.material = sleep_material
 	sprite.texture = Art.trick_sheet(Game.breed,outfit_equipped())

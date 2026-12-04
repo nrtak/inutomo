@@ -101,6 +101,8 @@ static func daily_card(game: Node) -> Array:
  return [{"focus":"Feed", "title":"Feed your puppy", "place":"Home", "icon":"feed", "done":game.life.daily.get("Feed",0)>0}, {"focus":"", "title":"Enjoy an island outing", "place":"Beach", "icon":"island", "done":game.life.daily.get("Walk",0)+game.life.daily.get("Fetch",0)+game.life.daily.get("Discovery",0)>0 or (game.life.beach.day == IslandLife.today() and not game.life.beach.done.is_empty())}, {"focus":"", "title":"Start a puppy playdate", "place":"Life:Playdate", "icon":"heart", "done":game.life.playdate.claimed >= IslandLife.today()}]
 
 static func greeting(game: Node, person: String, fallback: String) -> String:
+ var recent = IslandConnections.take_recent_greeting(game,person)
+ if not recent.is_empty(): return recent
  var name: String = game.puppy_name
  if person == "Leah" and not PuppyHealth.unwell(game) and not game.health.history.is_empty() and game.health.history[0].event == "Recovered":
   return name + " has recovered nicely. Keep enjoying meals, gentle care and rest. Your Health history keeps the record."

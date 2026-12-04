@@ -201,6 +201,7 @@ func material_for(location: String) -> ShaderMaterial:
 		local.set_shader_parameter("island_land_mask",location == "Island")
 		local.set_shader_parameter("water_shimmer",0.0)
 		local.set_shader_parameter("indoor",location in WeatherLayer.INDOOR)
+		local.set_shader_parameter("open_terrace",location == "Home Portrait")
 		var window: Rect2=WeatherLayer.WINDOWS.get(location,Rect2(0,0,1,1))
 		local.set_shader_parameter("weather_window",Vector4(window.position.x,window.position.y,window.size.x,window.size.y))
 		local.set_shader_parameter("sky_height",SKY_HEIGHTS.get(location,0.35))

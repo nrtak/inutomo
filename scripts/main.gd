@@ -24,6 +24,8 @@ var photo_moment: WeakRef
 var photo_was_processing = true
 var back_button: Button
 var page_history: Array[String] = []
+var list_bookmarks: Dictionary = {}
+var favor_return_place := ""
 var returning_to_page = false
 var home_button: Button
 var island_button: Button
@@ -220,27 +222,28 @@ func _ready() -> void:
 		line.add_theme_constant_override("separation",6)
 		col.add_child(line)
 		var icon = UI.button("", show_need_tip.bind(key), Color("fff0cf"))
+		col.set_meta("tip_button",icon)
 		icon.icon = UI.care_icon(key)
 		icon.expand_icon = true
 		icon.add_theme_constant_override("icon_max_width", 30)
 		icon.custom_minimum_size = Vector2(44, 44)
 		for state in ["normal", "hover", "pressed", "disabled"]:
 			icon.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		icon.tooltip_text = key
+		icon.tooltip_text = Game.need_label(key)
 		line.add_child(icon)
-		var need_name = UI.label(key, 18)
+		var need_name = UI.label(Game.need_label(key), 18)
 		need_name.name = "Caption"
 		need_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		need_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 		line.add_child(need_name)
-		meter_labels[key] = UI.label(key, 20)
+		meter_labels[key] = UI.label("", 20)
 		meter_labels[key].autowrap_mode = TextServer.AUTOWRAP_OFF
 		meter_labels[key].custom_minimum_size.x = 40
 		meter_labels[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		line.add_child(meter_labels[key])
 		var bar = ProgressBar.new()
 		bar.custom_minimum_size = Vector2(166, 10)
-		bar.tooltip_text = key
+		bar.tooltip_text = Game.need_label(key)
 		bar.show_percentage = false
 		var bg = UI.style(Color("dfcfb8"), 6)
 		bg.set_border_width_all(0)
@@ -255,6 +258,8 @@ func _ready() -> void:
 		bar.add_theme_stylebox_override("fill", fill)
 		col.add_child(bar)
 		meters[key] = bar
+	# Match the order of the care buttons, including Care before Rest.
+	need_col.move_child(meters["Cleanliness"].get_parent(), 2)
 	var menu_gap = Control.new()
 	menu_gap.custom_minimum_size.x = 20
 	header.add_child(menu_gap)
@@ -348,6 +353,7 @@ func arrange_screen() -> void:
 	var safe = UI.safe_insets(20)
 	for edge in safe: hud.add_theme_constant_override("margin_"+edge,safe[edge])
 	var portrait = size.y>size.x
+	var home_care_row = portrait and page == "Home"
 	arrange_header_space()
 	if page.begins_with("Festival:") and not event_finished:
 		back_button.text="‹ Festivals" if portrait else "‹ Back to Festivals"
@@ -362,17 +368,29 @@ func arrange_screen() -> void:
 	status_paper.visible = portrait and identity_card.visible
 	for card in [identity_card,needs_card]:
 		var paper = card.get_theme_stylebox("panel") as StyleBoxFlat
-		paper.draw_center = not status_paper.visible
-		paper.set_border_width_all(0 if status_paper.visible else 2)
-		paper.content_margin_top = 0 if status_paper.visible and card==needs_card else 14
-	var inline_needs = portrait and available.x>=560
+		var shared_paper = status_paper.visible and not (home_care_row and card == needs_card)
+		paper.draw_center = not shared_paper
+		paper.set_border_width_all(0 if shared_paper else 2)
+		paper.content_margin_top = 0 if shared_paper and card==needs_card else 14
+	var inline_needs = home_care_row or (portrait and available.x>=560)
 	needs_card.get_child(0).columns = 4 if inline_needs else 2
 	for key in meters:
 		var col = meters[key].get_parent()
 		var line = meter_labels[key].get_parent()
 		var caption = col.get_node("Caption") if col.has_node("Caption") else line.get_node("Caption")
+		var tip: Button = col.get_meta("tip_button")
+		var tip_parent = col if home_care_row else line
+		if tip.get_parent()!=tip_parent:
+			tip.reparent(tip_parent)
+			tip_parent.move_child(tip,0)
+		tip.icon = null if home_care_row else UI.care_icon(key)
+		tip.text = Game.need_label(key) if home_care_row else ""
+		tip.accessibility_name = Game.need_label(key)+" details"
+		tip.add_theme_font_size_override("font_size",24)
+		caption.visible = not home_care_row
+		meter_labels[key].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if home_care_row else HORIZONTAL_ALIGNMENT_RIGHT
 		caption.add_theme_font_size_override("font_size",21 if inline_needs and available.x>=640 else 18)
-		meter_labels[key].add_theme_font_size_override("font_size",23 if inline_needs else 20)
+		meter_labels[key].add_theme_font_size_override("font_size",27 if home_care_row else (23 if inline_needs else 20))
 		var target = col if inline_needs else line
 		if caption.get_parent()!=target:
 			caption.reparent(target)
@@ -383,7 +401,7 @@ func arrange_screen() -> void:
 		header.add_theme_constant_override("separation",10)
 		page_label.clip_text = true
 		page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		identity_card.position = Vector2(0,0 if page=="Home" else 84)
+		identity_card.position = Vector2(0,0 if page=="Home" and not back_button.visible else 84)
 		var width = available.x-(menu_button.get_combined_minimum_size().x+8 if page=="Home" else 0)
 		identity_card.custom_minimum_size.x = width
 		identity_card.size = Vector2(width,identity_card.get_combined_minimum_size().y)
@@ -395,6 +413,10 @@ func arrange_screen() -> void:
 		travel.vertical = false
 		travel.add_theme_constant_override("separation",10)
 		travel.position = Vector2(0,available.y-238)
+		if home_care_row:
+			status_paper.size = Vector2(available.x,maxf(72,identity_card.size.y))
+			travel.position.y = status_paper.position.y + status_paper.size.y + 10
+			needs_card.position.y = available.y - 124 - needs_card.size.y
 		travel.size = Vector2(available.x,80)
 		for button in travel.get_children():
 			button.custom_minimum_size.x = (available.x-10)/2
@@ -459,6 +481,8 @@ func offer_favorite_trick(delta: float) -> void:
 	show_feedback(Game.puppy_name+" remembers "+command+"!")
 
 func _process(delta: float) -> void:
+	if page=="Home" and is_instance_valid(habitat):
+		update_home_care_feedback()
 	offer_favorite_trick(delta)
 	if page=="Home" and Game.intro_seen and not Game.home_greeted and Game.paused_at<=0 and Game.is_processing() and not has_open_overlay():
 		greet_at_home()
@@ -622,9 +646,11 @@ func _update_needs() -> void:
 	if gained > 0 and is_inside_tree():
 		show_coin_reward(gained)
 	for key in meters:
+		if key=="Hunger" and page=="Home" and is_instance_valid(habitat):
+			continue
 		meters[key].value = Game.needs[key]
 		meter_labels[key].text = str(int(Game.needs[key]))
-		meter_labels[key].tooltip_text = "%s: %d" % [key, int(Game.needs[key])]
+		meter_labels[key].tooltip_text = "%s: %d" % [Game.need_label(key), int(Game.needs[key])]
 	name_label.text = Game.puppy_name
 	age_label.text = Game.growth_stage()
 	age_label.add_theme_font_size_override("font_size",20 if age_label.text.length()>14 else 24)
@@ -633,7 +659,20 @@ func _update_needs() -> void:
 	var travel = hud.find_child("TravelNavigation", true, false)
 	if is_instance_valid(travel) and size.x>=size.y:
 		travel.position.y = 196 if health_badge.visible else 156
-	UI.button_caption(rest_button, "Wake" if Game.resting else "Rest")
+	update_home_care_feedback()
+
+func update_home_care_feedback() -> void:
+	var resting_caption = "Wake" if Game.resting else "Rest"
+	if page=="Home" and is_instance_valid(habitat) and is_instance_valid(habitat.puppy):
+		var dog = habitat.puppy
+		if Game.resting and dog.settling_for_rest:
+			resting_caption = "Settling…"
+		if not dog.waiting_for_bite() and meter_labels.Hunger.text!=str(int(Game.needs.Hunger)):
+			meters.Hunger.value = Game.needs.Hunger
+			meter_labels.Hunger.text = str(int(Game.needs.Hunger))
+			meter_labels.Hunger.tooltip_text = "Fullness: %d" % int(Game.needs.Hunger)
+	if rest_button.get_meta("caption").text != resting_caption:
+		UI.button_caption(rest_button,resting_caption)
 
 func clear_body() -> void:
 	habitat = null
@@ -668,7 +707,7 @@ func update_navigation() -> void:
 	bag_button.visible = false
 	island_button.visible = page == "Home"
 	home_button.visible = false
-	back_button.visible = page != "Home"
+	back_button.visible = page != "Home" or back_target()=="Life:Friends"
 	back_button.text = "‹ Back to Lighthouse" if page == "Lighthouse Room" else ("‹ Back to Park" if page == "Scent Trail" else ("‹ Back to Island" if page in LOCATION_PAGES else ("‹ Back to Beach" if page == "Life:Beach Activities" else "‹ Back")))
 	back_button.custom_minimum_size = Vector2(220 if page == "Lighthouse Room" else (190 if page in LOCATION_PAGES or page == "Life:Beach Activities" else 112), 68)
 	page_label.visible = page != "Home" and page not in ["Fetch", "Walk"]
@@ -718,10 +757,12 @@ func set_scenery(location: String) -> void:
 	habitat = preload("res://scenes/home.tscn").instantiate()
 	habitat.location = location
 	habitat.scene_page = page
-	habitat.location_presentation = page in LOCATION_PAGES or page == "Life:Beach Activities"
-	habitat.indoor_page = page.begins_with("Plans:") or page in ["Shop Goods","Vet Supplies","Life:Club Plans","Life:Health Record","Life:Dog Friends","Life:Friends","Life:Stories","Life:Events"]
+	habitat.indoor_page = page.begins_with("Plans:") or page in ["Shop Goods","Vet Supplies","Life:Club Plans","Life:Health Record","Life:Dog Friends","Life:Friends","Life:Stories","Life:Events","Life:Deliveries","Life:Lantern"]
+	habitat.location_presentation = habitat.indoor_page or page in LOCATION_PAGES or page == "Life:Beach Activities"
 	habitat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_host.add_child(habitat)
+	if habitat.indoor_page:
+		habitat.present_location_dog()
 	if page in ["Harbor","Park","Puppy Club","Beach"]:
 		var keepsakes=load("res://scripts/festival_decor.gd").new()
 		keepsakes.place=page
@@ -779,7 +820,7 @@ func show_page(dest: String) -> void:
 		# A featured event can also be entered directly from the Club.
 		if not page_history.is_empty() and page_history.back()==dest:
 			page_history.pop_back()
-	elif dest == "Home":
+	elif dest == "Home" and favor_return_place!="Home":
 		page_history.clear()
 	elif not returning_to_page and page != dest:
 		page_history.append(activity_origin if page in ["Fetch", "Walk"] else page)
@@ -790,6 +831,8 @@ func show_page(dest: String) -> void:
 	elif not (leaving_festival or page.begins_with("Plans:") or page.begins_with("Moment:") or page in ["Life:Club Plans","Life:Events","Life:Welcome Day","Life:Training","Life:Dog Friends","Life:Beach Activities"]):
 		event_origin = "Home"
 	event_finished = false
+	if dest!=favor_return_place and dest not in ["Fetch","Walk"]:
+		favor_return_place = ""
 	page = dest
 	if dest in Art.BACKGROUNDS:
 		current_place = "Lighthouse" if dest == "Lighthouse Room" else dest
@@ -908,6 +951,8 @@ func set_event_finished(done: bool) -> void:
 
 func back_target() -> String:
 	if event_finished: return event_origin
+	if page==favor_return_place and not favor_return_place.is_empty():
+		return "Life:Friends"
 	if page=="Surprise": return IslandSurprises.place(Game)
 	if page.begins_with("Plans:"): return page.get_slice(":",1)
 	if page=="Life:Club Plans": return "Puppy Club"
@@ -925,6 +970,13 @@ func back_target() -> String:
 	return {"Life:Training":"Park","Life:Playdate":"Puppy Club","Life:Deliveries":"Harbor","Life:Health Record":"Vet Clinic","Vet Supplies":"Vet Clinic","Shop Goods":"Shop"}.get(page,"Home")
 
 func go_back() -> void:
+	if page==favor_return_place and not event_finished and not favor_return_place.is_empty():
+		while not page_history.is_empty():
+			if page_history.pop_back()=="Life:Friends": break
+		returning_to_page = true
+		show_page("Life:Friends")
+		returning_to_page = false
+		return
 	if event_finished:
 		request_page(event_origin)
 		return
@@ -1670,7 +1722,7 @@ func show_need_tip(key: String) -> void:
 	var content = UI.column(16)
 	content.custom_minimum_size.x = 580
 	panel.add_child(content)
-	content.add_child(UI.label(key, 32, UI.TEAL))
+	content.add_child(UI.label(Game.need_label(key), 32, UI.TEAL))
 	content.add_child(UI.hint_label(tips[key], 27))
 	content.add_child(UI.label("Fuller bars mean your puppy feels better.", 23))
 	content.add_child(UI.button("Got it", func():
@@ -1722,6 +1774,10 @@ func open_beach_activity(kind: String) -> void:
 func browse_shop(category: String = "Food") -> void:
 	shop_shelf = category
 	show_page("Shop Goods")
+
+func visit_for_favor(place: String) -> void:
+	favor_return_place = place
+	show_page(place)
 
 func daily_shortcut(idea: Dictionary) -> void:
 	request_page(idea.place)

@@ -90,7 +90,12 @@ func run():
 			for detail in [main.age_label,main.days_label]:
 				check(abs(detail.get_global_rect().get_center().y-main.name_label.get_global_rect().get_center().y)<=1,"Name, growth and day share one row")
 			check(not main.identity_card.get_global_rect().intersects(main.menu_button.get_global_rect()),"Menu stays clear of dog details")
-			check(main.status_paper.visible and main.status_paper.get_global_rect().grow(1).encloses(main.needs_card.get_global_rect()),"Care meters share the dog status panel")
+			var care_pairs = {"Feed":"Hunger","Play":"Happiness","Care":"Cleanliness","Rest":"Energy"}
+			for action in care_pairs:
+				var meter_rect: Rect2 = main.meters[care_pairs[action]].get_global_rect()
+				var button_rect: Rect2 = main.action_buttons[action].get_global_rect()
+				check(absf(meter_rect.get_center().x-button_rect.get_center().x)<20,"Care meter aligns with "+action)
+				check(button_rect.position.y>=meter_rect.end.y and button_rect.position.y-meter_rect.end.y<44,"Care meter sits immediately above "+action)
 			var previous: Control
 			for button in main.action_buttons.values():
 				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls form a separated bottom row")

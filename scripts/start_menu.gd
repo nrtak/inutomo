@@ -114,7 +114,7 @@ func show_guide() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
 	content.add_child(UI.label("Your first little adventure", 34, UI.TEAL))
-	content.add_child(UI.hint_label(Game.personalize("HOME\nFeed, Play, Care and Rest keep Mochi's four needs happy. Higher bars mean better care, including the Hunger bar."), 25))
+	content.add_child(UI.hint_label(Game.personalize("HOME\nFeed, Play, Care and Rest keep Mochi's four needs happy. Feed raises Fullness. A higher bar means Mochi is more comfortable."), 25))
 	content.add_child(UI.hint_label("ISLAND\nTap a location to go there. Start Fetch at the Park or a Walk at the Beach. Outings need 15 Energy and an awake puppy. Completed steps save if you take a break.", 25))
 	content.add_child(UI.hint_label("BAG & SHOP\nBrowse Food, Toys, Care, Comfort and Accessories. Give food and treats from your Bag. Choose beds and toys in Decor, and bandanas in Wardrobe. Owned care benefits apply automatically. Normal care stays free.", 25))
 	content.add_child(UI.hint_label("GROWTH\nAdulthood takes 40 care moments and 60 minutes together. When your dog is ready, Nora celebrates on your first visit of a new day.", 25))

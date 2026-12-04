@@ -38,6 +38,18 @@ func run() -> void:
 	var legacy = IslandLife.fresh()
 	legacy.erase("connections")
 	check(IslandLife.valid(legacy) and IslandLife.normalized(legacy).connections==IslandConnections.fresh(),"Older progress migrates to an empty bond and mystery without losing anything")
+	game.coins=11
+	game.clinic_groom()
+	check(IslandConnections.take_recent_greeting(game,"Leah").is_empty(),"An unpaid groom leaves no greeting")
+	game.coins=12
+	game.clinic_groom()
+	game.load_game()
+	var groom_line = IslandConnections.take_recent_greeting(game,"Leah")
+	check(game.puppy_name in groom_line and "brushed" in groom_line,"Leah recognizes a successful groom after reloading")
+	check(IslandConnections.take_recent_greeting(game,"Leah").is_empty(),"The grooming greeting plays once")
+	IslandLife.record(game,"Walk")
+	game.life.day="2000-01-01"
+	check(IslandConnections.take_recent_greeting(game,"Kai").is_empty(),"Yesterday's walk does not trigger a fresh greeting")
 	for bad in [{"shared":INF},{"mystery":6},{"offers":4},{"invitation":"Pet"},{"arrivals":{"Unknown":1}},{"arrivals":{"Nora":-1}},{"mystery":5},{"offer_day":23},{"offers":1}]:
 		check(not IslandConnections.valid(bad),"Malformed connection state is rejected")
 	check(not IslandConnections.offer(game,true),"A new dog cannot reminisce about an outing it never played")

@@ -45,12 +45,6 @@ func _draw() -> void:
  var bounds = Rect2(origin+area.position*drawn,area.size*drawn).intersection(Rect2(Vector2.ZERO,background.size))
  if not bounds.has_area():
   return
- # Slow passing light, never a moving camera or an opaque dark overlay.
- if weather in ["Passing clouds","Light rain"] and location not in INDOOR:
-  var phase = fposmod(clock/95.0,1.0) if not game.reduce_motion else 0.5
-  var night=1.0-smoothstep(0.35,0.85,float(lighting.material.get_shader_parameter("exposure")))
-  var alpha = sin(phase*PI)*0.035*(1.0-night*0.7)
-  draw_rect(bounds,Color(0.62,0.73,0.83,alpha))
  if rain_strength<=0:
   return
  var unit = maxf(0.6,drawn.x/1280.0)
@@ -59,7 +53,9 @@ func _draw() -> void:
   # A still rain indication keeps the setting legible without drifting streaks.
   for i in 10:
    var p = bounds.position+Vector2((i+0.5)/10.0,0.25+float(i%3)*0.2)*bounds.size
-   draw_line(p,p+Vector2(2,7)*unit,Color(0.76,0.9,0.96,0.3*rain_strength*visibility),unit,true)
+   var end = p+Vector2(2,7)*unit
+   if bounds.has_point(end):
+    draw_line(p,end,Color(0.76,0.9,0.96,0.3*rain_strength*visibility),unit,true)
   return
  for i in 52:
   var phase = fposmod(clock*0.22+float(i)*0.618,1.0)

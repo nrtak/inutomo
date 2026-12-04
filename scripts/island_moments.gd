@@ -5,10 +5,12 @@ const PLACES = {"Home":"Home", "Recall":"Park", "Beach":"Beach", "Cottage":"Keep
 const TITLES = {"Home":"Little moments together", "Recall":"Learning with Ben", "Beach":"A discovery with friends", "Cottage":"A little help for Ren", "Lighthouse":"A light for everyone"}
 
 static func fresh() -> Dictionary:
-	return {"home":0, "recall":0, "shell":false, "shell_day":0, "shell_place":"", "shell_on_display":false, "glass":false, "gathered":false}
+	return {"home":0, "rain_ball_day":"", "recall":0, "shell":false, "shell_day":0, "shell_place":"", "shell_on_display":false, "glass":false, "gathered":false}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary:
+		return false
+	if not IslandAdventure.date(data.get("rain_ball_day","")):
 		return false
 	for key in ["home", "recall"]:
 		if not IslandAdventure.integer(data.get(key, 0), 1000):

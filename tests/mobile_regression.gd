@@ -172,7 +172,7 @@ func run() -> void:
   var label_texts = []
   for label in main.needs_card.find_children("*", "Label", true, false):
    label_texts.append(label.text)
-  for need in ["Hunger", "Happiness", "Energy", "Cleanliness"]:
+  for need in ["Fullness", "Happiness", "Energy", "Cleanliness"]:
    check(need in label_texts, "Each need has a beginner-readable name")
   check(not main.island_button.get_global_rect().intersects(main.menu_button.get_global_rect()), "Travel and menu occupy separate areas")
   check(not main.camera_button.visible, "Photo does not clutter the Home header")

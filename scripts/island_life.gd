@@ -2,6 +2,13 @@ class_name IslandLife
 extends RefCounted
 
 const PEOPLE = {"Kai": "Walk","Ren": "Care","Nora": "Care", "Ben": "Fetch", "June": "Feed", "Leah": "Care", "Owen": "Walk"}
+const FAVOR_TITLES = {"Kai":"Beach patrol", "Ren":"Brush out the tangles", "Nora":"A brush for club day", "Ben":"Fetch practice", "June":"Mealtime helper", "Leah":"Coat care", "Owen":"Shoreline stroll"}
+const FAVOR_ACTIONS = {
+	"Walk":{"place":"Beach", "instruction":"Finish a walk from the Beach."},
+	"Care":{"place":"Home", "instruction":"Give your dog a brush using Care at Home."},
+	"Fetch":{"place":"Park", "instruction":"Finish a game of Fetch at the Park."},
+	"Feed":{"place":"Home", "instruction":"Feed your dog a meal at Home."}
+}
 const COMMANDS = ["Sit", "Stay", "Come", "Paw", "Spin", "Bow", "Roll Over"]
 const KEEPSAKES = ["Heart leaf", "Pearl shell", "Sea glass"]
 const KEEPSAKE_ICONS = ["leaf", "shell", "sea_glass"]
@@ -47,11 +54,20 @@ static func refresh_day(game: Node) -> void:
 	if game.life.day != today():
 		game.life.day = today()
 		game.life.daily = {}
+		game.life.connections.recent_greetings.clear()
 
 static func record(game: Node, action: String) -> void:
 	IslandAdventure.record_task(game,action)
 	refresh_day(game)
-	game.life.daily[action] = mini(1000, int(game.life.daily.get(action, 0)) + 1)
+	var before: int = game.life.daily.get(action, 0)
+	game.life.daily[action] = mini(1000, before + 1)
+	var recent: Dictionary = game.life.connections.recent_greetings
+	if action == "Fetch": recent.Ben = action
+	if action == "Walk": recent.Kai = action
+	for person in game.life.favors:
+		var task: Dictionary = game.life.favors[person]
+		if PEOPLE[person]==action and task.day==game.life.day and task.start==before and before<1000:
+			recent[person] = action
 
 static func talk(game: Node, person: String) -> void:
 	if not PEOPLE.has(person):
@@ -71,16 +87,18 @@ static func favor(game: Node, person: String) -> String:
 	var task: Dictionary = game.life.favors.get(person, {})
 	if task.get("claimed", "") >= today():
 		return "Thank you! Come back another day."
+	var instruction: String = FAVOR_ACTIONS[PEOPLE[person]].instruction
 	if task.get("day", "") != today():
 		task = {"day": today(), "start": game.life.daily.get(PEOPLE[person], 0), "claimed": task.get("claimed", "")}
 		game.life.favors[person] = task
 		game.save_game()
-		return "A little favor: finish " + PEOPLE[person] + " together, then check back here."
+		return instruction + " Then find me in Friends for your thank-you."
 	if int(game.life.daily.get(PEOPLE[person], 0)) <= int(task.start):
-		return "Finish " + PEOPLE[person] + " together, then return for your thank-you."
+		return instruction + " I'll have a thank-you waiting."
 	task.claimed = today()
 	game.life.favors[person] = task
 	var friend: Dictionary = game.life.friends.get(person, {"hearts": 0, "talked": ""})
+	var previous_hearts: int = friend.hearts
 	friend.hearts = mini(20, friend.hearts + 2)
 	game.life.friends[person] = friend
 	var earned = mini(8,1000000-game.coins)
@@ -88,7 +106,8 @@ static func favor(game: Node, person: String) -> String:
 	game.remember("Helped " + person + " with a little favor.")
 	game.changed.emit()
 	game.save_game()
-	return person + " says thank you! " + coin_reward_text(earned) + " Your friendship grew."
+	var thanks = person + " says thank you! " + coin_reward_text(earned)
+	return thanks + " Your friendship grew." if friend.hearts > previous_hearts else thanks
 
 static func coin_reward_text(earned: int) -> String:
 	return "You earned %d %s." % [earned,"coin" if earned==1 else "coins"] if earned>0 else "Your coin purse is full."
@@ -97,11 +116,11 @@ static func favor_status(game: Node, person: String) -> Dictionary:
 	refresh_day(game)
 	var task: Dictionary = game.life.favors.get(person, {})
 	if task.get("claimed", "") >= today():
-		return {"state": "claimed", "text": "Thank-you collected today.", "button": "Done today"}
+		return {"state": "claimed", "button": "Done today"}
 	if task.get("day", "") != today():
-		return {"state": "ask", "text": "A little favor is available.", "button": "Ask for a favor"}
+		return {"state": "ask", "button": "Accept favor"}
 	var done = int(game.life.daily.get(PEOPLE[person], 0)) > int(task.start)
-	return {"state": "ready" if done else "active", "text": PEOPLE[person] + " together\n" + ("1 of 1 completed. Reward ready!" if done else "0 of 1 completed."), "button": "Collect reward" if done else "Check progress"}
+	return {"state": "ready" if done else "active", "button": "Collect reward" if done else "Go to " + FAVOR_ACTIONS[PEOPLE[person]].place}
 
 static func delete_photo(game: Node, filename: String) -> String:
 	if filename not in game.life.photos or "/" in filename or "\\" in filename or ".." in filename:

@@ -268,7 +268,7 @@ func use_item(kind: String) -> String:
 	care_performed.emit({"Treat": "Treat", "TrainingTreat": "Treat", "Shampoo": "Care"}[kind])
 	changed.emit()
 	save_game()
-	return Goods.ITEMS[kind].name + " used. " + need + " restored."
+	return Goods.ITEMS[kind].name + " used. " + need_label(need) + " restored."
 
 func use_extra_food(kind: String) -> String:
 	var item: Dictionary = Goods.ITEMS[kind]
@@ -336,7 +336,10 @@ func clinic_checkup() -> String:
 		if needs[key] < needs[lowest]:
 			lowest = key
 	var advice = {"Hunger": "A meal at Home would feel lovely.", "Happiness": "A little Play, Fetch or a Walk would brighten the day.", "Energy": "A cozy Rest at Home is a good next step.", "Cleanliness": "Try Care at Home, or a gentle grooming here."}[lowest]
-	return personalize("Let's check on Mochi!\n\nHunger: %d    Happiness: %d\nEnergy: %d    Cleanliness: %d\n\n" % [needs.Hunger, needs.Happiness, needs.Energy, needs.Cleanliness]) + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)
+	return personalize("Let's check on Mochi!\n\nFullness: %d    Happiness: %d\nEnergy: %d    Cleanliness: %d\n\n" % [needs.Hunger, needs.Happiness, needs.Energy, needs.Cleanliness]) + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)
+
+func need_label(key: String) -> String:
+	return "Fullness" if key == "Hunger" else key
 
 func clinic_groom() -> String:
 	if needs.Cleanliness >= 99:
@@ -348,6 +351,7 @@ func clinic_groom() -> String:
 	GrowthRoutes.record(self,"Grooming")
 	IslandLife.record(self,"Care")
 	remember("A gentle grooming at Leah's clinic.")
+	life.connections.recent_greetings.Leah = "Groom"
 	care_performed.emit("Care")
 	changed.emit()
 	save_game()

@@ -14,6 +14,7 @@ var detail_count: Label
 var detail_action: Button
 var detail_notice: CommandHint
 var list: GridContainer
+var shelf_scroll = preload("res://scripts/remembered_list.gd").new()
 var rows: Dictionary = {}
 var category_buttons: Dictionary = {}
 const CATEGORY_COLORS = {"Featured": Color("fff0bd"), "All": Color("f9d8e2"), "Food": Color("ffdfb5"), "Toys": Color("c8eddd"), "Care": Color("c2ecf4"), "Comfort": Color("e1d9f6"), "Accessories": Color("f9d8e2")}
@@ -77,7 +78,8 @@ func _ready() -> void:
  if not shopping:
   needs_summary = UI.label("", 21, UI.TEAL)
   content.add_child(needs_summary)
- var scroll = ScrollContainer.new()
+ var scroll = shelf_scroll
+ scroll.bookmarks = host.list_bookmarks
  scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
  scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
  content.add_child(scroll)
@@ -95,6 +97,7 @@ func _ready() -> void:
   )
  Game.changed.connect(refresh)
  rebuild()
+ scroll.open_section(location+"/"+category)
 
 func _process(_delta: float) -> void:
  if shopping and not vet_supplies and featured_day != IslandLife.today():
@@ -103,10 +106,12 @@ func _process(_delta: float) -> void:
    rebuild()
 
 func select_category(value: String) -> void:
+ shelf_scroll.remember()
  category = value
  feedback.visible = false
  feedback.text = ""
  rebuild()
+ shelf_scroll.open_section(location+"/"+category)
 
 func rebuild() -> void:
  for title in category_buttons:
@@ -133,6 +138,7 @@ func rebuild() -> void:
   if not shopping and Game.items.get(kind, 0) == 0:
    continue
   var card = UI.column(8)
+  card.name = kind
   card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
   list.add_child(card)
   var picture = UI.picture_button(item.name, Goods.picture(kind), show_details.bind(kind))
@@ -172,7 +178,7 @@ func refresh() -> void:
   wallet.text = "June’s daily picks"
  wallet.get_meta("balance").text = "%d coins" % Game.coins
  if is_instance_valid(needs_summary):
-  needs_summary.text = "Hunger: %d    Happiness: %d    Energy: %d    Cleanliness: %d" % [Game.needs.Hunger, Game.needs.Happiness, Game.needs.Energy, Game.needs.Cleanliness]
+  needs_summary.text = "Fullness: %d    Happiness: %d    Energy: %d    Cleanliness: %d" % [Game.needs.Hunger, Game.needs.Happiness, Game.needs.Energy, Game.needs.Cleanliness]
  for kind in rows:
   update_item_controls(kind, rows[kind].button, rows[kind].count)
  if is_instance_valid(detail_overlay):
@@ -248,6 +254,7 @@ func talk_to_june() -> void:
 func show_details(kind: String) -> void:
  if is_instance_valid(detail_overlay):
   return
+ shelf_scroll.selected_row = kind
  detail_kind = kind
  detail_overlay = Control.new()
  detail_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

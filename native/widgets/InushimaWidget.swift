@@ -2,7 +2,7 @@ import SwiftUI
 import WidgetKit
 import UIKit
 
-private let careNames = ["Hunger", "Happiness", "Energy", "Cleanliness"]
+private let careNames = ["Fullness", "Happiness", "Energy", "Cleanliness"]
 private let iconNames = ["CareFood", "CareHappy", "CareEnergy", "CareClean"]
 private let careColors: [Color] = [Color(red: 0.98, green: 0.68, blue: 0.23),
     Color(red: 0.94, green: 0.49, blue: 0.59), Color(red: 0.64, green: 0.49, blue: 0.86),

@@ -19,6 +19,7 @@ uniform float water_shimmer = 0.065;
 uniform float cloud_cover : hint_range(0.0,1.0) = 0.0;
 uniform float wetness : hint_range(0.0,1.0) = 0.0;
 uniform bool indoor = false;
+uniform bool open_terrace = false;
 uniform vec4 weather_window = vec4(0.0,0.0,1.0,1.0);
 uniform float sky_height = 0.35;
 uniform float night_amount : hint_range(0.0,1.0) = 0.0;
@@ -66,19 +67,22 @@ void fragment() {
  art.rgb = mix(art.rgb,vec3(0.92,0.99,1.0),shimmer+stream);
 	float luminance = dot(art.rgb, vec3(0.2126, 0.7152, 0.0722));
 	float outdoors = indoor ? area_mask(UV,weather_window) : 1.0;
+	if (open_terrace) {
+		// The portrait terrace opens onto the bay across the whole illustration.
+		outdoors = 1.0-smoothstep(0.46,0.70,UV.y);
+	}
 	float sky = (1.0-smoothstep(sky_height-0.07,sky_height+0.035,UV.y));
 	// Replace brilliant blue and warm sunset washes with a quiet overcast sky.
 	// Dark ink and green canopy remain intact rather than being painted over.
 	float sky_color = smoothstep(0.0,0.12,art.b-art.r)*smoothstep(0.0,0.08,art.b-art.g)
 		+smoothstep(0.62,0.88,luminance)*(1.0-smoothstep(0.01,0.14,art.g-art.b))
 		+smoothstep(0.02,0.20,art.r-art.b)*smoothstep(0.42,0.70,luminance);
-	vec3 grey_sky = mix(vec3(0.68,0.73,0.77),vec3(0.52,0.60,0.67),wetness);
-	grey_sky*=0.87+0.18*luminance;
-	art.rgb=mix(art.rgb,grey_sky,clamp(sky_color,0.0,1.0)*sky*cloud_cover*outdoors*0.94);
-	// Diffuse rain light softens painted sunlight; a cool, damp wash reaches the landscape.
+	// Use the painted values so the bright and shaded sides of clouds stay visible.
+	vec3 overcast_sky = mix(vec3(0.40,0.52,0.61),vec3(0.94,0.96,0.97),luminance);
+	art.rgb=mix(art.rgb,overcast_sky,clamp(sky_color,0.0,1.0)*sky*cloud_cover*outdoors*0.78);
 	luminance=dot(art.rgb,vec3(0.2126,0.7152,0.0722));
 	art.rgb=mix(art.rgb,vec3(luminance)*vec3(0.94,0.99,1.05),cloud_cover*outdoors*0.27);
-	art.rgb*=1.0-outdoors*(cloud_cover*0.09+wetness*0.10);
+	art.rgb*=1.0-smoothstep(0.54,1.0,luminance)*outdoors*wetness*0.06;
 	vec3 night_color = mix(art.rgb, vec3(luminance)*0.85, coolness * 0.38);
 	float local_exposure=indoor ? mix(max(exposure,0.56),exposure,outdoors) : exposure;
 	vec3 lighting = night_color * mix(vec3(1.0), tone.rgb, 0.52) * local_exposure;

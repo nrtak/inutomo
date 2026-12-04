@@ -661,7 +661,10 @@ func show_greeting() -> void:
   var step=IslandStory.next_step(Game)
   greeting.text="The light is working! Visit the lookout or take a parcel." if Game.life.story.get("beacon_checked",false) else str(step.text).get_slice(". ",0)
   greeting.duration=6.0
- greeting.talk = func(): host.show_resident(person[0],person[1],"Island friend",IslandAdventure.chapter(Game,person[1]))
+ greeting.talk = func():
+  var recent = IslandConnections.take_recent_greeting(Game,person[1])
+  var story = IslandAdventure.chapter(Game,person[1])
+  host.show_resident(person[0],person[1],"Island friend",story if recent.is_empty() else recent+"\n\n"+story)
  if location=="Lighthouse Room":
   greeting.talk=func(): host.show_resident(Art.REN,"Ren","Lighthouse keeper","See the lens behind the rail? My father used to look for that light on his way home. On clear nights, you can see it from the ferry.")
  if IslandSurprises.ready_at(Game,location): greeting.talk=complete_neighbor_request
@@ -674,8 +677,15 @@ func show_greeting() -> void:
   if friend!="":
    greeting.text=friend+" came over to say hello!"
  greeting.text = IslandConnections.greeting(Game,person[1],greeting.text)
+ var has_story_hint = location=="Harbor" and not Game.life.story.get("beacon_checked",false)
  if Game.life.welcome_day.started and not Game.life.welcome_day.celebrated:
-  greeting.text = WelcomeDay.greeting(Game,person[1],greeting.text)
+  var picnic_line = WelcomeDay.greeting(Game,person[1],"")
+  if not picnic_line.is_empty():
+   greeting.text = picnic_line
+   has_story_hint = true
+ if not has_story_hint and not IslandSurprises.ready_at(Game,location):
+  var recent = IslandConnections.take_recent_greeting(Game,person[1])
+  if not recent.is_empty(): greeting.text = recent
  IslandConnections.arrive(Game,person[1])
  host.arrival_visits[location] = visits + 1
  if not Game.life.friends.has(person[1]):

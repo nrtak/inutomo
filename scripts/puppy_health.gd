@@ -164,4 +164,4 @@ static func advice(game: Node) -> String:
    lowest = need
  if game.needs[lowest] >= 75:
   return "All four needs look comfortable. Keep enjoying meals, gentle care and regular rest."
- return {"Hunger":"Offer a meal at Home. Keep Hunger comfortable with regular feeding.", "Happiness":"Try a gentle pet, a favorite toy or a puppy playdate.", "Energy":"Rest at Home before another outing. Tired paws need a breather.", "Cleanliness":"Use Care at Home or visit Leah for grooming. A clean coat stays comfortable."}[lowest]
+ return {"Hunger":"Offer a meal at Home. Regular meals help keep your dog full.", "Happiness":"Try a gentle pet, a favorite toy or a puppy playdate.", "Energy":"Rest at Home before another outing. Tired paws need a breather.", "Cleanliness":"Use Care at Home or visit Leah for grooming. A clean coat stays comfortable."}[lowest]
