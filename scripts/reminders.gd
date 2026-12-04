@@ -48,6 +48,6 @@ func _process(_delta: float) -> void:
    Game.visit_reminder_enabled = previous
    status = Game.save_error
   else:
-   status = "" if Game.visit_reminder_enabled else "Allow notifications for Inushima in iPhone Settings to enable this reminder."
+   status = "" if Game.visit_reminder_enabled else "Allow notifications for Puppy Island in iPhone Settings to enable this reminder."
  sync_preference()
  updated.emit()

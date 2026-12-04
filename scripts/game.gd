@@ -58,7 +58,7 @@ var storage_path = SAVE_PATH
 var paused_at = 0.0
 
 func _ready() -> void:
-	DisplayServer.window_set_title("Inushima: Puppy Island")
+	DisplayServer.window_set_title(ProjectSettings.get_setting("application/config/name"))
 	load_game()
 	begin_growth_visit()
 	record_play_day()

@@ -4,7 +4,7 @@ import re
 import zipfile
 from pathlib import Path
 
-NAME = 'Inushima'
+NAME = 'Puppy Island'
 
 def branded_plist(data, ios=False):
     info = plistlib.loads(data)
@@ -50,7 +50,7 @@ def apply(ios, macos):
         temporary.unlink()
         raise RuntimeError('Expected exactly one macOS application Info.plist')
     temporary.replace(macos)
-    print('Apple app display names set to Inushima')
+    print(f'Apple app display names set to {NAME}')
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

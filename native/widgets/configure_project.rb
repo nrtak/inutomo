@@ -38,7 +38,7 @@ app_info['InushimaAppGroup'] = group_id
 Xcodeproj::Plist.write_to_path(app_info, app_info_path)
 
 info = {
-  'CFBundleDisplayName' => 'Inushima', 'CFBundleName' => 'InushimaWidgets',
+  'CFBundleDisplayName' => 'Puppy Island', 'CFBundleName' => 'InushimaWidgets',
   'CFBundleIdentifier' => '$(PRODUCT_BUNDLE_IDENTIFIER)', 'CFBundleExecutable' => '$(EXECUTABLE_NAME)',
   'CFBundlePackageType' => 'XPC!', 'CFBundleInfoDictionaryVersion' => '6.0',
   'CFBundleShortVersionString' => app_info.fetch('CFBundleShortVersionString', '0.1.0'),
@@ -97,4 +97,4 @@ attributes = project.root_object.attributes['TargetAttributes'] ||= {}
   attributes[target.uuid]['SystemCapabilities']['com.apple.ApplicationGroups.iOS'] = {'enabled' => 1}
 end
 project.save
-puts 'Installed Inushima small and medium widget extension'
+puts 'Installed Puppy Island small and medium widget extension'

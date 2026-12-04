@@ -94,7 +94,7 @@ private struct CareGrid: View {
                     }
                     .frame(height: row)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(values.map { "\(careNames[index]), \(Int($0[index].rounded())) percent" } ?? "\(careNames[index]), open Inushima to update")
+                    .accessibilityLabel(values.map { "\(careNames[index]), \(Int($0[index].rounded())) percent" } ?? "\(careNames[index]), open Puppy Island to update")
                 }
             }
         }
@@ -108,7 +108,7 @@ private struct DogPortrait: View {
         OriginalImage(image: Image(uiImage: entry.artwork ?? UIImage(named: "PreviewDog") ?? UIImage()))
             .scaleEffect(0.86 + 0.14 * (entry.snapshot?.growth ?? 1), anchor: .bottom)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .accessibilityLabel(entry.snapshot.map { "Your \($0.stage.lowercased()), \($0.breed)" } ?? "Open Inushima to show your dog")
+            .accessibilityLabel(entry.snapshot.map { "Your \($0.stage.lowercased()), \($0.breed)" } ?? "Open Puppy Island to show your dog")
     }
 }
 
