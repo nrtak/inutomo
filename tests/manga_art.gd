@@ -18,7 +18,8 @@ func run():
 	for item in manifest.assets:
 		var texture=load("res://"+item.production) as Texture2D
 		check(texture!=null and texture.get_width()>0 and texture.get_height()>0,"Production artwork loads: "+item.production)
-		check(FileAccess.get_sha256("res://"+item.source)!=FileAccess.get_sha256("res://"+item.production),"The approved production artwork replaces its older image: "+item.production)
+		var matches_source = FileAccess.get_sha256("res://"+item.source)==FileAccess.get_sha256("res://"+item.production)
+		check(matches_source==(item.get("artwork","")=="original"),"Production artwork matches the selected version: "+item.production)
 	for breed in Art.PUPPIES:
 		game.breed=breed
 		game.life.accessory="CoralBandana"

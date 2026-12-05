@@ -20,7 +20,7 @@ var target = Vector2(640, 550):
 var bounds = Rect2(390, 510, 460, 40)
 var mood = "Sniffing the sea breeze"
 var clock = 0.0
-var decision = 3.0
+var decision = randf_range(24, 48)
 var controlled = false
 var base_scale = 1.0
 var location_portrait = false
@@ -85,7 +85,15 @@ var dressed_walk = false
 var expression_time = 0.0
 var expression_kind = ""
 var expression_clock = 0.0
-var expression_index = 0
+var next_idle_delay = randf_range(12, 26)
+var quiet_pose = ""
+var quiet_remaining = 0.0
+var last_quiet_pose = ""
+var yawn_while_settled = false
+var offer_other_paw = false
+const QUIET_ART = preload("res://assets/manga/puppies/shiba_quiet_poses.png")
+# Same ground line for the two reclining drawings, including the yawn.
+const QUIET_FRAMES = [Rect2(46,136,423,315), Rect2(563,136,419,315), Rect2(1106,25,328,435)]
 var screen_width_limit = INF
 var include_actor_scale_in_width_limit = false
 var feeding_spot = Vector2(INF,INF)
@@ -134,6 +142,7 @@ func _ready() -> void:
 	position = Vector2(640, 550)
 
 func set_breed() -> void:
+	reset_idle()
 	current_breed = Game.breed
 	puppy_size = Game.is_puppy()
 	prepare_walk_frames()
@@ -177,6 +186,7 @@ func fit_screen_width() -> void:
 func request_move(point: Vector2) -> void:
 	if controlled or Game.resting:
 		return
+	reset_idle()
 	if Game.is_puppy():
 		wake_briefly()
 		target = position + (point - position).limit_length(45)
@@ -187,7 +197,7 @@ func request_move(point: Vector2) -> void:
 		reaction_time = 0
 		action_item_time = 0
 	put_toy_down()
-	decision = 4.0
+	decision = randf_range(24,48)
 
 func wake_briefly() -> void:
 	nap_remaining = 0
@@ -223,7 +233,7 @@ func begin_expression(kind: String, duration: float = 2.0) -> bool:
 	if Game.resting or PuppyHealth.unwell(Game) or (Game.is_puppy() and napping) or not pending_decor_action.is_empty(): return false
 	expression_kind = kind
 	expression_time = duration
-	expression_clock = 0
+	reset_idle()
 	welcome_duration = 0.0
 	return true
 
@@ -243,10 +253,13 @@ func welcome_player(away_seconds: float = 0.0) -> void:
 		var duration = 1.2+welcome_hops*0.6
 		begin_expression("Greet",duration)
 		welcome_duration = duration
-		decision = duration+2
+		decision = duration+randf_range(24,48)
 		mood = "So happy you're back!" if away_seconds>=1800 else "Happy to see you"
 
 func show_expression() -> void:
+	if expression_kind=="Yawn":
+		show_quiet_frame(1 if expression_time>0.45 and not Game.reduce_motion else 0)
+		return
 	if expression_kind=="ToyNap":
 		set_pose(true)
 		sprite.position=Vector2.ZERO
@@ -341,7 +354,7 @@ func ready_for_growth_moment() -> bool:
 
 # Eye centers on each tilted-head portrait, measured in the cropped frame.
 const PET_EYES = {
-	"Puppy":Vector4(.50,.31,.73,.23), "Shiba Inu":Vector4(.61,.27,.79,.20),
+	"Puppy":Vector4(.50,.31,.73,.23), "Shiba Inu":Vector4(.612,.269,.784,.197),
 	"Golden Retriever":Vector4(.65,.21,.78,.14), "Dachshund":Vector4(.42,.23,.55,.13),
 	"Miniature Collie":Vector4(.47,.26,.59,.20), "Beagle":Vector4(.50,.21,.68,.13),
 	"Corgi":Vector4(.46,.30,.57,.25), "Toy Poodle":Vector4(.40,.24,.54,.18)
@@ -355,8 +368,6 @@ func show_pet_blink(elapsed: float) -> void:
 	var frame: AtlasTexture = sprite.texture
 	var eyes: Vector4 = PET_EYES[Game.breed]
 	if outfit_equipped() and Game.breed=="Beagle": eyes=Vector4(.36,.20,.51,.13)
-	if Game.breed=="Shiba Inu":
-		eyes=Vector4(.62,.272,.795,.20)
 	var atlas_size = frame.atlas.get_size()
 	var left = (frame.region.position+Vector2(eyes.x,eyes.y)*frame.region.size)/atlas_size
 	var right = (frame.region.position+Vector2(eyes.z,eyes.w)*frame.region.size)/atlas_size
@@ -372,7 +383,10 @@ func show_pet_blink(elapsed: float) -> void:
 func show_social_reaction() -> void:
 	var elapsed = reaction_duration-reaction_time
 	if reaction_kind=="Play":
-		show_reaction_pose("Stretch" if reaction_time>0.45 else "Greet")
+		if Game.breed=="Shiba Inu" and elapsed>=0.85 and elapsed<1.4 and not Game.reduce_motion:
+			show_quiet_frame(2)
+		else:
+			show_reaction_pose("Stretch" if elapsed<0.85 else "Greet")
 		return
 	show_reaction_pose("Tilt")
 	sprite.flip_h = attention_left
@@ -387,13 +401,56 @@ func show_social_reaction() -> void:
 func cuddly_settle() -> bool:
 	return home_interactions and not controlled and reaction_kind=="Care" and reaction_time>0 and reaction_duration-reaction_time>=2.4 and IslandLife.personality(Game)=="Cuddly" and (not Game.life.bowl or not sleep_overlaps_bowl())
 
+func reset_idle() -> void:
+	expression_clock = 0
+	quiet_remaining = 0
+	quiet_pose = ""
+
+func show_quiet_frame(index: int) -> void:
+	set_pose(false) # Applies the equipped accessory color and the current size limits.
+	sprite.texture = QUIET_ART
+	sprite.region_enabled = true
+	var frame: Rect2 = QUIET_FRAMES[index]
+	if outfit_equipped(): frame.position.y += 512
+	sprite.region_rect = frame
+	visible_size = frame.size
+	sprite.offset = Vector2(0,-frame.size.y*.5)
+	# Scale by the standing dog, so lying down actually lowers its head.
+	base_scale = pose_height()/410.0
+	if home_interactions:
+		base_scale = minf(base_scale,maxf(1,position.y-home_headroom)/visible_size.y)
+	sprite.scale = Vector2.ONE*base_scale
+	fit_screen_width()
+	sprite.position = Vector2.ZERO
+	sprite.rotation = 0
+	reaction_icon.hide()
+
 func idle_expression(delta: float) -> void:
-	if Game.reduce_motion or Game.resting or PuppyHealth.unwell(Game) or reaction_time>0 or position.distance_to(target)>1: return
-	expression_clock += delta
-	if expression_clock>=14.0:
-		var poses = ["Tilt","Stretch","Greet"]
-		begin_expression(poses[expression_index%poses.size()])
-		expression_index += 1
+	if Game.reduce_motion or Game.resting or napping or PuppyHealth.unwell(Game) or reaction_time>0 or not pending_decor_action.is_empty() or position.distance_to(target)>1:
+		reset_idle()
+		return
+	if quiet_remaining<=0:
+		expression_clock += delta
+		if expression_clock<next_idle_delay:
+			sprite.scale.y *= 1.0+sin(clock*1.45)*.0035
+			return
+		next_idle_delay = randf_range(20,42)
+		expression_clock = 0
+		var choices = ["Tilt","Sniff"]
+		if Game.breed=="Shiba Inu": choices.append("Lie down")
+		choices.erase(last_quiet_pose)
+		quiet_pose = choices.pick_random()
+		last_quiet_pose = quiet_pose
+		quiet_remaining = randf_range(12,26) if quiet_pose=="Lie down" else randf_range(1.8,3.2)
+		yawn_while_settled = quiet_pose=="Lie down" and randf()<.45
+	var facing_left = sprite.flip_h
+	if quiet_pose=="Lie down":
+		show_quiet_frame(1 if yawn_while_settled and quiet_remaining<=3.8 and quiet_remaining>2.5 else 0)
+		sprite.scale.y *= 1.0+sin(clock*1.45)*.0035
+	else:
+		show_reaction_pose(quiet_pose)
+	sprite.flip_h = facing_left
+	quiet_remaining = maxf(0,quiet_remaining-delta)
 
 func _process(delta: float) -> void:
 	if Game.paused_at>0: return
@@ -522,7 +579,7 @@ func _animate(delta: float) -> void:
 			show_social_reaction()
 			return
 		reaction_icon.visible = reaction_time > 0
-		sprite.position.y = 0 if Game.reduce_motion else sin(clock*2)*0.7
+		sprite.position.y = 0
 		if reaction_icon.visible:
 			reaction_icon.position = Vector2(0,-visible_size.y*base_scale-18) if presentation_style == "Beach" else Vector2(35,-125)
 			reaction_icon.modulate.a = minf(1,reaction_time*2)
@@ -582,7 +639,8 @@ func _animate(delta: float) -> void:
 				mood = "Brought a favorite toy over to share"
 				Sound.play_effect("happy",-25)
 	clock += delta
-	decision -= delta
+	if quiet_remaining<=0 and position.distance_to(target)<=1:
+		decision -= delta
 	if current_breed != Game.breed:
 		set_breed()
 	var baby = Game.is_puppy()
@@ -595,7 +653,7 @@ func _animate(delta: float) -> void:
 			napping = nap_remaining > 0
 			if not napping:
 				awake_remaining = randf_range(8, 12) + Game.growth_fraction() * 30
-				decision = 0
+				decision = randf_range(16,32)
 		elif awake_remaining > 0:
 			awake_remaining = maxf(0, awake_remaining - delta)
 			if awake_remaining == 0:
@@ -606,15 +664,16 @@ func _animate(delta: float) -> void:
 	var asleep = not controlled and not settling_for_rest and (Game.resting or (baby and napping))
 	set_pose(asleep)
 	if was_napping and not napping and not controlled and reaction_time<=0 and not Game.reduce_motion:
-		begin_expression("Stretch",1.8)
+		begin_expression("Yawn" if Game.breed=="Shiba Inu" and randf()<.5 else "Stretch",1.8)
 	if asleep:
+		reset_idle()
 		target = position
 		move_speed = 0
 		motion_velocity = Vector2.ZERO
 		mood = "Napping in a cozy little bundle"
 		sprite.position.y = 0
 		sprite.rotation = 0
-		sprite.scale = Vector2.ONE*base_scale if Game.reduce_motion else Vector2(1, 1 + sin(clock * 2) * 0.015) * base_scale
+		sprite.scale = Vector2.ONE*base_scale if Game.reduce_motion else Vector2(1, 1 + sin(clock * 1.5) * 0.007) * base_scale
 		reaction_time = maxf(0, reaction_time - delta)
 		reaction_icon.visible = sleepy_reaction and reaction_time > 0
 		if reaction_icon.visible:
@@ -678,29 +737,22 @@ func _animate(delta: float) -> void:
 		reaction_icon.modulate.a = minf(1, reaction_time * 2)
 		return
 	sprite.rotation = 0
-	if decision <= 0 and not controlled:
-		decision = 20.0 if baby else randf_range(3, 6)
+	if decision <= 0 and not controlled and quiet_remaining<=0 and position.distance_to(target)<=1 and pending_decor_action.is_empty():
+		decision = randf_range(24,55)
 		if home_interactions and Game.needs.Hunger>=45 and Game.needs.Energy>=30 and randf() < (0.3 if IslandLife.personality(Game)=="Playful" else 0.12) and begin_toy_visit():
 			pass
-		elif baby:
-			target = position + Vector2(randf_range(-30, 30) * (1 + Game.growth_fraction() * 2), randf_range(-5, 5))
-			target = target.clamp(bounds.position, bounds.end)
-			mood = "A tiny stretch before another nap"
-		elif Game.needs.Energy < 20:
+		elif not baby and Game.needs.Energy < 20:
 			target = WalkArea.destination(walk_area,active_barriers(),IslandLife.home_point(Game,"Rest")) if home_interactions else position
 			mood = "A little sleepy"
-		elif Game.needs.Hunger < 30:
-			target = Vector2(430, 540)
+		elif not baby and home_interactions and Game.life.bowl and Game.needs.Hunger < 30:
+			target = beside_bowl()
 			mood = "Looking for a tasty snack"
-		else:
-			target = Vector2(randf_range(bounds.position.x, bounds.end.x), randf_range(bounds.position.y, bounds.end.y))
-			if IslandLife.personality(Game) == "Cuddly":
-				target = position + Vector2(randf_range(-45, 45), randf_range(-8, 8))
-				decision = randf_range(6, 10)
-			elif IslandLife.personality(Game) == "Playful":
-				decision = randf_range(2.5, 4)
-			mood = {"Curious": "Sniffing for a new discovery", "Cuddly": "Looking for a gentle pat", "Playful": "Looking for a favorite toy"}[IslandLife.personality(Game)]
+		elif randf()<0.55:
+			var reach = 28.0 if baby else 62.0
+			target = (position+Vector2(randf_range(-reach,reach),randf_range(-10,10))).clamp(bounds.position,bounds.end)
+			mood = "Finding a comfortable spot"
 	if advance_walk(delta):
+		reset_idle()
 		var direction = motion_velocity.normalized()
 		if footfall_distance >= stride_length() * 0.5:
 			footfall_distance = fmod(footfall_distance, stride_length() * 0.5)
@@ -717,7 +769,7 @@ func _animate(delta: float) -> void:
 	else:
 		move_speed = 0
 		motion_velocity = Vector2.ZERO
-		sprite.position.y = 0 if Game.reduce_motion else sin(clock * 2) * 0.5
+		sprite.position.y = 0
 		sprite.rotation = 0
 		settle_time = maxf(0, settle_time - delta)
 		if (controlled or settle_time > 0) and not fetch_running:
@@ -892,7 +944,7 @@ func react_to_care(kind: String) -> void:
 	action_item_time=0
 	if is_instance_valid(action_item): action_item.visible=false
 	expression_time = 0
-	expression_clock = 0
+	reset_idle()
 	welcome_duration = 0.0
 	command_delay = 0
 	if not arriving_at_decor:
@@ -933,13 +985,14 @@ func react_to_care(kind: String) -> void:
 	if kind in ["Paw","Spin","Bow","Roll Over"]:
 		trick_command = kind
 		trick_elapsed = 0
+		if kind=="Paw": offer_other_paw = not offer_other_paw
 	reaction_duration = 3.2 if kind == "Feed" else (3.0 if kind == "Care" else 2.4)
 	if kind=="Care" and home_interactions and IslandLife.personality(Game)=="Cuddly":
 		reaction_duration=4.2
 	if kind == "Pet" and IslandLife.personality(Game) == "Cuddly":
 		reaction_duration = 3.5
 	reaction_time = reaction_duration
-	decision = 4.0
+	decision = randf_range(24,48)
 	target = position
 	var icon_name: String = {"Feed":"heart", "Pet": "heart", "Treat": "treat", "Sniff": "shell", "Sit": "training_treat", "Stay":"training_treat", "Come": "heart", "Paw":"training_treat", "Spin":"training_treat", "Bow":"training_treat", "Roll Over":"training_treat"}.get(kind, kind.to_lower())
 	if kind == "Treat" and Game.last_food == IslandLife.favorite(Game, "Food"):
@@ -1021,10 +1074,11 @@ func begin_toy_visit() -> bool:
 
 func show_trick_pose() -> void:
 	var phase = trick_elapsed / 3.2
-	var order = [0,1,2,1,0] if trick_command == "Paw" else ([0,1,2,0] if trick_command == "Spin" else [0,1,2])
+	var raised_paw = 2 if offer_other_paw else 1
+	var order = [0,raised_paw,raised_paw,0] if trick_command == "Paw" else ([0,1,2,0] if trick_command == "Spin" else [0,1,2])
 	var index: int = order[mini(order.size()-1,int(phase*order.size()))]
 	if Game.reduce_motion:
-		index = 1
+		index = raised_paw if trick_command=="Paw" else 1
 	draw_trick_frame(trick_command,index)
 
 func draw_trick_frame(command: String,index: int) -> void:

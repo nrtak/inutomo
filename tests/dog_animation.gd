@@ -7,6 +7,39 @@ func check(value: bool, message: String):
 		push_error(message)
 		failures += 1
 
+func check_quiet_shiba(game) -> void:
+	var stage = game.last_stage
+	game.last_stage = "Adult"
+	game.breed = "Shiba Inu"
+	var dog = load("res://scripts/puppy.gd").new()
+	root.add_child(dog)
+	dog.set_process(false)
+	var origin = dog.position
+	dog.target = origin
+	for tick in 200: dog._process(.1)
+	check(dog.position==origin and dog.target==origin,"An idle Shiba can stay put through the first twenty seconds")
+	dog.quiet_pose="Lie down"
+	dog.quiet_remaining=7
+	dog.yawn_while_settled=true
+	dog._process(.1)
+	var down = dog.sprite.region_rect
+	check(dog.sprite.texture==dog.QUIET_ART and not dog.napping,"Lying down is an awake, grounded posture")
+	dog.quiet_remaining=3.2
+	dog._process(.1)
+	check(dog.sprite.region_rect!=down and dog.position==origin and dog.sprite.position==Vector2.ZERO,"The resting yawn changes the face at the same ground point")
+	dog.react_to_care("Play")
+	dog._process(1.0)
+	check(dog.quiet_remaining==0 and dog.sprite.region_rect==dog.QUIET_FRAMES[2] and dog.sprite.position.y==0,"Play interrupts lying down and rises on planted hind paws")
+	var offered: Array=[]
+	for attempt in 2:
+		dog.react_to_care("Paw")
+		dog.trick_elapsed=1.6
+		dog.show_trick_pose()
+		offered.append(dog.sprite.region_rect)
+	check(offered[0]!=offered[1],"Successive shakes offer opposite forepaws")
+	dog.free()
+	game.last_stage=stage
+
 func run():
 	var game = root.get_node("Game")
 	game.set_process(false)
@@ -29,6 +62,7 @@ func run():
 	game.record_return(7200)
 	check(not game.home_greeted and game.welcome_away_seconds==7200,"A longer absence queues one welcome")
 	check(game.points==points and game.coins==coins,"Welcome presentation never changes progression or currency")
+	check_quiet_shiba(game)
 	for breed in Art.PUPPIES:
 		game.breed = breed
 		game.life.accessory = ""

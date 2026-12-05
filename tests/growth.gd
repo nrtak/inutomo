@@ -6,6 +6,18 @@ func check(condition: bool, description: String) -> void:
 	if not condition:
 		push_error(description)
 		failures += 1
+
+func check_shiba_art(dog, stage: String) -> float:
+	dog.set_breed()
+	dog.set_pose(false)
+	check(dog.sprite.texture == Art.PUPPIES["Shiba Inu"], stage + " uses the restored bare Shiba standing pose")
+	var height: float = dog.sprite.region_rect.size.y * dog.sprite.scale.y
+	dog.set_pose(true)
+	check(dog.sprite.texture == Art.SLEEP_TEXTURES["Shiba Inu"], stage + " uses the restored sleeping Shiba")
+	dog.set_walk_pose()
+	check(dog.sprite.texture == Art.WALKS["Shiba Inu"], stage + " uses the restored Shiba walk")
+	return height
+
 func run() -> void:
 	var game = root.get_node("Game")
 	game.set_process(false)
@@ -17,6 +29,10 @@ func run() -> void:
 	game.journal = []
 	game.last_stage = "Tiny puppy"
 	game.intro_seen = true
+	var dog = load("res://scripts/puppy.gd").new()
+	root.add_child(dog)
+	dog.set_process(false)
+	var tiny_height = check_shiba_art(dog, "Tiny puppy")
 	game.last_growth_visit = "2032-04-01"
 	game.advance(7200, false)
 	check(game.active_seconds == 0 and game.is_puppy(), "Offline time cannot rush growth")
@@ -30,11 +46,13 @@ func run() -> void:
 	game.reveal_growth()
 	game.pending_stage=""
 	check(game.stage_index() == 1, "Young stage requires ten active minutes")
+	var young_height = check_shiba_art(dog, "Young puppy")
 	game.advance(1200)
 	game.begin_growth_visit("2032-04-03")
 	game.reveal_growth()
 	game.pending_stage=""
 	check(game.stage_index() == 2, "Growing stage requires thirty active minutes")
+	var growing_height = check_shiba_art(dog, "Growing puppy")
 	game.points = 39
 	game.advance(1800)
 	check(game.is_puppy(), "Time alone does not replace care")
@@ -52,6 +70,9 @@ func run() -> void:
 	game.load_game()
 	game.reveal_growth()
 	check(not game.is_puppy() and game.breed=="Shiba Inu" and game.collection.size() == 1, "Both growth requirements unlock adulthood")
+	var adult_height = check_shiba_art(dog, "Adult")
+	check(tiny_height < young_height and young_height < growing_height and growing_height < adult_height, "The same Shiba grows visibly through all four stages")
+	dog.queue_free()
 	game.advance(100)
 	check(game.collection.size() == 1, "Adulthood is awarded only once")
 	check(game.save_game(), "New growth progress saves")

@@ -111,11 +111,13 @@
     },
     {
       "source": "assets/puppies/shiba_bare_anime.png",
-      "production": "assets/manga/puppies/shiba_bare_anime.png"
+      "production": "assets/manga/puppies/shiba_bare_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/shiba_bare_sleep_anime.png",
-      "production": "assets/manga/puppies/shiba_bare_sleep_anime.png"
+      "production": "assets/manga/puppies/shiba_bare_sleep_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/golden_bare_anime.png",
@@ -123,11 +125,13 @@
     },
     {
       "source": "assets/puppies/shiba_bare_walk_anime.png",
-      "production": "assets/manga/puppies/shiba_bare_walk_anime.png"
+      "production": "assets/manga/puppies/shiba_bare_walk_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/shiba_bare_tricks_anime.png",
-      "production": "assets/manga/puppies/shiba_bare_tricks_anime.png"
+      "production": "assets/manga/puppies/shiba_bare_tricks_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/puppy_bare_anime.png",
@@ -195,11 +199,13 @@
     },
     {
       "source": "assets/puppies/shiba_sleep_anime.png",
-      "production": "assets/manga/puppies/shiba_sleep_anime.png"
+      "production": "assets/manga/puppies/shiba_sleep_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/shiba_walk_anime.png",
-      "production": "assets/manga/puppies/shiba_walk_anime.png"
+      "production": "assets/manga/puppies/shiba_walk_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/puppy_anime.png",
@@ -207,7 +213,8 @@
     },
     {
       "source": "assets/puppies/shiba_tricks_anime.png",
-      "production": "assets/manga/puppies/shiba_tricks_anime.png"
+      "production": "assets/manga/puppies/shiba_tricks_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/puppy_sleep_anime.png",
@@ -219,7 +226,8 @@
     },
     {
       "source": "assets/puppies/shiba_anime.png",
-      "production": "assets/manga/puppies/shiba_anime.png"
+      "production": "assets/manga/puppies/shiba_anime.png",
+      "artwork": "original"
     },
     {
       "source": "assets/puppies/golden_anime.png",
