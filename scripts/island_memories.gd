@@ -2,6 +2,11 @@ class_name IslandMemories
 extends RefCounted
 
 const ENTRIES = {
+	"room_biscuit_molds":{"title":"June’s biscuit molds","text":"One edge of the bone cutter is bent. June says the puppies always pick that biscuit first.","icon":"feed"},
+	"room_paw_print":{"title":"The little blue paw print","text":"Leah kept the paw print of the first puppy she cared for on the island.","icon":"clinic"},
+	"room_club_snapshots":{"title":"The Puppy Club ribbon","text":"The ribbon is for best muddy paws. Both puppies in Nora’s photo won.","icon":"club"},
+	"room_knot_sampler":{"title":"Ren’s knot sampler","text":"The smallest knot is a little crooked. Ren kept his very first try.","icon":"cottage"},
+	"room_star_chart":{"title":"The keeper’s star chart","text":"A tiny pencil star marks the night Ren first tended the lighthouse on his own.","icon":"lighthouse"},
 	"neighbor_helper":{"title":"A nose for helping","text":"Our dog found a neighbor's missing belonging.","icon":"leaf"},
 	"welcome_visitor":{"title":"A friend at our door","text":"An island dog came over to spend time together.","icon":"club"},
 	"first_catch":{"title":"Our first lovely catch","text":"A ball, a little courage, and a happy return.","icon":"play"},

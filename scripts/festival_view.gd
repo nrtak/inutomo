@@ -128,7 +128,7 @@ func _ready() -> void:
 	if event_id in ["Run","Picnic","Tricks"]:
 		for breed in ["Shiba Inu","Golden Retriever"]:
 			var buddy=Sprite2D.new()
-			buddy.texture=Art.PUPPIES[breed]
+			buddy.texture=Art.dog_pose(breed)
 			buddy.material=UI.art_cutout()
 			buddy.set_meta("breed",breed)
 			buddy.offset.y=-buddy.texture.get_height()*0.5
@@ -202,7 +202,7 @@ func refresh() -> void:
 		targets[i].visible=event_id not in ["Shells","Tidy"] or not picked(i)
 		targets[i].modulate=Color("f4d684") if picked(i) else Color.WHITE
 	for buddy in buddies:
-		buddy.texture=Art.PUPPIES[buddy.get_meta("breed")]
+		buddy.texture=Art.dog_pose(buddy.get_meta("breed"))
 		buddy.region_enabled=false
 		buddy.offset=Vector2(0,-buddy.texture.get_height()*.5)
 		buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
@@ -367,7 +367,7 @@ func _process(delta: float) -> void:
 			var data: Dictionary=Art.WALK_DATA[breed]
 			var frame=int(fmod(elapsed*2.2,1.0)*8)
 			var box: Array=data.regions[frame]
-			buddies[i].texture=Art.WALKS[breed]
+			buddies[i].texture=Art.walk_sheet(breed)
 			buddies[i].region_enabled=true
 			buddies[i].region_rect=Rect2(box[0],box[1],box[2],box[3])
 			buddies[i].offset=Vector2(box[2]*0.5-data.anchors[frame],-box[3]*0.5)

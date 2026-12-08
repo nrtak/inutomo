@@ -277,7 +277,7 @@ func show_details(kind: String) -> void:
  row.add_theme_constant_override("separation", 24)
  content.add_child(row)
  var picture = TextureRect.new()
- picture.texture = Art.DRESSED_PUPPIES[Game.breed] if Goods.ITEMS[kind].category == "Accessories" else Goods.picture(kind)
+ picture.texture = Art.dog_pose(Game.breed,false,true) if Goods.ITEMS[kind].category == "Accessories" else Goods.picture(kind)
  if picture.texture is AtlasTexture:
   picture.material = UI.art_cutout()
  if Goods.ITEMS[kind].category == "Accessories":

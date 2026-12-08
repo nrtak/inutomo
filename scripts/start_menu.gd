@@ -62,7 +62,7 @@ func _ready() -> void:
 	sound_button.add_theme_font_size_override("font_size", 23)
 	secondary.add_child(sound_button)
 	var puppy = TextureRect.new()
-	puppy.texture = Art.PUPPIES[Game.breed]
+	puppy.texture = Art.dog_pose(Game.breed)
 	puppy.material = UI.art_cutout()
 	puppy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	puppy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

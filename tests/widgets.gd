@@ -74,6 +74,20 @@ func run() -> void:
 	fake.succeed = false
 	check(game.save_game() and not widgets.last_error.is_empty(), "Widget storage failure cannot prevent the game save")
 	fake.succeed = true
+	var first_screen = Control.new()
+	root.add_child(first_screen)
+	current_scene = first_screen
+	before = fake.calls.size()
+	widgets._ready()
+	scene_changed.emit()
+	RenderingServer.frame_post_draw.emit()
+	check(fake.calls.size() == before + 1 and widgets.last_error.is_empty(), "First screen retries a failed widget publication even with cached dog artwork")
+	widgets._ready()
+	scene_changed.emit()
+	RenderingServer.frame_post_draw.emit()
+	check(fake.calls.size() == before + 1, "A successful early widget publication is not repeated on launch")
+	current_scene = null
+	first_screen.queue_free()
 	game.breed = GrowthRoutes.PLAYER_BREED
 	game.last_stage="Tiny puppy"
 	game.resting = true
@@ -111,6 +125,16 @@ func run() -> void:
 	widgets._ready()
 	check(FileAccess.get_file_as_string(game.storage_path) == "unreadable progress", "Widget startup preserves unreadable saves for recovery")
 	check(fake.calls.size() == before, "Unreadable progress is not published as a fresh widget save")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	game._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check(FileAccess.get_file_as_string(game.storage_path) == "unreadable progress" and fake.calls.size() == before, "Leaving the title screen preserves a damaged save and its widget")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(game.storage_path))
+	game.save_error = ""
+	game.load_game()
+	check(not game.save_error.is_empty(), "An unreadable backup alone is recognized as existing progress")
+	game._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check(not FileAccess.file_exists(game.storage_path), "Closing before recovery does not create a replacement save")
 	check(game.save_game() and fake.calls.size() == before + 1, "An intentional successful save resumes widget updates")
 	widgets.native = null
 	print("Widget tests ", "passed" if failures == 0 else "FAILED: " + str(failures))

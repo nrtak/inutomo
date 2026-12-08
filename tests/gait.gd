@@ -34,7 +34,7 @@ func run() -> void:
 			for frame in fps * 3:
 				puppy._process(1.0 / fps)
 			check(puppy.position.distance_to(puppy.target) <= 1, "Dog stops at its destination at %d FPS" % fps)
-			check(puppy.move_speed == 0 and puppy.sprite.texture == Art.WALKS[breed], "Paw animation stops when travel stops")
+			check(puppy.move_speed == 0 and puppy.sprite.texture == Art.walk_sheet(breed), "Paw animation stops when travel stops")
 		puppy.target = puppy.position - Vector2(100, 0)
 		puppy._process(0.1)
 		check(puppy.sprite.flip_h, "Dog faces its direction of travel")

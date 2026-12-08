@@ -6,16 +6,17 @@ var last_scene: TextureRect
 func illustrate(kind: String, page: Dictionary) -> void:
 	add_theme_constant_override("separation",8)
 	var accessory: String=page.get("accessory","")
-	var picture=Art.PUPPIES[page.breed] if accessory.is_empty() else Art.DRESSED_PUPPIES[page.breed]
+	var date: String = page.get("day","")
+	var picture=Art.dog_pose(page.breed) if accessory.is_empty() else Art.dog_pose(page.breed,false,true)
 	match kind:
 		"growth":
-			panel(Art.HOME,Art.PUPPIES[GrowthRoutes.PLAYER_BREED] if page.breed==GrowthRoutes.PLAYER_BREED else Art.PUPPIES.Puppy,"First day home",true)
-			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora"),accessory)
+			panel(Art.HOME,Art.dog_pose(GrowthRoutes.PLAYER_BREED) if page.breed==GrowthRoutes.PLAYER_BREED else Art.dog_pose("Puppy"),"First day home",true)
+			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora",date) if not date.is_empty() else MomentArt.frame("residents","Nora"),accessory)
 		"buddy":
-			panel(Art.BACKGROUNDS["Puppy Club"],Art.PUPPIES[IslandAdventure.BUDDIES[page.buddy].breed],"Hello, "+page.buddy,true)
-			panel(Art.PARK,picture,"Best friends",false,Art.PUPPIES[IslandAdventure.BUDDIES[page.buddy].breed],accessory)
+			panel(Art.background("Puppy Club"),Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),"Hello, "+page.buddy,true)
+			panel(Art.PARK,picture,"Best friends",false,Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),accessory)
 		"beacon":
-			panel(Art.BACKGROUNDS["Keeper’s Cottage"],MomentArt.resident("Ren"),"Ren checks the lens",false)
+			panel(Art.background("Keeper’s Cottage"),MomentArt.resident("Ren",date) if not date.is_empty() else MomentArt.frame("residents","Ren"),"Ren checks the lens",false)
 			panel(MomentArt.background("Lighthouse"),picture,"A light for the harbor",true,null,accessory)
 
 func panel(scenery: Texture2D, dog: Texture2D, caption: String, small: bool, friend: Texture2D=null, accessory: String="") -> void:

@@ -872,7 +872,7 @@ func dog_friends() -> void:
 		var box = UI.column(8)
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(box)
-		var picture = UI.picture_button(name,Art.PUPPIES[buddy.breed],select_buddy.bind(name))
+		var picture = UI.picture_button(name,Art.dog_pose(buddy.breed),select_buddy.bind(name))
 		picture.custom_minimum_size = Vector2(0,190)
 		picture.disabled = Game.life.playdate.day==IslandLife.today() and Game.life.playdate.step>0 and Game.life.playdate.step<3
 		var material = ShaderMaterial.new()

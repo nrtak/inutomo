@@ -42,7 +42,7 @@ func run():
   main.visit(place)
   await process_frame
   await process_frame
-  check(main.page == place and main.habitat.background.texture == Art.BACKGROUNDS[place], "New destination loads its own scene")
+  check(main.page == place and main.habitat.background.texture == Art.background(place), "New destination loads its own scene")
   check(WalkArea.contains(main.habitat.puppy.walk_area, main.habitat.puppy.position), "Puppy starts on clear ground")
   main.open_photo_mode()
   check(is_instance_valid(main.photo_overlay), "New destinations support photos")

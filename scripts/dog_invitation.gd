@@ -110,7 +110,7 @@ func show_door_guest() -> void:
 	door_guest.set_meta("buddy",buddy)
 	door_guest.ignore_texture_size=true
 	door_guest.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	door_guest.texture_normal=Art.PUPPIES[IslandAdventure.BUDDIES[buddy].breed]
+	door_guest.texture_normal=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
 	door_guest.material=UI.art_cutout()
 	door_guest.tooltip_text="Play with "+buddy
 	door_guest.accessibility_name=door_guest.tooltip_text

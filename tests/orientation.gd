@@ -131,11 +131,15 @@ func run():
 				if greeting:
 					var speaker=greeting.get_child(0)
 					var bubble=greeting.get_child(1)
-					var grounded=greeting.character_name in ["Ben","Owen","Ren","Kai"]
+					var grounded=greeting.character_name!="Leah"
 					if page=="Harbor":
 						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
-					if grounded:
-						check(absf(speaker.get_rect().end.y-dimensions.y*(.665 if page=="Harbor" else .70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
+					if page=="Vet Clinic":
+						var station=main.habitat.clinic_station.get_global_rect()
+						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"The clinic dog stands on the exam table")
+						check(not bounds.intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The patient clears the clinic controls")
+					elif grounded:
+						check(absf(speaker.get_rect().end.y-dimensions.y*{"Puppy Club":.59,"Harbor":.665}.get(page,.70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
 						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
@@ -143,8 +147,7 @@ func run():
 						check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
 					check(not bubble.get_global_rect().intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The greeting clears the activity buttons")
 					if page in Art.ROOM_PORTRAITS:
-						check(main.habitat.background.texture==Art.ROOM_PORTRAITS[page],page+" uses its portrait interior")
-						if not grounded: check(absf(speaker.get_rect().end.y-Art.room_counter(page,greeting.size).y)<1,page+" resident stands behind the illustrated counter")
+						check(main.habitat.background.texture==Art.background(page,true),page+" uses its portrait interior")
 				if page=="Shop":
 					main.body.get_child(0).talk_to_june()
 					await settle()
@@ -153,8 +156,7 @@ func run():
 					var portrait=talk.get_node("ConversationCharacter").get_child(0)
 					var room_view=talk.get_node("ConversationInterior")
 					check(room_view.get_global_rect().grow(.1).encloses(Rect2(Vector2.ZERO,Vector2(dimensions))),"The room fills the frame during dialogue at "+str(dimensions)+": "+str(room_view.get_global_rect()))
-					var counter_y=room_view.global_position.y+room_view.size.y*Art.COUNTER_HEIGHTS[page]
-					check(absf(portrait.get_global_rect().end.y-counter_y)<1,"The speaker stays behind the same counter in close-up")
+					check(absf(portrait.get_global_rect().end.y-dimensions.y)<1,"The speaker fills the close-up to the bottom edge")
 					var bubble=talk.get_node("ConversationText")
 					var gap=portrait.global_position.y-bubble.get_global_rect().end.y
 					check(portrait.size.x>=dimensions.x*.83,"June fills the conversation view")

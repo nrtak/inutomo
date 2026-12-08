@@ -42,7 +42,7 @@ func run():
   check(is_zero_approx(main.habitat.background.material.get_shader_parameter("water_shimmer")),"The ocean has no diagonal glossy overlay")
   var greeting = main.world_host.get_node("LocationGreeting")
   var resident = greeting.get_child(0)
-  check(resident.frames[0].atlas == BeachStyle.KAI,"Kai shares the restored anime art direction")
+  check(resident.working and resident.frames[0].atlas == Art.work_frames("Kai")[0].atlas,"Kai scans the shoreline on duty")
   check(resident.get_global_rect().position.y >= 80 and resident.get_global_rect().position.y < 210,"Kai remains large and his head stays visible on phone screens")
   var menu_picture = main.menu_button.get_meta("picture")
   check(main.menu_button.get_global_rect().encloses(menu_picture.get_global_rect()),"Styling the menu never pushes its icon outside the button")
@@ -90,7 +90,7 @@ func run():
   var dog_bounds: Rect2 = main.habitat.puppy.sprite.get_global_transform()*main.habitat.puppy.sprite.get_rect()
   check(not browser.get_child(1).get_global_rect().intersects(dog_bounds),"The activity panel never covers the player's dog at "+str(view_size))
   var icon = UI.resident_icon(Art.KAI)
-  check(icon.atlas == BeachStyle.KAI,"Kai's help icon uses his current artwork")
+  check(icon.atlas == Art.resident_frames(Art.KAI)[0].atlas,"Kai's help icon uses his current artwork")
   for kind in ["Cleanup","Sand Fetch"]:
    browser.choose_beach(kind)
    await process_frame

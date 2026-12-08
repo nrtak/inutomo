@@ -102,7 +102,7 @@ func refresh() -> void:
 		content.add_child(UI.label("Our picnic memory", 23, UI.TEAL))
 		content.add_child(UI.label("A cuddle plush for Home.\nMomo can come over to play.", 21))
 		add_action("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
-		add_action("Invite Momo Home", Art.PUPPIES["Shiba Inu"], invite_home)
+		add_action("Invite Momo Home", Art.dog_pose("Shiba Inu"), invite_home)
 		add_action("A light for everyone", preload("res://assets/manga/ui/lighthouse.svg"), host.request_page.bind("Moment:Lighthouse"), Color("f9d8e2"))
 		repeat_button = add_action("Picnic together again", preload("res://assets/manga/ui/heart.svg"), repeat_picnic, Color("fff0bd"))
 	elif WelcomeDay.prepared(state):

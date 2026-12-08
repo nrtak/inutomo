@@ -77,21 +77,21 @@ func run() -> void:
 	root.add_child(main)
 	current_scene = main
 	await process_frame
-	for breed in Art.PUPPIES:
+	for breed in Art.BREED_FILES:
 		game.breed = breed
 		var dog = load("res://scripts/puppy.gd").new()
 		root.add_child(dog)
 		dog.set_process(false)
 		dog.set_pose(false)
-		check(dog.sprite.texture == Art.PUPPIES[breed] and "bare" in dog.sprite.texture.atlas.resource_path,"Unequipped dogs have real bare-neck artwork")
+		check(dog.sprite.texture == Art.dog_pose(breed) and "bare" in dog.sprite.texture.atlas.resource_path,"Unequipped dogs have real bare-neck artwork")
 		dog.set_pose(true)
-		check(dog.sprite.texture == Art.SLEEP_TEXTURES[breed],"Sleep does not restore an unpurchased bandana")
+		check(dog.sprite.texture == Art.dog_pose(breed,true),"Sleep does not restore an unpurchased bandana")
 		dog.prepare_walk_frames()
-		check(dog.walk_texture == Art.WALKS[breed] and "bare" in dog.walk_texture.resource_path,"Walking uses eight accessory-free poses")
+		check(dog.walk_texture == Art.walk_sheet(breed) and "bare" in dog.walk_texture.resource_path,"Walking uses eight accessory-free poses")
 		game.items.CoralBandana = 1
 		game.life.accessory = "CoralBandana"
 		dog.set_pose(false)
-		check(dog.sprite.texture == Art.DRESSED_PUPPIES[breed],"A purchased equipped accessory restores the appropriate clothed artwork")
+		check(dog.sprite.texture == Art.dog_pose(breed,false,true),"A purchased equipped accessory restores the appropriate clothed artwork")
 		dog.illustrated_pose = "Sniff"
 		dog._process(0.1)
 		check(dog.sprite.texture == MomentArt.dog(breed,"Sniff",true),"New sniff poses also respect equipped accessories")
@@ -112,7 +112,11 @@ func run() -> void:
 		check(main.habitat.background.texture == MomentArt.background(kind),"Each interaction uses its actual layered concept scenery")
 		var actor_count = view.residents.size()
 		check(actor_count == (0 if kind=="Home" else 1),"The correct resident is present without a separate Talk menu")
+		if kind=="Recall":
+			check(view.residents[0].texture==view.recall_cues[1],"Ben gives the stay cue while the dog waits")
 		view.begin()
+		if kind=="Recall":
+			check(view.residents[0].texture==view.recall_cues[2],"Calling Come prompts Ben to beckon")
 		simulate(view,main.habitat.puppy)
 		if kind == "Beach":
 			check(view.phase == "ready" and main.habitat.puppy.illustrated_pose == "Sniff" and view.prop.visible,"The dogs lead the player to a real tappable find")
@@ -236,7 +240,7 @@ func run() -> void:
 		viewport.add_child(phone)
 		UI.safe_override = {"left":105,"right":105,"top":20,"bottom":25}
 		for kind in IslandMoments.PLACES:
-			for breed in Art.PUPPIES:
+			for breed in Art.BREED_FILES:
 				game.breed = breed
 				game.cooldowns.clear()
 				phone.show_page("Moment:"+kind)

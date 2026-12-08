@@ -112,7 +112,7 @@ func run() -> void:
 	event=main.stage_overlay
 	check(is_instance_valid(event) and game.is_puppy(),"A new day's resume in the shop opens Nora's invitation with the original puppy")
 	event.next_button.pressed.emit()
-	check(game.breed=="Shiba Inu" and event.portrait.texture==Art.PUPPIES["Shiba Inu"] and event.words.text.contains("all grown up"),"Nora celebrates adulthood with the same Shiba regardless of past activities")
+	check(game.breed=="Shiba Inu" and event.portrait.texture==Art.dog_pose("Shiba Inu") and event.words.text.contains("all grown up"),"Nora celebrates adulthood with the same Shiba regardless of past activities")
 	check(game.life.picture_pages.growth.name==game.puppy_name and game.life.picture_pages.growth.day==IslandLife.today() and event.sparkles.is_visible_in_tree(),"Nora's illustrated page records the dog and celebration date")
 	event.next_button.pressed.emit()
 	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)

@@ -14,7 +14,7 @@ func _ready() -> void:
 	elif location=="Home":
 		position.x = -150
 		var frame = Sprite2D.new()
-		frame.texture = Art.PUPPIES[Game.life.connections.memory_breed]
+		frame.texture = Art.dog_pose(Game.life.connections.memory_breed)
 		frame.material = UI.art_cutout()
 		frame.scale = Vector2.ONE*minf(57.0/frame.texture.get_width(),61.0/frame.texture.get_height())
 		frame.position = Vector2(1050,393)

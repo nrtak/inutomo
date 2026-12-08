@@ -10,6 +10,8 @@ var indoor_page = false
 var puppy: PuppyActor
 var world: Node2D
 var background: TextureRect
+var clinic_station: ResidentPortrait
+var clinic_talk: Callable
 var discovery: Sprite2D
 var ball: Sprite2D
 var home_toy: Sprite2D
@@ -42,8 +44,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	background = TextureRect.new()
 	if location=="Beach" and location_presentation: beach_scene_name="Beach Arrival"
-	background.texture = BeachStyle.BACKGROUND if location == "Beach" and location_presentation else Art.BACKGROUNDS.get(location, Art.HOME)
-	Daylight.apply_to(background, "Beach Arrival" if location == "Beach" and location_presentation else location)
+	var portrait = size.y>size.x
+	if not beach_scene_name.is_empty():
+		background.texture = BeachStyle.PORTRAIT_BACKGROUND if portrait else BeachStyle.BACKGROUND
+	else:
+		background.texture = Art.background(location,portrait and not cinematic and (location=="Home" or location_presentation or indoor_page))
+	Daylight.apply_to(background, "Beach Arrival" if not beach_scene_name.is_empty() else location)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,6 +60,8 @@ func _ready() -> void:
 	)
 	add_child(world)
 	world.add_child(background)
+	if location in Art.ROOM_PORTRAITS and (location_presentation or indoor_page):
+		preload("res://scripts/room_keepsake.gd").mount(background,location,scene_page==location)
 	var ambience = AmbientLife.new()
 	ambience.location = "Beach Arrival" if location == "Beach" and location_presentation else location
 	background.add_child(ambience)
@@ -67,6 +75,15 @@ func _ready() -> void:
 	if location == "Keeper’s Cottage":
 		restoration = load("res://scripts/restoration_visual.gd").new()
 		world.add_child(restoration)
+	if location == "Vet Clinic" and (scene_page == location or indoor_page):
+		clinic_station = ResidentPortrait.new()
+		clinic_station.name = "ExamStation"
+		clinic_station.texture = Art.clinic_texture(false)
+		clinic_station.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		clinic_station.stretch_mode = TextureRect.STRETCH_SCALE
+		clinic_station.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		world.add_child(clinic_station)
+		UI.layer_clinic_tool(clinic_station,false)
 	puppy = PuppyActor.new()
 	puppy.presentation_style = "Beach" if location == "Beach" and location_presentation else ""
 	puppy.home_interactions = location == "Home"
@@ -104,7 +121,7 @@ func _ready() -> void:
 
 func use_scenery(texture: Texture2D, scene_name: String) -> void:
 	custom_scenery = true
-	beach_scene_name = scene_name if texture==BeachStyle.BACKGROUND else ""
+	beach_scene_name = scene_name if texture.resource_path=="res://assets/manga/backgrounds/beach_arrival.png" else ""
 	if not beach_scene_name.is_empty() and size.y>size.x:
 		set_backdrop(BeachStyle.PORTRAIT_BACKGROUND,"Beach Portrait")
 		return
@@ -112,6 +129,8 @@ func use_scenery(texture: Texture2D, scene_name: String) -> void:
 
 func set_backdrop(texture: Texture2D, scene_name: String) -> void:
 	background.texture=texture
+	var keepsake = background.get_node_or_null("RoomKeepsake")
+	if keepsake: keepsake.arrange()
 	Daylight.refresh_weather()
 	background.material=Daylight.material_for(scene_name)
 	for child in background.get_children():
@@ -171,13 +190,21 @@ func _resize_world() -> void:
 		var uses_room = location in Art.ROOM_PORTRAITS and (location_presentation or indoor_page)
 		var portrait_room = not custom_scenery and not cinematic and size.y>size.x and (location=="Home" or uses_room)
 		if not custom_scenery and (location=="Home" or uses_room):
-			var illustration: Texture2D = Art.BACKGROUNDS[location]
-			if portrait_room:
-				illustration = Art.HOME_PORTRAIT if location=="Home" else Art.ROOM_PORTRAITS[location]
+			var illustration = Art.background(location,portrait_room)
 			if background.texture!=illustration:
 				set_backdrop(illustration,location+" Portrait" if portrait_room else location)
 		if is_instance_valid(restoration):
 			restoration.visible = not portrait_room and not custom_scenery
+		if is_instance_valid(clinic_station):
+			world.scale = Vector2.ONE
+			world.position = Vector2.ZERO
+			background.position = Vector2.ZERO
+			background.size = size
+			var station = BeachStyle.clinic_station_rect(size,UI.safe_insets(24))
+			clinic_station.position = station.position
+			clinic_station.size = station.size
+			puppy.place_on_exam_table(station,Game.resting)
+			return
 		if size.y>size.x and location_presentation:
 			world.scale=Vector2.ONE
 			world.position=Vector2.ZERO
@@ -190,10 +217,13 @@ func _resize_world() -> void:
 				puppy.scale=Vector2.ONE
 				puppy.portrait_width=minf(340,size.x*0.52)*PuppyActor.SCENE_ZOOM
 				puppy.portrait_height=360.0*PuppyActor.SCENE_ZOOM
-				var beside_resident=location in ["Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
+				var beside_resident=location in ["Shop","Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
 				if scene_page=="Life:Beach Activities" and is_instance_valid(ball) and ball.visible and playdate_tween and playdate_tween.is_running():
 					return
-				puppy.position=size*(Vector2(.40,.89) if location=="Puppy Club" else Vector2(.37,.82))
+				puppy.position=size*Vector2(.37,.82)
+				if location=="Puppy Club":
+					puppy.position=Vector2(size.x*.38,size.y-UI.safe_insets(20).bottom-12)
+					puppy.portrait_height=minf(puppy.portrait_height,size.y*.18)
 				if beside_resident:
 					puppy.position=size*Vector2(.60 if location=="Harbor" else (.57 if location=="Beach" else .52),.955)
 					puppy.position.y=minf(puppy.position.y,size.y-UI.safe_insets(20).bottom-8)
@@ -365,6 +395,12 @@ func _gui_input(event: InputEvent) -> void:
 			puppy.notice_point(point)
 			accept_event()
 			return
+		if is_instance_valid(clinic_station) and clinic_talk.is_valid():
+			var local_point = point-clinic_station.position
+			if local_point.x < clinic_station.size.x*.55 and clinic_station._has_point(local_point):
+				clinic_talk.call()
+				accept_event()
+				return
 		if location == "Home":
 			if is_instance_valid(shell_display) and shell_display.visible and shell_display.get_rect().grow(10.0/(world.scale.x*shell_display.scale.x)).has_point(shell_display.to_local(world.to_global(point))):
 				Game.say(IslandMoments.shell_memory(Game))
@@ -402,7 +438,7 @@ func show_playmate() -> void:
 	playmate_shadow.scale = Vector2(1.05, 0.65) * (playmate_height / 170.0)
 	world.add_child(playmate_shadow)
 	playmate = Sprite2D.new()
-	playmate.texture = Art.PUPPIES.Puppy
+	playmate.texture = Art.dog_pose("Puppy")
 	var style = ShaderMaterial.new()
 	style.shader = preload("res://scripts/dog_style.gdshader")
 	style.set_shader_parameter("recolor", true)
@@ -433,7 +469,7 @@ func animate_playdate(step: int) -> void:
 	playmate.rotation = 0
 	playmate.modulate = Color.WHITE
 	playmate.region_enabled = false
-	playmate.texture = Art.PUPPIES[IslandAdventure.BUDDIES[companion_name()].breed]
+	playmate.texture = Art.dog_pose(IslandAdventure.BUDDIES[companion_name()].breed)
 	playmate.scale = Vector2.ONE * (170.0 / playmate.texture.get_height())
 	playmate.offset = Vector2(0, -playmate.texture.get_height() * 0.5)
 	playmate.position = Vector2(770, 580)
@@ -457,7 +493,7 @@ func animate_playdate(step: int) -> void:
 		playdate_tween.tween_property(playmate,"position:y",580.0,0.3)
 		playdate_tween.tween_callback(func(): ball.visible = false)
 	else:
-		playmate.texture = Art.SLEEP_TEXTURES[IslandAdventure.BUDDIES[companion_name()].breed]
+		playmate.texture = Art.dog_pose(IslandAdventure.BUDDIES[companion_name()].breed,true)
 		playmate.region_enabled = true
 		playmate.region_rect = Rect2(Vector2.ZERO,playmate.texture.get_size())
 		playmate.offset = Vector2(0,-playmate.region_rect.size.y*0.5)
@@ -559,7 +595,7 @@ func present_location_dog() -> void:
 		return
 	puppy.controlled = true
 	puppy.location_portrait = true
-	if location == "Beach" or size.y>size.x:
+	if location == "Beach" or size.y>size.x or is_instance_valid(clinic_station):
 		puppy.scale = Vector2.ONE
 		_resize_world()
 		puppy.set_pose(Game.resting)
@@ -580,7 +616,7 @@ func update_playmate(force_idle: bool = false) -> void:
 	var name = companion_name()
 	var buddy: Dictionary = IslandAdventure.BUDDIES[name]
 	if force_idle or (shared_clock < 0 and (playdate_tween == null or not playdate_tween.is_running())):
-		playmate.texture = Art.PUPPIES[buddy.breed]
+		playmate.texture = Art.dog_pose(buddy.breed)
 		playmate.region_enabled = false
 		playmate.offset = Vector2(0,-playmate.texture.get_height()*0.5)
 		playmate.scale = Vector2.ONE*(playmate_height/playmate.texture.get_height())
@@ -627,12 +663,12 @@ func update_shared_game() -> void:
 		playmate.position = Vector2(770,580).lerp(Vector2(715,580),travel)
 		if travel < 1 and not Game.reduce_motion:
 			var frame = int(55.0*travel/60.0*8)%8
-			playmate.texture = Art.WALKS[breed]
+			playmate.texture = Art.walk_sheet(breed)
 			playmate.region_rect = Art.WALK_REGIONS[breed][frame]
 			playmate.scale = Vector2.ONE*(170.0/float(Art.WALK_HEIGHTS[breed]))
 			playmate.flip_h = true
 		else:
-			playmate.texture = Art.PUPPIES[breed]
+			playmate.texture = Art.dog_pose(breed)
 			playmate.region_rect = Rect2(Vector2.ZERO,playmate.texture.get_size())
 			playmate.scale = Vector2.ONE*(170.0/playmate.texture.get_height())
 			playmate.flip_h = false
@@ -650,7 +686,7 @@ func show_buddy_walk(origin: Vector2, destination: Vector2, weight: float) -> vo
 	playmate.position = origin.lerp(destination,weight)
 	var stride = (64.0 if breed=="Puppy" else 104.0)*170.0/(180.0 if breed=="Puppy" else 320.0)
 	var frame = int(origin.distance_to(playmate.position)/stride*8)%8
-	playmate.texture = Art.WALKS[breed]
+	playmate.texture = Art.walk_sheet(breed)
 	playmate.region_enabled = true
 	playmate.region_rect = Art.WALK_REGIONS[breed][frame]
 	playmate.scale = Vector2.ONE*(170.0/float(Art.WALK_HEIGHTS[breed]))
@@ -687,7 +723,7 @@ func update_welcome_picnic() -> void:
 	playmate.region_enabled = true
 	if walking:
 		var frame = int((45.0 * shared_clock / 1.4) / 55.0 * 8) % 8
-		playmate.texture = Art.WALKS["Shiba Inu"]
+		playmate.texture = Art.walk_sheet("Shiba Inu")
 		playmate.region_rect = Art.WALK_REGIONS["Shiba Inu"][frame]
 		playmate.scale = Vector2.ONE * (playmate_height / Art.WALK_HEIGHTS["Shiba Inu"])
 		playmate.position = Vector2(825,580).lerp(Vector2(780,580), shared_clock / 1.4)
@@ -695,7 +731,7 @@ func update_welcome_picnic() -> void:
 		var anchor: float = Art.WALK_ANCHORS["Shiba Inu"][frame]
 		playmate.offset.x = anchor - playmate.region_rect.size.x * 0.5
 	else:
-		playmate.texture = Art.SLEEP_TEXTURES["Shiba Inu"] if shared_kind == "Welcome3" else Art.PUPPIES["Shiba Inu"]
+		playmate.texture = Art.dog_pose("Shiba Inu",true) if shared_kind == "Welcome3" else Art.dog_pose("Shiba Inu")
 		playmate.region_rect = Rect2(Vector2.ZERO, playmate.texture.get_size())
 		playmate.scale = Vector2.ONE * ((playmate_height * 0.65 if shared_kind == "Welcome3" else playmate_height) / playmate.texture.get_height())
 		playmate.flip_h = false

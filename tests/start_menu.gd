@@ -25,6 +25,8 @@ func run() -> void:
 	await process_frame
 	await process_frame
 	await process_frame
+	for unused in ["backgrounds/shop_portrait.png","backgrounds/club_portrait.webp","backgrounds/island_anime_connected.png","puppies/toy_poodle_bare_anime.png","characters/nora_floor.webp"]:
+		check(not ResourceLoader.has_cached("res://assets/manga/"+unused),"First launch leaves unused artwork unloaded: "+unused)
 	var menu = current_scene
 	check(menu.scene_file_path=="res://scenes/start_menu.tscn","New players still begin with the title and name picker")
 	await process_frame
@@ -57,7 +59,7 @@ func run() -> void:
 	game.breed = GrowthRoutes.PLAYER_BREED
 	game.resting = false
 	puppy._process(0)
-	check(puppy.napping and puppy.sprite.texture == Art.SLEEP_TEXTURES["Shiba Inu"], "Starting puppy begins asleep")
+	check(puppy.napping and puppy.sprite.texture == Art.dog_pose("Shiba Inu",true), "Starting puppy begins asleep")
 	var nap_position: Vector2 = puppy.position
 	var sleeping_frames = 0
 	for tick in 1200:

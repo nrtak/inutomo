@@ -54,6 +54,7 @@ var journal: Array = []
 var cooldowns: Dictionary = {}
 var save_clock = 0.0
 var save_error = ""
+var unreadable_progress = false
 var storage_path = SAVE_PATH
 var paused_at = 0.0
 
@@ -70,7 +71,7 @@ func _process(delta: float) -> void:
 	save_clock += delta
 	if save_clock >= 15.0:
 		save_clock = 0.0
-		save_game()
+		save_game(true)
 
 func advance(seconds: float, active: bool = true) -> void:
 	PuppyHealth.advance(self, seconds, active, resting)
@@ -403,7 +404,7 @@ func begin_growth_visit(date: String = "") -> void:
 	if intro_seen and is_puppy() and pending_stage.is_empty() and earned_stage_index()>stage_index():
 		pending_stage=STAGE_NAMES[earned_stage_index()]
 	if intro_seen or name_chosen:
-		save_game()
+		save_game(true)
 
 func reveal_growth() -> void:
 	if pending_stage.is_empty() or pending_stage==growth_stage(): return
@@ -419,7 +420,9 @@ func reveal_growth() -> void:
 	stage_reached.emit(last_stage)
 	changed.emit()
 
-func save_game() -> bool:
+func save_game(automatic: bool = false) -> bool:
+	if automatic and unreadable_progress:
+		return false
 	record_play_day()
 	var data = {"version": 1, "health": health, "needs": needs, "name": puppy_name, "breed": breed,
 		"walking": walking, "first_day": first_day, "play_days": play_days,
@@ -450,6 +453,7 @@ func save_game() -> bool:
 	var result = DirAccess.rename_absolute(absolute + ".tmp", absolute)
 	save_error = "" if result == OK else "Could not replace the save file."
 	if result == OK:
+		unreadable_progress = false
 		var reminders = get_node_or_null("/root/Reminders")
 		if is_instance_valid(reminders):
 			reminders.sync_preference()
@@ -546,7 +550,7 @@ func valid_save(data: Variant) -> bool:
 	if not data.get("collection") is Array or not data.get("journal") is Array:
 		return false
 	for dog in data.collection:
-		if not dog is Dictionary or not dog.get("name") is String or dog.get("breed") not in Art.PUPPIES:
+		if not dog is Dictionary or not dog.get("name") is String or dog.get("breed") not in Art.BREED_FILES:
 			return false
 	for entry in data.journal:
 		if not entry is String:
@@ -573,10 +577,11 @@ func load_game() -> void:
 	var data = read_data(storage_path)
 	if not valid_save(data):
 		data = read_data(storage_path + ".bak")
-	if not valid_save(data):
-		if FileAccess.file_exists(storage_path):
-			save_error = "Save could not be read. Starting a fresh island."
-		return
+		if not valid_save(data):
+			unreadable_progress = FileAccess.file_exists(storage_path) or FileAccess.file_exists(storage_path + ".bak")
+			save_error = "Save could not be read. Starting a fresh island." if unreadable_progress else ""
+			return
+	unreadable_progress = false
 	save_error = ""
 	for key in NEEDS:
 		needs[key] = clampf(float(data.needs[key]), 0, 100)
@@ -641,7 +646,7 @@ func load_game() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED and paused_at <= 0.0:
 		paused_at = Time.get_unix_time_from_system()
-		save_game()
+		save_game(true)
 	elif what == NOTIFICATION_APPLICATION_RESUMED and paused_at > 0:
 		var away = maxf(0,Time.get_unix_time_from_system()-paused_at)
 		record_return(away)
@@ -649,7 +654,7 @@ func _notification(what: int) -> void:
 		paused_at = 0.0
 		begin_growth_visit()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
-		save_game()
+		save_game(true)
 
 func record_return(seconds: float) -> void:
 	# Presentation only: a clock change must never grant rewards or extra growth.

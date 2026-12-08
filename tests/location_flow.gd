@@ -63,7 +63,7 @@ func run():
 		view.size=dimensions
 		UI.safe_override={"left":20 if dimensions.y>dimensions.x else 105,"right":20 if dimensions.y>dimensions.x else 105,"top":60 if dimensions.y>dimensions.x else 20,"bottom":45 if dimensions.y>dimensions.x else 25}
 		for place in ["Shop","Vet Clinic","Keeper’s Cottage","Lighthouse Room"]:
-			for breed in Art.PUPPIES:
+			for breed in Art.BREED_FILES:
 				game.breed=breed
 				main.show_page(place)
 				await settle()
@@ -152,10 +152,15 @@ func run():
 	game.life.moments.shell=true
 	main.show_page("Puppy Club")
 	await settle()
-	check(main.habitat.companion_name()=="Momo" and not main.world_host.get_node("ClubNeighbors").dogs[0].visible,"The familiar Momo steps forward only once")
 	var room=main.habitat
-	var friend_rect=room.playmate.get_global_transform()*room.playmate.get_rect()
-	check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(friend_rect),"Momo's greeting fits the portrait stage")
+	var visitors=main.world_host.get_node("ClubNeighbors")
+	check(visitors.dogs.size()==2 and not is_instance_valid(room.playmate),"The shell memory still shows exactly two club friends")
+	for visitor in visitors.dogs:
+		var breed=visitor.get_meta("breed")
+		check(breed==IslandAdventure.BUDDIES[str(visitor.name)].breed and breed!=game.breed,"Club friends keep their own breeds")
+		var friend_rect=visitor.get_global_transform()*visitor.get_rect()
+		check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(friend_rect),"Both friends fit the club floor")
+		check(friend_rect.size.y>=room.puppy.pose_height()*.63,"Club playmates share the player's scale even when bowing")
 	game.items.Toy=1
 	game.life.toy="Toy"
 	game.needs.Energy=90

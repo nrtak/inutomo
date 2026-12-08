@@ -155,21 +155,21 @@ func run():
 		var dog = load("res://scripts/puppy.gd").new()
 		root.add_child(dog)
 		dog.set_process(false)
-		check(not dog.outfit_equipped() and dog.sprite.texture==Art.PUPPIES[breed],"Every breed starts with a bare neck: "+breed)
-		check(dog.walk_frames.size()==8 and dog.walk_texture==Art.WALKS[breed],"Every breed has eight matching walk poses")
+		check(not dog.outfit_equipped() and dog.sprite.texture==Art.dog_pose(breed),"Every breed starts with a bare neck: "+breed)
+		check(dog.walk_frames.size()==8 and dog.walk_texture==Art.walk_sheet(breed),"Every breed has eight matching walk poses")
 		if Art.EXTRA_DOGS.has(breed):
 			for dressed in [false,true]:
 				var pose = Art.expression_texture(breed,"Tug",dressed)
 				var mouth = Art.tug_mouth(breed,dressed)
 				check(mouth.y>=pose.get_height()*0.55 and Rect2(Vector2.ZERO,pose.get_size()).has_point(mouth),"Tug attaches to the lower muzzle instead of pink ears: "+breed)
 		for dressed in [false,true]:
-			var atlas: Texture2D = (Art.DRESSED_WALKS if dressed else Art.WALKS)[breed]
+			var atlas: Texture2D = Art.walk_sheet(breed,dressed)
 			var frames: Array = (Art.DRESSED_WALK_DATA if dressed else Art.WALK_DATA)[breed].regions
 			for frame in frames:
 				check(Rect2(Vector2.ZERO,atlas.get_size()).encloses(Rect2(frame[0],frame[1],frame[2],frame[3])),"Every registered walk frame stays inside its own atlas: "+breed)
 		for asleep in [false,true]:
 			dog.set_pose(asleep)
-			check(dog.sprite.texture == (Art.SLEEP_TEXTURES if asleep else Art.PUPPIES)[breed],"Sleep and idle use this breed's own bare artwork")
+			check(dog.sprite.texture == Art.dog_pose(breed,asleep),"Sleep and idle use this breed's own bare artwork")
 		for pose in ["Tilt","Stretch","Greet","Tug","Bow","Sniff"]:
 			check(MomentArt.dog(breed,pose)!=null,"Every breed has its own scene and reaction pose: "+pose)
 		for command in ["Paw","Spin","Bow","Roll Over"]:

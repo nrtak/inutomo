@@ -32,7 +32,7 @@ static func feeding_point(game: Node) -> Vector2:
 	# Leave room for sitting, walking and the wider sleeping pose beside the bowl.
 	var breed: String = game.breed
 	var height = lerpf(180,280,game.growth_fraction()) if game.is_puppy() else Art.adult_height(breed)
-	var awake_width = Art.PUPPIES[breed].get_width()*height/Art.PUPPIES[breed].get_height()
+	var awake_width = Art.dog_pose(breed).get_width()*height/Art.dog_pose(breed).get_height()
 	var width = maxf(awake_width,lerpf(200,290,game.growth_fraction()) if game.is_puppy() else Art.sleeping_width(breed))
 	for region in Art.WALK_REGIONS[breed]:
 		width = maxf(width,region.size.x*height/float(Art.WALK_HEIGHTS[breed]))

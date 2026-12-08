@@ -89,6 +89,13 @@ var next_idle_delay = randf_range(12, 26)
 var quiet_pose = ""
 var quiet_remaining = 0.0
 var last_quiet_pose = ""
+var wag_material: ShaderMaterial
+var scratch_sheet: Texture2D
+var meal_steps: Texture2D
+var meal_stride=1.0
+const SCRATCH_FRAMES = [0,2,1,2,1,2,0]
+const SCRATCH_BEAT = .22
+const WAG_SECONDS = 2.0
 var yawn_while_settled = false
 var offer_other_paw = false
 const QUIET_ART = preload("res://assets/manga/puppies/shiba_quiet_poses.png")
@@ -125,6 +132,7 @@ func _ready() -> void:
 	sprite.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sleep_material = ShaderMaterial.new()
 	sleep_material.shader = preload("res://scripts/sleep_cutout.gdshader")
+	sleep_material.set_shader_parameter("painted_coat",true)
 	style_material = ShaderMaterial.new()
 	style_material.shader = preload("res://scripts/dog_style.gdshader")
 	pet_material = style_material.duplicate()
@@ -137,6 +145,9 @@ func _ready() -> void:
 	action_item.material=UI.art_cutout()
 	action_item.visible=false
 	add_child(action_item)
+	if home_interactions:
+		decision=randf_range(95,155)
+		next_idle_delay=randf_range(8,16)
 	Game.care_performed.connect(react_to_care)
 	set_breed()
 	position = Vector2(640, 550)
@@ -153,7 +164,7 @@ func set_breed() -> void:
 	set_pose(false)
 
 func set_pose(asleep: bool) -> void:
-	var texture: Texture2D = (Art.DRESSED_SLEEP_TEXTURES[Game.breed] if asleep else Art.DRESSED_PUPPIES[Game.breed]) if outfit_equipped() else (Art.SLEEP_TEXTURES[Game.breed] if asleep else Art.PUPPIES[Game.breed])
+	var texture: Texture2D = Art.dog_pose(Game.breed,asleep,outfit_equipped())
 	sprite.material = sleep_material
 	var accessory: String = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
 	if Goods.ITEMS.has(accessory) and Goods.ITEMS[accessory].has("color") and (not preview_accessory.is_empty() or Game.items.get(accessory, 0) > 0):
@@ -225,6 +236,18 @@ func travel_height() -> float:
 
 func available_sprite_width() -> float:
 	return screen_width_limit/maxf(.01,scale.x) if include_actor_scale_in_width_limit else screen_width_limit
+
+func place_on_exam_table(station: Rect2, asleep: bool) -> void:
+	location_portrait = true
+	presentation_style = "Beach"
+	portrait_height = station.size.y * (.32 if puppy_size else .355)
+	# Fit the seated patient to the pad independently of its widest running frame.
+	portrait_width = portrait_height * widest_travel_ratio
+	screen_width_limit = station.size.x * .61
+	scale = Vector2.ONE
+	position = station.position + station.size * Art.CLINIC_PAWS
+	target = position
+	set_pose(asleep)
 
 func pose_height() -> float:
 	return minf(portrait_height,portrait_width/widest_travel_ratio) if presentation_style=="Beach" else travel_height()
@@ -315,7 +338,12 @@ func show_reaction_pose(pose: String) -> void:
 func show_meal_reaction() -> void:
 	var elapsed = reaction_duration-reaction_time
 	var eating = elapsed>=FIRST_BITE and reaction_time>=0.45
-	show_reaction_pose("Sniff" if eating else ("Greet" if elapsed<0.65 else "Tilt"))
+	var at_bowl=home_interactions and Game.life.bowl
+	if at_bowl and Game.breed=="Shiba Inu" and elapsed<FIRST_BITE and not Game.reduce_motion:
+		sprite.flip_h=bowl_bounds().get_center().x<position.x
+		show_meal_step(3)
+	else:
+		show_reaction_pose("Sniff" if eating else ("Greet" if elapsed<FIRST_BITE else "Tilt"))
 	if home_interactions and reaction_time>=0.45 and Game.life.bowl:
 		sprite.flip_h = bowl_bounds().get_center().x<position.x
 	if eating and not Game.reduce_motion:
@@ -345,7 +373,7 @@ func beside_bowl() -> Vector2:
 	return IslandLife.feeding_point(Game) if is_inf(feeding_spot.x) else feeding_spot
 
 func sleep_overlaps_bowl() -> bool:
-	var size_px: Vector2 = Art.SLEEP_TEXTURES[Game.breed].get_size()
+	var size_px: Vector2 = Art.dog_pose(Game.breed,true).get_size()
 	var footprint = size_px*(sleeping_pose_width()/size_px.x)
 	return bowl_bounds().intersects(Rect2(position-Vector2(footprint.x*0.5,footprint.y),footprint))
 
@@ -425,6 +453,33 @@ func show_quiet_frame(index: int) -> void:
 	sprite.rotation = 0
 	reaction_icon.hide()
 
+func show_tail_wag() -> void:
+	# The standing pose was fitted earlier in this frame. Move only the curled tail.
+	var standing = sprite.texture as AtlasTexture
+	if not standing: return
+	if wag_material==null: wag_material=style_material.duplicate()
+	var atlas_size=standing.atlas.get_size()
+	var region=standing.region
+	wag_material.set_shader_parameter("wag_rect",Vector4(region.position.x/atlas_size.x,region.position.y/atlas_size.y,region.size.x/atlas_size.x,region.size.y/atlas_size.y))
+	wag_material.set_shader_parameter("recolor",outfit_equipped())
+	wag_material.set_shader_parameter("bandana",style_material.get_shader_parameter("bandana"))
+	var progress=clampf(1.0-quiet_remaining/WAG_SECONDS,0,1)
+	wag_material.set_shader_parameter("wag_amount",sin(progress*PI)*(.5-.5*cos(progress*TAU*2.0)))
+	sprite.material=wag_material
+
+func show_ear_scratch() -> void:
+	if scratch_sheet==null: scratch_sheet=load("res://assets/manga/puppies/shiba_ear_scratch.webp")
+	var cell=scratch_sheet.get_size()/Vector2(3,2)
+	var beat=clampi(int(SCRATCH_FRAMES.size()-quiet_remaining/SCRATCH_BEAT+.001),0,SCRATCH_FRAMES.size()-1)
+	sprite.texture=scratch_sheet
+	sprite.region_enabled=true
+	sprite.region_rect=Rect2(Vector2(SCRATCH_FRAMES[beat],1 if outfit_equipped() else 0)*cell,cell)
+	visible_size=cell
+	sprite.offset=Vector2(0,-cell.y*.5)
+	base_scale=pose_height()*.87/cell.y
+	sprite.scale=Vector2.ONE*base_scale
+	fit_screen_width()
+
 func idle_expression(delta: float) -> void:
 	if Game.reduce_motion or Game.resting or napping or PuppyHealth.unwell(Game) or reaction_time>0 or not pending_decor_action.is_empty() or position.distance_to(target)>1:
 		reset_idle()
@@ -438,15 +493,23 @@ func idle_expression(delta: float) -> void:
 		expression_clock = 0
 		var choices = ["Tilt","Sniff"]
 		if Game.breed=="Shiba Inu": choices.append("Lie down")
+		if home_interactions and Game.breed=="Shiba Inu":
+			choices.append_array(["Tail wag","Ear scratch"])
 		choices.erase(last_quiet_pose)
 		quiet_pose = choices.pick_random()
 		last_quiet_pose = quiet_pose
 		quiet_remaining = randf_range(12,26) if quiet_pose=="Lie down" else randf_range(1.8,3.2)
+		if quiet_pose=="Tail wag": quiet_remaining=WAG_SECONDS
+		if quiet_pose=="Ear scratch": quiet_remaining=SCRATCH_BEAT*SCRATCH_FRAMES.size()
 		yawn_while_settled = quiet_pose=="Lie down" and randf()<.45
 	var facing_left = sprite.flip_h
 	if quiet_pose=="Lie down":
 		show_quiet_frame(1 if yawn_while_settled and quiet_remaining<=3.8 and quiet_remaining>2.5 else 0)
 		sprite.scale.y *= 1.0+sin(clock*1.45)*.0035
+	elif quiet_pose=="Tail wag":
+		show_tail_wag()
+	elif quiet_pose=="Ear scratch":
+		show_ear_scratch()
 	else:
 		show_reaction_pose(quiet_pose)
 	sprite.flip_h = facing_left
@@ -475,6 +538,31 @@ func show_action_item(texture: Texture2D, kind: String = "Find", seconds: float 
 		begin_expression("Sniff",0.9)
 	update_action_item(0)
 
+func place_brush(elapsed: float) -> void:
+	# Trace the crown, then the shoulder and upper back. The bristles are at
+	# the lower-left of the brush illustration, away from the raised handle.
+	var path=[Vector2(.78,.10),Vector2(.64,.13),Vector2(.50,.36),Vector2(.38,.45)]
+	var t=0.0 if Game.reduce_motion else fposmod(elapsed,1.65)/1.65
+	var contact: Vector2
+	if t<.26:
+		contact=path[0].lerp(path[1],smoothstep(0,.26,t))
+	elif t<.55:
+		contact=path[1].lerp(path[2],smoothstep(.26,.55,t))
+	elif t<.83:
+		contact=path[2].lerp(path[3],smoothstep(.55,.83,t))
+	else:
+		var lift=smoothstep(.83,1,t)
+		contact=path[3].lerp(path[0],lift)-Vector2(0,sin(lift*PI)*.19)
+	action_item.flip_h=not sprite.flip_h # Keep the handle on the shoulder side of the face.
+	if sprite.flip_h: contact.x=1.0-contact.x
+	var rect=sprite.get_rect()
+	var fur=to_local(sprite.to_global(rect.position+rect.size*contact))
+	var brush_size=action_item.texture.get_size()
+	var brush_width=clampf(rect.size.y*sprite.scale.y*.50,48,142)
+	action_item.scale=Vector2.ONE*(brush_width/brush_size.x)
+	var bristles=Vector2(.73 if action_item.flip_h else .27,.93)
+	action_item.position=fur-(bristles-Vector2(.5,.5))*brush_size*action_item.scale
+
 func update_action_item(delta: float) -> void:
 	if not is_instance_valid(action_item): return
 	var previous=action_item_time
@@ -490,13 +578,13 @@ func update_action_item(delta: float) -> void:
 	action_item.scale=Vector2.ONE*(object_size/maxf(1,action_item.texture.get_size().length()))
 	action_item.modulate.a=minf(1,action_item_time*3)
 	action_item.rotation=0
+	action_item.flip_h=false
 	match action_item_kind:
 		"Care":
 			if cuddly_settle():
 				action_item.visible=false
 				return
-			action_item.position=Vector2(width*.27,-height*.56+(0 if Game.reduce_motion else fposmod(elapsed,0.65)*24))
-			action_item.rotation=-.35
+			place_brush(elapsed)
 		"Treat":
 			action_item.position=Vector2(width*.22,-height*.55)
 			action_item.scale*=lerpf(.3,1.0,action_item_time/action_item_duration)
@@ -693,7 +781,7 @@ func _animate(delta: float) -> void:
 	queue_redraw()
 	reaction_icon.visible = reaction_time > 0 or carrying_toy
 	if reaction_time > 0 and not controlled and (reaction_kind != "Come" or position.distance_to(target) < 1):
-		sprite.flip_h = false
+		if reaction_kind!="Care": sprite.flip_h=false
 		sprite.rotation = 0
 		var bounce = 0.0 if Game.reduce_motion else absf(sin(reaction_time * 7))
 		match reaction_kind:
@@ -738,7 +826,7 @@ func _animate(delta: float) -> void:
 		return
 	sprite.rotation = 0
 	if decision <= 0 and not controlled and quiet_remaining<=0 and position.distance_to(target)<=1 and pending_decor_action.is_empty():
-		decision = randf_range(24,55)
+		decision = randf_range(95,155) if home_interactions else randf_range(24,55)
 		if home_interactions and Game.needs.Hunger>=45 and Game.needs.Energy>=30 and randf() < (0.3 if IslandLife.personality(Game)=="Playful" else 0.12) and begin_toy_visit():
 			pass
 		elif not baby and Game.needs.Energy < 20:
@@ -747,7 +835,7 @@ func _animate(delta: float) -> void:
 		elif not baby and home_interactions and Game.life.bowl and Game.needs.Hunger < 30:
 			target = beside_bowl()
 			mood = "Looking for a tasty snack"
-		elif randf()<0.55:
+		elif not home_interactions and randf()<0.55:
 			var reach = 28.0 if baby else 62.0
 			target = (position+Vector2(randf_range(-reach,reach),randf_range(-10,10))).clamp(bounds.position,bounds.end)
 			mood = "Finding a comfortable spot"
@@ -822,9 +910,9 @@ func advance_walk(delta: float) -> bool:
 
 func prepare_walk_frames() -> void:
 	dressed_walk = outfit_equipped()
-	walk_texture = (Art.DRESSED_WALKS if dressed_walk else Art.WALKS)[Game.breed]
+	walk_texture = Art.walk_sheet(Game.breed,dressed_walk)
 	walk_frames.clear()
-	var standing: Texture2D=(Art.DRESSED_PUPPIES if dressed_walk else Art.PUPPIES)[Game.breed]
+	var standing: Texture2D=Art.dog_pose(Game.breed,false,dressed_walk)
 	widest_travel_ratio=standing.get_size().aspect()
 	var walk: Dictionary=(Art.DRESSED_WALK_DATA if dressed_walk else Art.WALK_DATA)[Game.breed]
 	for bounds in walk.regions:
@@ -866,7 +954,24 @@ func show_contact_frame(frame: int, height: float) -> void:
 	sprite.scale=Vector2.ONE*base_scale
 	fit_screen_width()
 
+func show_meal_step(frame: int) -> void:
+	if meal_steps==null: meal_steps=load("res://assets/manga/puppies/shiba_meal_steps.webp")
+	var cell=meal_steps.get_size()/Vector2(4,2)
+	sprite.texture=meal_steps
+	sprite.region_enabled=true
+	sprite.region_rect=Rect2(Vector2(frame,1 if outfit_equipped() else 0)*cell,cell)
+	visible_size=cell
+	sprite.offset=Vector2(0,-cell.y*.5)
+	base_scale=travel_height()/cell.y
+	sprite.scale=Vector2.ONE*base_scale
+	fit_screen_width()
+
 func set_walk_pose() -> void:
+	if pending_decor_action=="Feed" and Game.breed=="Shiba Inu" and not Game.reduce_motion and route_points.size()<=1:
+		var remaining=position.distance_to(target)
+		if remaining<=meal_stride:
+			show_meal_step(clampi(int((1.0-remaining/meal_stride)*4.0),0,3))
+			return
 	if Game.breed=="Shiba Inu" and (returning_ball or carrying_toy):
 		show_contact_frame(8+int(fposmod(stride_distance/stride_length(),1.0)*4),travel_height())
 		return
@@ -957,6 +1062,7 @@ func react_to_care(kind: String) -> void:
 			wake_briefly()
 			awake_remaining = maxf(awake_remaining, 30)
 			target = destination
+			if kind=="Feed": meal_stride=minf(stride_length(),position.distance_to(destination))
 			pending_decor_action = kind
 			reaction_time = 0
 			decision = 30
@@ -1003,9 +1109,13 @@ func react_to_care(kind: String) -> void:
 	if kind == "Play" and icon_name != "heart" and Game.items.get(Game.life.toy, 0) > 0:
 		reaction_icon.texture = Goods.picture(Game.life.toy)
 	reaction_icon.scale = Vector2.ONE * (58.0 / reaction_icon.texture.get_width())
-	if kind in ["Care","Treat","Play"]:
-		var picture=Goods.picture("Brush" if kind=="Care" else (Game.last_food if kind=="Treat" and Goods.ITEMS.has(Game.last_food) else (Game.life.toy if kind=="Play" and Goods.ITEMS.has(Game.life.toy) and Game.items.get(Game.life.toy,0)>0 else ("Treat" if kind=="Treat" else "Toy"))))
-		show_action_item(picture,kind,reaction_duration)
+	if kind=="Care":
+		show_action_item(load("res://assets/manga/goods/grooming_brush.webp"),kind,reaction_duration)
+	elif kind=="Treat":
+		show_action_item(Goods.picture(Game.last_food if Goods.ITEMS.has(Game.last_food) else "Treat"),kind,reaction_duration)
+	elif kind=="Play":
+		var toy: String=Game.life.toy if Game.items.get(Game.life.toy,0)>0 else "Toy"
+		show_action_item(Goods.picture(toy),kind,reaction_duration)
 	mood = {"Feed": "Enjoying a tasty snack", "Play": "Wiggling with excitement", "Care": "Feeling fresh and loved", "Rest": "Settling in for a nap", "Pet": "Leaning into a gentle pat", "Treat": "Savoring a little reward", "Sniff": "Sniffing the salty breeze", "Sit": "Trying a patient little sit"}.get(kind, "Enjoying island life")
 	if kind in IslandLife.COMMANDS:
 		var level = int(Game.life.training.get(kind,0))

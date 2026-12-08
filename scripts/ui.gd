@@ -22,7 +22,7 @@ static func art_cutout() -> ShaderMaterial:
 	return cutout_material
 
 static func resident_icon(texture: Texture2D) -> Texture2D:
-	var frame = Art.resident_frames(Art.daily_portrait(texture))[0] as AtlasTexture
+	var frame = Art.resident_frames(texture)[0] as AtlasTexture
 	var icon = AtlasTexture.new()
 	icon.atlas = frame.atlas
 	var region = frame.region
@@ -122,17 +122,17 @@ static func column(gap: int = 12) -> VBoxContainer:
 	return v
 
 # Torso portraits at the screen edge, with a speech bubble above and beside them.
-static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "", illustration: Texture2D = null) -> VBoxContainer:
-	texture = Art.daily_portrait(texture)
+static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "", illustration: Texture2D = null, at_work: bool = false) -> VBoxContainer:
 	var safe = safe_insets(24)
 	var interior: TextureRect
-	if room in Art.ROOM_PORTRAITS and illustration == null:
+	if room in Art.ROOM_PORTRAITS and illustration == null and (not at_work or character_name=="June"):
 		interior = TextureRect.new()
 		interior.name = "ConversationInterior"
 		interior.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		interior.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		interior.texture = Art.ROOM_PORTRAITS[room]
+		interior.texture = Art.background(room,true)
 		parent.add_child(interior)
+		preload("res://scripts/room_keepsake.gd").mount(interior,room,false)
 		parent.get_node("/root/Daylight").apply_to(interior, room+" Portrait")
 	var stage = Control.new()
 	stage.name = "ConversationCharacter"
@@ -145,8 +145,13 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	stage.clip_contents = true
 	parent.add_child(stage)
 	var portrait = ResidentPortrait.new()
-	if illustration:
-		portrait.texture = illustration
+	var illustration_path = illustration.resource_path if illustration else ""
+	var grooming = illustration_path == Art.CLINIC_GROOM_PATH
+	var clinic_visit = grooming or illustration_path == Art.CLINIC_CHECK_PATH
+	if at_work:
+		portrait.configure_work(character_name,false)
+	elif illustration:
+		portrait.texture = Art.clinic_texture(grooming) if clinic_visit else illustration
 	else:
 		portrait.configure(texture)
 	var cutout = portrait.texture
@@ -155,24 +160,14 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(portrait)
 	var patient
-	var grooming = illustration == preload("res://assets/manga/characters/leah_groom.webp")
-	if grooming or illustration == preload("res://assets/manga/characters/leah_check.webp"):
+	if clinic_visit:
 		patient=load("res://scripts/puppy.gd").new()
 		patient.name="ClinicPatient"
 		stage.add_child(patient)
 		patient.set_process(false)
 		patient.set_pose(false)
-		patient.sprite.flip_h=not grooming
-		portrait.z_index=1
-		if not parent.get_node("/root/Game").reduce_motion:
-			var sleeve=ShaderMaterial.new()
-			sleeve.shader=preload("res://scripts/clinic_sleeve.gdshader")
-			sleeve.set_shader_parameter("reach",0.0)
-			portrait.material=sleeve
-			var stroke=portrait.create_tween().set_loops(3 if grooming else 1)
-			stroke.set_trans(Tween.TRANS_SINE)
-			stroke.tween_property(sleeve,"shader_parameter/reach",0.07 if grooming else 0.035,0.48)
-			stroke.tween_property(sleeve,"shader_parameter/reach",0.0,0.56)
+		patient.sprite.flip_h=true
+		layer_clinic_tool(portrait,grooming and not parent.get_node("/root/Game").reduce_motion)
 	var panel = card()
 	panel.name = "ConversationText"
 	var bubble_style = speech_style(Color("fffdf6"), 38)
@@ -216,12 +211,9 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 			interior.visible = stage.size.y>stage.size.x
 			if interior.visible:
 				var source = interior.texture.get_size()
-				var counter_height: float = Art.COUNTER_HEIGHTS[room]
-				var counter_y = parent.size.y*.84
-				var zoom = maxf(parent.size.x*2.16/source.x,counter_y/(source.y*counter_height))
+				var zoom = maxf(parent.size.x/source.x,parent.size.y/source.y)
 				interior.size = source*zoom
-				interior.position = Vector2(parent.size.x*.5-interior.size.x*.25,counter_y-interior.size.y*counter_height)
-				baseline = counter_y-stage.position.y
+				interior.position = (parent.size-interior.size)*.5
 		if stage.size.y>stage.size.x:
 			var width=minf(stage.size.x,690)
 			panel.offset_right=-safe.right-(stage.size.x-width)*.5
@@ -229,13 +221,10 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 			var height=panel.get_combined_minimum_size().y
 			var factor=minf(stage.size.x/image_size.x,maxf(1,baseline-height-24)/image_size.y)
 			if patient:
-				var h=minf(stage.size.x*.73,baseline-height-32)
-				h=maxf(h,1.0)
-				baseline=maxf(height+h+30,baseline*.83)
-				portrait.size=image_size*(h/image_size.y)
-				portrait.position=Vector2((stage.size.x-h*1.34)*.5,baseline-h)
-				patient.scale=Vector2.ONE*h*.61/(patient.visible_size.y*patient.base_scale)
-				patient.position=Vector2(portrait.position.x+h*(.91 if grooming else .985),baseline)
+				var available = maxf(1,baseline-height-52)
+				portrait.size=image_size*minf(stage.size.x/image_size.x,available/image_size.y)
+				portrait.position=Vector2((stage.size.x-portrait.size.x)*.5,baseline-portrait.size.y)
+				patient.place_on_exam_table(portrait.get_rect(),false)
 				panel.offset_bottom=stage.position.y+portrait.position.y-16
 				panel.offset_top=panel.offset_bottom-height
 				tail.position=Vector2(width*.34,panel.size.y)
@@ -250,10 +239,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		portrait.size = image_size * factor
 		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, baseline - portrait.size.y)
 		if patient:
-			portrait.size*=.72
-			portrait.position=Vector2(0,baseline-portrait.size.y)
-			patient.scale=Vector2.ONE*portrait.size.y*.61/(patient.visible_size.y*patient.base_scale)
-			patient.position=Vector2(portrait.size.y*.985,baseline)
+			patient.place_on_exam_table(portrait.get_rect(),false)
 		var bubble_width = minf(500, stage.size.x * 0.47)
 		panel.offset_top = safe.top + 20
 		panel.offset_right = -safe.right - 56
@@ -265,6 +251,31 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	panel.resized.connect(arrange)
 	content.resized.connect(arrange)
 	return content
+
+static func layer_clinic_tool(station: TextureRect, animate_brush: bool) -> void:
+	var sleeve=ShaderMaterial.new()
+	sleeve.shader=preload("res://scripts/clinic_sleeve.gdshader")
+	sleeve.set_shader_parameter("reach",0.0)
+	station.material=sleeve
+	# The tool crosses the fur while the tabletop stays behind the paws.
+	var hand=TextureRect.new()
+	hand.texture=station.texture
+	hand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	hand.stretch_mode=TextureRect.STRETCH_SCALE
+	hand.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	station.add_child(hand)
+	hand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hand.z_index=1
+	hand.add_to_group("island_lighting")
+	var front=sleeve.duplicate()
+	front.set_shader_parameter("hand_only",true)
+	hand.material=front
+	if animate_brush:
+		var stroke=station.create_tween().set_loops(3)
+		stroke.set_trans(Tween.TRANS_SINE)
+		for amount in [.009,0.0]:
+			stroke.tween_property(sleeve,"shader_parameter/reach",amount,.52)
+			stroke.parallel().tween_property(front,"shader_parameter/reach",amount,.52)
 
 static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = TEAL) -> Button:
 	var tile = button(text, action, color)

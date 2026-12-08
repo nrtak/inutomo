@@ -10,12 +10,12 @@ func check(condition: bool, description: String) -> void:
 func check_shiba_art(dog, stage: String) -> float:
 	dog.set_breed()
 	dog.set_pose(false)
-	check(dog.sprite.texture == Art.PUPPIES["Shiba Inu"], stage + " uses the restored bare Shiba standing pose")
+	check(dog.sprite.texture == Art.dog_pose("Shiba Inu"), stage + " uses the restored bare Shiba standing pose")
 	var height: float = dog.sprite.region_rect.size.y * dog.sprite.scale.y
 	dog.set_pose(true)
-	check(dog.sprite.texture == Art.SLEEP_TEXTURES["Shiba Inu"], stage + " uses the restored sleeping Shiba")
+	check(dog.sprite.texture == Art.dog_pose("Shiba Inu",true), stage + " uses the restored sleeping Shiba")
 	dog.set_walk_pose()
-	check(dog.sprite.texture == Art.WALKS["Shiba Inu"], stage + " uses the restored Shiba walk")
+	check(dog.sprite.texture == Art.walk_sheet("Shiba Inu"), stage + " uses the restored Shiba walk")
 	return height
 
 func run() -> void:

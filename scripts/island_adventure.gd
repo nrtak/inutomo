@@ -4,7 +4,7 @@ extends RefCounted
 const BUDDIES = {
  "Momo":{"breed":"Shiba Inu","nature":"Playful","color":Color("ef8b9b")},
  "Pippin":{"breed":"Golden Retriever","nature":"Gentle","color":Color("b4a1e1")},
- "Milo":{"breed":"Puppy","nature":"Curious","color":Color("f5c65b")}
+ "Milo":{"breed":"Beagle","nature":"Curious","color":Color("f5c65b")}
 }
 const CHAPTERS = {
  "Nora":{"title":"A place for everyone","task":"Playdate","goal":1,"intro":"I want every new puppy to feel at home. Share a playdate, then tell me how it went.","middle":"A quiet hello can be the start of a lovely friendship. Your puppy helped our newest friend feel welcome.","end":"I've put a little welcome ribbon in our club memory book. You both belong here."},

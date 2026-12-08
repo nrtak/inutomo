@@ -1,12 +1,16 @@
 class_name BeachStyle
 extends RefCounted
 
-const BACKGROUND = preload("res://assets/manga/backgrounds/beach_arrival.png")
-const PORTRAIT_BACKGROUND = preload("res://assets/manga/backgrounds/beach_portrait.png")
-const KAI = preload("res://assets/manga/characters/kai_idle_sheet.png")
+static var BACKGROUND: Texture2D:
+	get: return load("res://assets/manga/backgrounds/beach_arrival.png")
+static var PORTRAIT_BACKGROUND: Texture2D:
+	get: return load("res://assets/manga/backgrounds/beach_portrait.png")
+static var KAI: Texture2D:
+	get: return load("res://assets/manga/characters/kai_idle_sheet.png")
 const INK = Color("603e29")
 const PAPER = Color("fff6e5")
-const ACTIVITIES = preload("res://assets/manga/ui/beach_activities.png")
+static var ACTIVITIES: Texture2D:
+	get: return load("res://assets/manga/ui/beach_activities.png")
 static var activity_cache: Dictionary = {}
 
 static func activity_picture(index: int) -> Texture2D:
@@ -25,11 +29,20 @@ static func resident_frames() -> Array[Texture2D]:
 	return Art.resident_frames(Art.KAI)
 
 static func dog_texture(breed: String, asleep: bool) -> Texture2D:
-	return Art.SLEEP_TEXTURES[breed] if asleep else Art.PUPPIES[breed]
+	return Art.dog_pose(breed,true) if asleep else Art.dog_pose(breed)
 
 static func column_width(view: Vector2, safe: Dictionary) -> float:
 	if view.y>view.x: return 140
 	return floorf(clampf((view.x-safe.left-safe.right)*0.34,300,440))
+
+static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
+	var left = safe.left
+	var width = maxf(1,view.x-left-safe.right-column_width(view,safe)-16)
+	var floor_y = view.y-safe.bottom-view.y*.05
+	var source = Art.CLINIC_CHECK.get_size()
+	var height = maxf(1,floor_y-safe.top-208)
+	var drawn = source*minf(width/source.x,height/source.y)
+	return Rect2(Vector2(left+(width-drawn.x)*.5,floor_y-drawn.y),drawn)
 
 static func portrait_rect(view: Vector2, image: Vector2, safe: Dictionary) -> Rect2:
 	var left = safe.left+8.0

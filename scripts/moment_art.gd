@@ -16,7 +16,9 @@ static func frame(group: String, key: String) -> Texture2D:
 		cache[id] = texture
 	return cache[id]
 
-static func resident(person: String) -> Texture2D:
+static func resident(person: String, date: String = "") -> Texture2D:
+	var wardrobe = Art.season(date)
+	if wardrobe != "summer": return Art.seasonal_frames(person.to_lower(),wardrobe,"event")[0]
 	return frame("residents", person)
 
 static func dog(breed: String, pose: String, dressed: bool = false) -> Texture2D:

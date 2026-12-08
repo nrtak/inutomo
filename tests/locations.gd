@@ -66,7 +66,7 @@ func run() -> void:
 		main.show_page(place)
 		await process_frame
 		check(main.habitat.location == place, place + " has its own scene")
-		check(main.habitat.background.texture == Art.BACKGROUNDS[place], place + " uses its own art")
+		check(main.habitat.background.texture == Art.background(place), place + " uses its own art")
 		var hub = main.body.get_child(0)
 		check(hub.location == place, "Location actions match the scene")
 	for place in ["Puppy Club", "Park", "Beach", "Shop", "Vet Clinic", "Harbor", "Keeper’s Cottage"]:
@@ -82,15 +82,22 @@ func run() -> void:
 		check(is_instance_valid(main.photo_overlay),"Taking a photo through Menu opens the actual camera")
 		main.close_photo_mode()
 		check(main.habitat.puppy.location_portrait and main.habitat.puppy.current_breed == game.breed, "Location shows the actual current dog")
-		check(WalkArea.contains(main.habitat.puppy.walk_area, main.habitat.puppy.position), "Presentation dog remains on safe ground")
+		if place=="Vet Clinic":
+			var station=main.habitat.clinic_station.get_global_rect()
+			check(main.habitat.puppy.global_position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"The patient rests on the exam table")
+		else:
+			check(WalkArea.contains(main.habitat.puppy.walk_area, main.habitat.puppy.position), place+" dog remains on safe ground")
 		var greeting = main.world_host.get_node_or_null("LocationGreeting")
 		check(is_instance_valid(greeting), "Residents greet automatically without a blocking conversation")
 		check(not is_instance_valid(main.resident_overlay) and main.hud.visible, "Arrival leaves activities usable")
 		var portrait = greeting.get_child(0)
 		var bubble = greeting.get_child(1)
-		check(portrait.get_global_rect().position.x >= UI.safe_insets(24).left and portrait.get_global_rect().end.x <= main.size.x * 0.46, "Arrival keeps the upper body and gestures inside the character area")
+		if place=="Vet Clinic":
+			check(not portrait.visible and main.habitat.clinic_station.visible,"Leah and her patient share the visible exam station")
+		else:
+			check(portrait.get_global_rect().position.x >= UI.safe_insets(24).left and portrait.get_global_rect().end.x <= main.size.x * 0.46, "Arrival keeps the upper body and gestures inside the character area")
+			check(portrait.get_global_rect().end.y >= main.size.y - 1, "Portrait reaches the screen edge without a floating cut")
 		check(portrait is ResidentPortrait and portrait.frames.size() >= 2 and portrait.frames[0].get_size() == portrait.frames[1].get_size(), "Arrival poses keep consistent framing for full arms")
-		check(portrait.get_global_rect().end.y >= main.size.y - 1, "Portrait reaches the screen edge without a floating cut")
 		check(bubble.size.y < main.size.y * 0.35, "Arrival bubble hugs its short text: "+place+str(bubble.size))
 		main.open_photo_mode()
 		check(not greeting.visible, "Photo mode excludes arrival speech and portraits")

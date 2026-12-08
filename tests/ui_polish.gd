@@ -186,7 +186,7 @@ func check_home_care(main,game):
 		dog._process(1.0/60)
 		if not dog.settling_for_rest: break
 	main.update_home_care_feedback()
-	check(main.rest_button.get_meta("caption").text=="Wake" and dog.sprite.texture==Art.SLEEP_TEXTURES[game.breed],"Wake appears alongside the sleeping artwork")
+	check(main.rest_button.get_meta("caption").text=="Wake" and dog.sprite.texture==Art.dog_pose(game.breed,true),"Wake appears alongside the sleeping artwork")
 	main.home_action("Rest")
 	dog.reaction_time=0
 	if is_instance_valid(main.notice_overlay):

@@ -53,14 +53,15 @@ func run():
  game.points = 0
  game.active_seconds = 0
  game.set_reduce_motion(false,false)
- for texture in Art.BACKGROUNDS.values()+[Art.ISLAND]:
+ for place in Art.BACKGROUNDS.keys()+["Island"]:
+  var texture = Art.ISLAND if place=="Island" else Art.background(place)
   check(texture.resource_path.begins_with("res://assets/manga/backgrounds/"),"Every location and map uses the approved manga scenery")
- for breed in Art.PUPPIES:
-  check(Art.PUPPIES[breed] == BeachStyle.dog_texture(breed,false) and Art.SLEEP_TEXTURES[breed] == BeachStyle.dog_texture(breed,true),"Every location uses the same dog poses")
-  check(Art.PUPPIES[breed].atlas.resource_path.begins_with("res://assets/manga/") and Art.SLEEP_TEXTURES[breed].atlas.resource_path.begins_with("res://assets/manga/"),"Resting and awake dogs keep the approved manga style")
+ for breed in Art.BREED_FILES:
+  check(Art.dog_pose(breed) == BeachStyle.dog_texture(breed,false) and Art.dog_pose(breed,true) == BeachStyle.dog_texture(breed,true),"Every location uses the same dog poses")
+  check(Art.dog_pose(breed).atlas.resource_path.begins_with("res://assets/manga/") and Art.dog_pose(breed,true).atlas.resource_path.begins_with("res://assets/manga/"),"Resting and awake dogs keep the approved manga style")
   check(Art.trick_sheet(breed).resource_path.ends_with("_tricks_anime.png") or (Art.EXTRA_DOGS.has(breed) and Art.trick_sheet(breed).resource_path=="res://"+Art.EXTRA_DOGS[breed].bare.atlas),"Tricks use the registered artwork for this breed")
-  check(Art.WALKS[breed].resource_path.ends_with("_walk_anime.png") or (Art.EXTRA_DOGS.has(breed) and Art.WALKS[breed].resource_path=="res://"+Art.EXTRA_DOGS[breed].bare.atlas),"Walking preserves the same dog art style")
-  var sheet_bounds = Rect2(Vector2.ZERO,Art.WALKS[breed].get_size())
+  check(Art.walk_sheet(breed).resource_path.ends_with("_walk_anime.png") or (Art.EXTRA_DOGS.has(breed) and Art.walk_sheet(breed).resource_path=="res://"+Art.EXTRA_DOGS[breed].bare.atlas),"Walking preserves the same dog art style")
+  var sheet_bounds = Rect2(Vector2.ZERO,Art.walk_sheet(breed).get_size())
   for region in Art.WALK_REGIONS[breed]:
    check(sheet_bounds.encloses(region),"Every walk phase stays within its source sheet")
  for source in [Art.NORA,Art.NORA_CORAL,Art.JUNE,Art.JUNE_MINT,Art.BEN,Art.BEN_TRAINING,Art.LEAH,Art.LEAH_TUNIC,Art.OWEN,Art.OWEN_PARCEL,Art.REN,Art.REN_SWEATER,Art.KAI]:

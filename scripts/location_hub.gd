@@ -229,12 +229,7 @@ func _ready() -> void:
  if location=="Beach": add_shell_patch()
  if location=="Park" and not Game.has_outing("Fetch"):
   add_invitation_ball()
- elif location=="Puppy Club" and Game.life.moments.shell:
-  host.habitat.visiting_buddy="Momo"
-  host.habitat.show_playmate()
-  if IslandAdventure.familiar_friend(Game)=="Momo":
-   host.habitat.playmate.texture=MomentArt.dog(IslandAdventure.BUDDIES.Momo.breed,"Tilt")
- if is_instance_valid(invitation_ball) or (location=="Puppy Club" and Game.life.moments.shell):
+ if is_instance_valid(invitation_ball):
   set_process(true)
   host.resized.connect(set_process.bind(true))
  if not Game.resting:
@@ -288,28 +283,6 @@ func _process(delta: float) -> void:
    dog.arrival_frame=-1
    invitation_ball.position=resting_point-invitation_ball.size*.5
    set_process(false)
- elif location=="Puppy Club" and is_instance_valid(room.playmate):
-  var friend=room.playmate
-  var position_on_screen=room.size*Vector2(.18,.85) if room.size.y>room.size.x else room.size*Vector2(.58,.92)
-  var end=room.world.to_local(room.get_global_transform()*position_on_screen)
-  var weight=1.0 if Game.reduce_motion or not Game.can_explore() else smoothstep(0,1.6,arrival_clock)
-  var factor=maxf(.01,room.world.scale.x)
-  if weight<1:
-   room.show_buddy_walk(end-Vector2(room.size.x*.035/factor,0),end,weight)
-  else:
-   var bow=MomentArt.dog("Shiba Inu","Bow",true)
-   friend.texture=bow if arrival_clock<3.5 else Art.DRESSED_PUPPIES["Shiba Inu"]
-   friend.region_enabled=false
-   friend.flip_h=false
-   friend.position=end
-   friend.offset=Vector2(0,-friend.texture.get_height()*.5)
-  var art_size=friend.get_rect().size
-  friend.scale=Vector2.ONE*minf(room.size.x*.23/art_size.x,room.size.y*.18/art_size.y)/factor
-  var drawn=room.get_global_transform().affine_inverse()*friend.get_global_transform()*friend.get_rect()
-  var edges=UI.safe_insets(20)
-  friend.position.x+=(clampf(drawn.position.x,edges.left,maxf(edges.left,room.size.x-edges.right-drawn.size.x))-drawn.position.x)/factor
-  room.playmate_name.hide()
-  if arrival_clock>=3.5: set_process(false)
 
 func add_shell_patch() -> void:
  var greeting=host.world_host.get_node("LocationGreeting")
@@ -438,7 +411,7 @@ func arrange_beach() -> void:
  var air=beach_content.get_node_or_null("BeachBreathingRoom")
  if is_instance_valid(greeting_space):
   greeting_space.visible=host.size.y>host.size.x
-  greeting_space.custom_minimum_size.y=maxf(0,Art.room_counter(location,host.size).y-global_position.y)
+  greeting_space.custom_minimum_size.y=maxf(0,host.size.y*.34-global_position.y)
  if air!=null:
   air.custom_minimum_size.y = 24 if host.size.y>host.size.x else (clampf(host.size.y-560,32,160) if location=="Lighthouse" else 32)
   if host.size.x>=host.size.y and location=="Vet Clinic" and feedback.visible: air.custom_minimum_size.y=8
@@ -565,7 +538,7 @@ func little_activity() -> void:
   feedback.text = Game.save_error
 
 func checkup() -> void:
- host.show_resident(Art.LEAH, "Leah", "Veterinarian", Game.clinic_checkup(), preload("res://assets/manga/characters/leah_check.webp"))
+ host.show_resident(Art.LEAH, "Leah", "Veterinarian", Game.clinic_checkup(), Art.CLINIC_CHECK)
 
 func groom() -> void:
  var before = Game.needs.Cleanliness
@@ -573,7 +546,7 @@ func groom() -> void:
  refresh()
  if not Game.save_error.is_empty():
   reply = Game.save_error
- host.show_resident(Art.LEAH, "Leah", "Veterinarian", reply, preload("res://assets/manga/characters/leah_groom.webp") if Game.needs.Cleanliness>before and Game.save_error.is_empty() else null)
+ host.show_resident(Art.LEAH, "Leah", "Veterinarian", reply, Art.CLINIC_GROOM if Game.needs.Cleanliness>before and Game.save_error.is_empty() else null)
 
 func talk_to_june() -> void:
  host.show_resident(Art.JUNE, "June", "Shopkeeper", IslandActivities.greeting(Game, "June", "Welcome! Treats, toys and little comforts await.\n\nTap a picture to learn more. Earn coins through Walks and Fetch."))
@@ -595,11 +568,13 @@ func meet_ren() -> void:
  rebuild_story_actions()
 
 func story_action(action: String) -> void:
+ var completed_before=Game.life.story.get(action,false)
  var reply = IslandStory.advance(Game, action)
  if action in ["kit", "repair_supplies"]:
   host.show_resident(Art.OWEN, "Owen", "Harbor neighbor", reply)
  else:
-  host.show_resident(Art.REN, "Ren", "Lighthouse keeper", reply)
+  var polishing=action in ["lantern","lens_polished"] and not completed_before and Game.life.story.get(action,false) and Game.save_error.is_empty()
+  host.show_resident(Art.REN, "Ren", "Lighthouse keeper", reply, null, "", polishing)
  rebuild_story_actions()
 
 func rebuild_story_actions() -> void:
@@ -671,10 +646,10 @@ func show_greeting() -> void:
  if location == "Beach" and visits == 0 and IslandWeather.current()=="Sunny":
   greeting.text = "A peaceful evening by the sea." if Daylight.current_period in ["Evening","Night","Late night"] else "A perfect day for the beach!"
  if location=="Puppy Club" and Game.life.moments.shell:
-  greeting.text="Momo remembers you from the beach!"
+  greeting.text="Momo told us about your day at the beach!"
  if location=="Puppy Club":
   var friend=IslandAdventure.familiar_friend(Game)
-  if friend!="":
+  if friend in ["Milo","Pippin"]:
    greeting.text=friend+" came over to say hello!"
  greeting.text = IslandConnections.greeting(Game,person[1],greeting.text)
  var has_story_hint = location=="Harbor" and not Game.life.story.get("beacon_checked",false)
@@ -692,6 +667,7 @@ func show_greeting() -> void:
   IslandLife.talk(Game,person[1])
  if location == "Puppy Club":
   Game.meet_nora()
+ if location=="Vet Clinic": host.habitat.clinic_talk=greeting.talk
  host.world_host.add_child(greeting)
  if location=="Shop" and Game.life.surprises.found_basket and not plans_mode:
   var basket=TextureButton.new()
@@ -718,8 +694,10 @@ func beach_picture(index: int) -> Texture2D:
  return BeachStyle.activity_picture(index)
 
 func prepare_picnic() -> void:
+ var packed_before=Game.life.welcome_day.treats
  var reply = WelcomeDay.pack_treats(Game)
- host.show_resident(Art.JUNE, "June", "Shopkeeper", reply if Game.save_error.is_empty() else Game.save_error)
+ var packing=not packed_before and Game.life.welcome_day.treats and Game.save_error.is_empty()
+ host.show_resident(Art.JUNE, "June", "Shopkeeper", reply if Game.save_error.is_empty() else Game.save_error,null,"",packing)
  host.call_deferred("location_story_refresh", location)
 
 func mystery_action(started_from: String = "") -> void:

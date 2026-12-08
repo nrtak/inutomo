@@ -86,6 +86,10 @@ func run():
   await process_frame
   var patient=main.resident_overlay.get_node_or_null("ConversationCharacter/ClinicPatient")
   check(is_instance_valid(patient)==expected,"Only completed clinic actions stage the dog beside Leah")
+  check(not main.habitat.clinic_station.visible,"The arrival exam station clears during a conversation")
+  if expected:
+   var station=patient.get_parent().get_child(0)
+   check(patient.position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"Checkup and grooming keep the patient's paws on the table")
   main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
   await process_frame
  check(game.coins==0 and game.needs.Cleanliness>=99,"Leah charges once for a completed groom")

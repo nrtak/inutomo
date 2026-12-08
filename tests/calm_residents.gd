@@ -62,7 +62,7 @@ func run():
   var is_nora = source in [Art.NORA,Art.NORA_CORAL]
   check(portrait.frames.size() == (3 if is_nora else 2),"Every outfit has a conversation pair; Nora also has a hello wave")
   check(portrait.frames[0].get_size() == portrait.frames[1].get_size(),"Changing gesture preserves framing")
-  var full_frame = Art.resident_frames(Art.daily_portrait(source))[0]
+  var full_frame = Art.resident_frames(source)[0]
   check(portrait.frames[0].get_height() < full_frame.get_height()*0.78,"Every resident and outfit uses the larger torso framing")
   if is_nora:
    check(portrait.frame_index == 2 and portrait.texture == portrait.frames[2],"Both Nora outfits start with the smiling hello wave")
@@ -85,6 +85,25 @@ func run():
   portrait.hide()
   portrait._process(30)
   check(portrait.elapsed == elapsed,"Photo mode pauses hidden residents")
+  portrait.queue_free()
+  await process_frame
+ for entry in [["Nora",Art.NORA],["June",Art.JUNE],["Ben",Art.BEN],["Owen",Art.OWEN],["Kai",Art.KAI],["Ren",Art.REN]]:
+  var portrait=ResidentPortrait.new()
+  portrait.configure_work(entry[0],true)
+  root.add_child(portrait)
+  if entry[0]=="Nora":
+   check(portrait.frame_index==3,"Nora waves before preparing the playdate")
+   portrait._process(3)
+  for pose in [0,1,2]:
+   check(portrait.frame_index==pose,"Each work gesture plays in order for "+entry[0])
+   check(portrait.texture.get_size()==portrait.frames[0].get_size(),"Work gestures keep the resident's scale")
+   if pose<2: portrait._process(portrait.next_change+.01)
+  portrait._process(2)
+  check(portrait.frame_index==2,"A completed task holds its final pose")
+  game.set_reduce_motion(true,false)
+  portrait._process(60)
+  check(portrait.frame_index==2,"Reduce Motion holds the work illustration")
+  game.set_reduce_motion(false,false)
   portrait.queue_free()
   await process_frame
  var greeting = load("res://scripts/location_greeting.gd").new()

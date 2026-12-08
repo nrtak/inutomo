@@ -11,7 +11,15 @@ func _ready() -> void:
 	# Publish only a successful save, never unpersisted or rejected game state.
 	# Leave an unreadable save untouched until the player deliberately proceeds.
 	if available() and Game.save_error.is_empty():
-		Game.save_game()
+		get_tree().scene_changed.connect(_on_launch_scene_changed)
+
+func _on_launch_scene_changed() -> void:
+	var scene = get_tree().current_scene
+	if not scene or scene.scene_file_path=="res://scenes/launch.tscn": return
+	get_tree().scene_changed.disconnect(_on_launch_scene_changed)
+	await RenderingServer.frame_post_draw
+	if available() and (cached_artwork.is_empty() or not last_error.is_empty()) and Game.save_error.is_empty():
+		Game.save_game(true)
 
 func available() -> bool:
 	return is_instance_valid(native) and native.is_available()

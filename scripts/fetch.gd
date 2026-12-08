@@ -54,7 +54,7 @@ func _ready() -> void:
 		if int(Game.life.adventure.buddies.get(buddy,{}).get("visits",0))>0: companion_name=buddy
 	if not companion_name.is_empty():
 		companion=Sprite2D.new()
-		companion.texture=Art.PUPPIES[IslandAdventure.BUDDIES[companion_name].breed]
+		companion.texture=Art.dog_pose(IslandAdventure.BUDDIES[companion_name].breed)
 		companion.material=UI.art_cutout()
 		companion.position=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),habitat.puppy.position+Vector2(-180,-65))
 		habitat.world.add_child(companion)
@@ -200,13 +200,13 @@ func update_companion(delta: float) -> void:
 		var data: Dictionary=Art.WALK_DATA[breed]
 		var frame=int(fmod(companion_stride/100.0,1.0)*8)
 		var box: Array=data.regions[frame]
-		companion.texture=Art.WALKS[breed]
+		companion.texture=Art.walk_sheet(breed)
 		companion.region_enabled=true
 		companion.region_rect=Rect2(box[0],box[1],box[2],box[3])
 		companion.offset=Vector2((box[2]*.5-data.anchors[frame])*(-1 if companion.flip_h else 1),-box[3]*.5)
 		companion.scale=Vector2.ONE*(150.0/data.height)
 	else:
-		companion.texture=Art.PUPPIES[breed]
+		companion.texture=Art.dog_pose(breed)
 		companion.region_enabled=false
 		companion.offset=Vector2(0,-companion.texture.get_height()*.5)
 		companion.scale=Vector2.ONE*(150.0/companion.texture.get_height())

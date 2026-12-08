@@ -54,7 +54,7 @@ func run() -> void:
 	check(game.pet_puppy() and actor.napping and actor.sleepy_reaction, "Petting gives a sleeping puppy a gentle reaction")
 	actor._process(0.1)
 	check(actor.reaction_icon.visible and actor.napping, "A sleeping puppy shows affection without leaving the nap")
-	check(actor.sprite.region_rect == Rect2(Art.SLEEP_REGIONS[game.breed]), "Sleeping paws use the opaque artwork baseline instead of faint padding")
+	check(actor.sprite.region_rect == Rect2(Vector2.ZERO,Art.dog_pose(game.breed,true).get_size()), "Sleeping paws use the opaque artwork baseline instead of faint padding")
 	game.resting = true
 	game.items.Treat = 1
 	game.cooldowns.erase("Goods")
@@ -76,18 +76,18 @@ func run() -> void:
 		game.breed = breed
 		game.resting = true
 		actor._process(0.1)
-		check(actor.sprite.texture == Art.SLEEP_TEXTURES[breed], "Rest selects the matching adult sleeping artwork")
+		check(actor.sprite.texture == Art.dog_pose(breed,true), "Rest selects the matching adult sleeping artwork")
 		check(is_equal_approx(actor.visible_size.x * actor.base_scale, 390), "Adult sleeping poses use a consistent visible size")
 		actor.react_to_care("Pet")
 		actor._process(0.1)
 		check(actor.sleepy_reaction and actor.reaction_icon.visible and game.resting, "Adult dogs react to petting while resting")
 		actor.react_to_care("Treat")
 		actor._process(0.1)
-		check(actor.sprite.texture == Art.SLEEP_TEXTURES[breed] and game.resting, "Adult treat reactions keep the sleeping pose")
+		check(actor.sprite.texture == Art.dog_pose(breed,true) and game.resting, "Adult treat reactions keep the sleeping pose")
 		game.resting = false
 		actor.react_to_care("Rest")
 		actor._process(0.1)
-		check(actor.sprite.texture == Art.PUPPIES[breed] and actor.sprite.material == actor.sleep_material, "Wake restores the adult standing pose with its clean manga edge")
+		check(actor.sprite.texture == Art.dog_pose(breed) and actor.sprite.material == actor.sleep_material, "Wake restores the adult standing pose with its clean manga edge")
 	actor.queue_free()
 	await process_frame
 	for suffix in ["", ".tmp", ".bak"]:

@@ -18,6 +18,40 @@ func check_quiet_shiba(game) -> void:
 	dog.target = origin
 	for tick in 200: dog._process(.1)
 	check(dog.position==origin and dog.target==origin,"An idle Shiba can stay put through the first twenty seconds")
+	dog.home_interactions=true
+	dog.home_headroom=0
+	for tick in 1800:
+		dog._process(.1)
+	check(dog.position==origin and dog.target==origin,"A comfortable dog stays in place for three minutes at Home")
+	dog.quiet_pose="Tail wag"
+	dog.quiet_remaining=1.5
+	dog._process(.1)
+	check(dog.sprite.material==dog.wag_material and dog.wag_material.get_shader_parameter("wag_amount")>.1,"The wag animates the tail on the standing artwork")
+	var standing_height=dog.sprite.get_rect().size.y*dog.sprite.scale.y
+	dog.quiet_pose="Ear scratch"
+	dog.quiet_remaining=dog.SCRATCH_BEAT*dog.SCRATCH_FRAMES.size()
+	dog._process(.1)
+	var first_paw=dog.sprite.region_rect
+	dog.quiet_remaining=dog.SCRATCH_BEAT*5
+	dog._process(.1)
+	check(dog.sprite.texture==dog.scratch_sheet and dog.sprite.region_rect!=first_paw and dog.sprite.region_rect.position.y==0,"A bare-necked Shiba lifts its hind paw to scratch")
+	check(dog.position==origin and dog.sprite.position==Vector2.ZERO and dog.sprite.get_rect().size.y*dog.sprite.scale.y<=standing_height,"The seated scratch keeps the dog grounded")
+	game.items.CoralBandana=1
+	game.life.accessory="CoralBandana"
+	dog._process(.1)
+	check(dog.sprite.region_rect.position.y>0 and dog.sprite.material==dog.style_material,"The scratch preserves the equipped bandana")
+	game.life.accessory=""
+	game.items.CoralBandana=0
+	game.reduce_motion=true
+	dog._process(.1)
+	check(dog.quiet_remaining==0 and dog.sprite.texture==Art.dog_pose(game.breed),"Reduce Motion returns to the still dog")
+	game.reduce_motion=false
+	dog.quiet_pose="Ear scratch"
+	dog.quiet_remaining=1
+	dog.react_to_care("Pet")
+	check(dog.quiet_remaining==0 and dog.reaction_kind=="Pet","A touch interrupts the scratch immediately")
+	dog.reaction_time=0
+	dog.home_interactions=false
 	dog.quiet_pose="Lie down"
 	dog.quiet_remaining=7
 	dog.yawn_while_settled=true
@@ -30,6 +64,35 @@ func check_quiet_shiba(game) -> void:
 	dog.react_to_care("Play")
 	dog._process(1.0)
 	check(dog.quiet_remaining==0 and dog.sprite.region_rect==dog.QUIET_FRAMES[2] and dog.sprite.position.y==0,"Play interrupts lying down and rises on planted hind paws")
+	dog.home_interactions=true
+	dog.react_to_care("Care")
+	dog._process(.12)
+	var brush_width=dog.action_item.texture.get_width()*dog.action_item.scale.x
+	var height=dog.visible_size.y*dog.sprite.scale.y
+	check(brush_width>=height*.45 and dog.action_item.visible,"Home grooming uses a readable full-size brush")
+	for flipped in [true,false]:
+		dog.sprite.flip_h=flipped
+		var rect=dog.sprite.get_rect()
+		for time in [0.0,1.32]:
+			dog.place_brush(time)
+			var image_size=dog.action_item.texture.get_size()
+			var bristles=Vector2(.73 if dog.action_item.flip_h else .27,.93)
+			var tip=dog.action_item.to_global((bristles-Vector2(.5,.5))*image_size)
+			var uv=(dog.sprite.to_local(tip)-rect.position)/rect.size
+			if flipped: uv.x=1-uv.x
+			var expected=Vector2(.78,.10) if time==0 else Vector2(.38,.45)
+			check(uv.distance_to(expected)<.03,"The bristles touch the crown and upper back on either facing")
+	dog.pending_decor_action="Feed"
+	dog.meal_stride=80
+	dog.route_points.clear()
+	var steps={}
+	for distance in [79,57,32,5]:
+		dog.target=dog.position+Vector2(distance,0)
+		dog.set_walk_pose()
+		steps[dog.sprite.region_rect.position.x]=true
+	check(steps.size()==4 and dog.sprite.texture==dog.meal_steps,"The final approach advances through four frames by ground distance")
+	dog.pending_decor_action=""
+	dog.home_interactions=false
 	var offered: Array=[]
 	for attempt in 2:
 		dog.react_to_care("Paw")
@@ -63,7 +126,7 @@ func run():
 	check(not game.home_greeted and game.welcome_away_seconds==7200,"A longer absence queues one welcome")
 	check(game.points==points and game.coins==coins,"Welcome presentation never changes progression or currency")
 	check_quiet_shiba(game)
-	for breed in Art.PUPPIES:
+	for breed in Art.BREED_FILES:
 		game.breed = breed
 		game.life.accessory = ""
 		var dog = load("res://scripts/puppy.gd").new()
@@ -80,7 +143,7 @@ func run():
 			if IslandLife.personality(game)=="Cuddly": break
 		dog.react_to_care("Care")
 		dog._process(2.55)
-		check(dog.cuddly_settle() and dog.sprite.texture==Art.SLEEP_TEXTURES[breed] and not dog.action_item.visible and not game.resting,"A cuddly dog settles after the brush without starting a nap")
+		check(dog.cuddly_settle() and dog.sprite.texture==Art.dog_pose(breed,true) and not dog.action_item.visible and not game.resting,"A cuddly dog settles after the brush without starting a nap")
 		dog.react_to_care("Pet")
 		check(not dog.cuddly_settle(),"A new touch immediately interrupts the post-brush habit")
 		dog.reaction_time=0

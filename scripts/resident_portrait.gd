@@ -6,6 +6,9 @@ var frame_index = 0
 var elapsed = 0.0
 var next_change = 11.0
 var greeting_pending = false
+var working = false
+var repeat_work = true
+var work_rest_frame = 0
 var hit_source: Texture2D
 var hit_image: Image
 
@@ -13,7 +16,8 @@ func _enter_tree() -> void:
  add_to_group("island_lighting")
 
 func configure(source: Texture2D) -> void:
- frames = Art.resident_frames(Art.daily_portrait(source),true)
+ working = false
+ frames = Art.resident_frames(source,true)
  # Nora opens with a hello, then joins the quieter conversation cycle.
  greeting_pending = frames.size() == 3
  frame_index = 2 if greeting_pending else 0
@@ -25,6 +29,18 @@ func configure(source: Texture2D) -> void:
  elapsed = 0
  next_change = 3.5 if greeting_pending else randf_range(10.0,17.0)
 
+func configure_work(person: String, on_location: bool) -> void:
+ frames = Art.floor_work_frames(person) if on_location else Art.work_frames(person)
+ working = true
+ repeat_work = on_location
+ work_rest_frame = 2 if person in ["Owen","June"] else 0
+ greeting_pending = on_location and person=="Nora"
+ show_frame(3 if greeting_pending else 0)
+ material = UI.art_cutout()
+ elapsed = 0
+ next_change = 2.4 if greeting_pending else 1.35
+ set_process(true)
+
 func _process(delta: float) -> void:
  var game = get_node_or_null("/root/Game")
  if not is_visible_in_tree() or (is_instance_valid(game) and (game.paused_at > 0 or game.reduce_motion)) or frames.size() < 2:
@@ -32,6 +48,17 @@ func _process(delta: float) -> void:
  elapsed += delta
  if elapsed >= next_change:
   elapsed = 0
+  if working:
+   var step = (frame_index+1)%3 if not greeting_pending else 0
+   greeting_pending = false
+   show_frame(step)
+   if step==2 and not repeat_work:
+    set_process(false)
+   elif step==work_rest_frame:
+    next_change = randf_range(8.0,14.0)
+   else:
+    next_change = 2.8 if step==2 else 1.35
+   return
   frame_index = 0 if greeting_pending else 1-frame_index
   greeting_pending = false
   next_change = randf_range(3.0,4.5) if frame_index == 1 else randf_range(10.0,17.0)

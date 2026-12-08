@@ -1135,7 +1135,7 @@ func journal_page() -> void:
 	content.add_child(milestone_bar)
 	content.add_child(UI.label(milestone.hint,23))
 	var puppy_portrait = TextureRect.new()
-	puppy_portrait.texture = Art.PUPPIES[Game.breed]
+	puppy_portrait.texture = Art.dog_pose(Game.breed)
 	puppy_portrait.material = UI.art_cutout()
 	puppy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	puppy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1182,9 +1182,11 @@ func journal_page() -> void:
 		content.add_child(strip)
 		strip.illustrate(key,page_memory)
 		strip.hide()
+	var keepsakes = preload("res://scripts/room_keepsake.gd")
+	keepsakes.add_album(content,keepsakes.collected(Game.life.memories))
 	content.add_child(UI.label("Little memories", 26))
 	for key in IslandMemories.ENTRIES:
-		if not Game.life.memories.has(key): continue
+		if not Game.life.memories.has(key) or str(key).begins_with("room_"): continue
 		var memory: Dictionary=IslandMemories.ENTRIES[key]
 		content.add_child(UI.label("♥ "+memory.title+" · "+Game.life.memories[key],22,UI.TEAL))
 	if Game.life.welcome_day.started:
@@ -1194,7 +1196,7 @@ func journal_page() -> void:
 	if Game.journal.is_empty():
 		content.add_child(UI.label("Care for your dog at Home to save your first memory.", 22))
 	for entry in Game.journal:
-		if str(entry).begins_with("Memory: "): continue
+		if str(entry).begins_with("Memory: ") or "] Memory: " in str(entry): continue
 		content.add_child(UI.label("• " + str(entry), 22))
 
 func dogs_page() -> void:
@@ -1202,7 +1204,7 @@ func dogs_page() -> void:
 	col.add_child(UI.label(Game.puppy_name, 30))
 	var picture=TextureRect.new()
 	var dressed=Game.items.get(Game.life.accessory,0)>0 and Goods.ITEMS.get(Game.life.accessory,{}).has("color")
-	picture.texture=(Art.DRESSED_PUPPIES if dressed else Art.PUPPIES)[Game.breed]
+	picture.texture=Art.dog_pose(Game.breed,false,dressed)
 	picture.material=UI.art_cutout()
 	if dressed:
 		var ink=ShaderMaterial.new()
@@ -1293,9 +1295,10 @@ func location_page(location: String) -> void:
 	if location=="Puppy Club":
 		habitat.background.z_index=-2
 		var neighbors=load("res://scripts/club_neighbors.gd").new()
+		neighbors.player = habitat.puppy
 		world_host.add_child(neighbors)
 
-func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "") -> void:
+func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false) -> void:
 	if is_instance_valid(resident_overlay):
 		return
 	if is_instance_valid(notice_overlay):
@@ -1305,7 +1308,7 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	var hud_was_visible = hud.visible
 	var foreground: Array = [world_host.get_node_or_null("LocationGreeting"),world_host.get_node_or_null("ClubNeighbors")]
 	if is_instance_valid(habitat):
-		foreground.append_array([habitat.puppy,habitat.playmate,habitat.playmate_name,habitat.playmate_shadow])
+		foreground.append_array([habitat.puppy,habitat.playmate,habitat.playmate_name,habitat.playmate_shadow,habitat.clinic_station])
 	var hidden_characters: Array[WeakRef] = []
 	for character in foreground:
 		if is_instance_valid(character) and character.visible:
@@ -1343,7 +1346,7 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	var room = ""
 	if is_instance_valid(habitat) and (habitat.indoor_page or habitat.location_presentation):
 		room = habitat.location
-	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration)
+	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration, at_work)
 	content.add_child(UI.hint_label(text, 25))
 
 var shop_shelf := "Food"
@@ -1480,7 +1483,7 @@ func open_navigation() -> void:
 	var entries=[
 		["Bag","Bag",preload("res://assets/manga/ui/menu_bag.svg"),Color("c8eddd")],
 		["Journal","Journal",preload("res://assets/manga/ui/menu_journal.svg"),Color("f9d8e2")],
-		["My Dogs","My Dog",Art.PUPPIES[Game.breed],Color("fff0bd")],
+		["My Dogs","My Dog",Art.dog_pose(Game.breed),Color("fff0bd")],
 		["Life","Island life",preload("res://assets/manga/ui/club.svg"),Color("c2ecf4")],
 		["Life:Events","Events",preload("res://assets/manga/ui/sunset.svg"),Color("ffdfb5")]
 	]
@@ -1548,7 +1551,7 @@ func close_navigation() -> void:
 func life_page(section: String) -> void:
 	if section == "Welcome Day":
 		set_scenery("Puppy Club")
-		habitat.background.texture = preload("res://assets/manga/backgrounds/club_picnic_anime.png")
+		habitat.background.texture = load("res://assets/manga/backgrounds/club_picnic_anime.png")
 		var welcome = load("res://scripts/welcome_day_view.gd").new()
 		welcome.host = self
 		world_host.add_child(welcome)

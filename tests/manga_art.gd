@@ -20,7 +20,7 @@ func run():
 		check(texture!=null and texture.get_width()>0 and texture.get_height()>0,"Production artwork loads: "+item.production)
 		var matches_source = FileAccess.get_sha256("res://"+item.source)==FileAccess.get_sha256("res://"+item.production)
 		check(matches_source==(item.get("artwork","")=="original"),"Production artwork matches the selected version: "+item.production)
-	for breed in Art.PUPPIES:
+	for breed in Art.BREED_FILES:
 		game.breed=breed
 		game.life.accessory="CoralBandana"
 		var dog=load("res://scripts/puppy.gd").new()
@@ -28,11 +28,11 @@ func run():
 		dog.set_process(false)
 		check(not dog.outfit_equipped(),"An unpurchased accessory never appears on "+breed)
 		dog.set_pose(false)
-		check(dog.sprite.texture==Art.PUPPIES[breed] and "bare" in dog.sprite.texture.atlas.resource_path,"The starting dog is bare-necked: "+breed)
+		check(dog.sprite.texture==Art.dog_pose(breed) and "bare" in dog.sprite.texture.atlas.resource_path,"The starting dog is bare-necked: "+breed)
 		check(dog.sprite.material==dog.sleep_material,"All default poses use the same clean alpha edge")
 		for dressed in [false,true]:
 			var data: Dictionary=(Art.DRESSED_WALK_DATA if dressed else Art.WALK_DATA)[breed]
-			var sheet: Texture2D=(Art.DRESSED_WALKS if dressed else Art.WALKS)[breed]
+			var sheet: Texture2D=Art.walk_sheet(breed,dressed)
 			check(data.regions.size()==8 and data.anchors.size()==8,"All eight registered gait phases remain available")
 			for i in 8:
 				var b: Array=data.regions[i]

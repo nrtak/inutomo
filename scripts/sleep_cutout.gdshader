@@ -1,4 +1,5 @@
 shader_type canvas_item;
+uniform bool painted_coat = false;
 uniform bool small_sprite = false;
 varying vec4 item_tint;
 void vertex() {
@@ -11,6 +12,9 @@ void fragment() {
 	} else {
 		pixel = texture(TEXTURE, UV);
 		pixel.a = smoothstep(0.50, 0.76, pixel.a);
+	}
+	if (painted_coat && !small_sprite) {
+		#include "res://scripts/shiba_coat.gdshaderinc"
 	}
 	COLOR = pixel * item_tint;
 }

@@ -127,7 +127,7 @@ func run() -> void:
 		check(view.actions_panel.get_rect().end.x <= view.size.x and view.actions_panel.get_rect().end.y <= view.size.y, "Picnic actions stay inside the screen")
 		check(view.speech_panel.get_rect().end.x < view.actions_panel.position.x, "Speech does not overlap the activity buttons")
 		check(view.portrait.position.x >= 0 and view.portrait.position.y > 0, "Nora has deliberate torso framing with head and arms on screen")
-	for breed in Art.PUPPIES:
+	for breed in Art.BREED_FILES:
 		game.breed = breed
 		main.show_page("Life:Welcome Day")
 		await process_frame

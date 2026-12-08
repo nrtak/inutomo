@@ -62,7 +62,7 @@ func run():
   var level = game.life.training[command]
   IslandLife.train(game,command)
   check(game.life.training[command]==level,"Rapid taps cannot skip a training cooldown")
- for breed in Art.PUPPIES:
+ for breed in Art.BREED_FILES:
   game.breed = breed
   var dog = load("res://scripts/puppy.gd").new()
   root.add_child(dog)
@@ -174,7 +174,7 @@ func run():
   main.open_photo_mode()
   check(main.page=="Lighthouse Room" and is_instance_valid(main.photo_overlay),"The special photo stays in the observation room")
   main.close_photo_mode()
-  for breed in Art.PUPPIES:
+  for breed in Art.BREED_FILES:
    game.breed = breed
    game.points = 25
    game.active_seconds = 2000

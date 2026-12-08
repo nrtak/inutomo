@@ -107,6 +107,9 @@ var actor_clock=0.0
 
 func light_actors() -> void:
 	var night=float(material.get_shader_parameter("night_amount"))
+	var sunset=float(material.get_shader_parameter("sunset_amount"))
+	var dawn=float(material.get_shader_parameter("dawn_amount"))
+	var clouds=float(material.get_shader_parameter("cloud_cover"))
 	for actor in get_tree().get_nodes_in_group("island_lighting"):
 		var scene=actor.get_parent()
 		while scene and not ("location" in scene or "current_place" in scene):
@@ -116,7 +119,11 @@ func light_actors() -> void:
 		var tint=Color("f8dfbf") if warm else Color("b8c5e2")
 		if place=="Harbor" and get_node("/root/Game").life.festivals.Lanterns.claimed==IslandLife.today():
 			tint=Color("f4d7b1")
-		var color=Color.WHITE.lerp(tint,night*.86)
+		# Carry the sky and room light into the inked fur, clothing and props.
+		var color=Color.WHITE.lerp(Color("cfdeeb"),clouds*(.10 if warm else .40))
+		color=color.lerp(Color("f5d5c4"),dawn*.35)
+		color=color.lerp(Color("f1c49d"),sunset*(.36 if warm else .60))
+		color=color.lerp(tint,night*.86)
 		color.a=actor.self_modulate.a
 		actor.self_modulate=color
 

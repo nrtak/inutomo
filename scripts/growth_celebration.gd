@@ -49,8 +49,7 @@ func _ready() -> void:
 
 func refresh() -> void:
 	var revealed=Game.pending_stage==Game.growth_stage()
-	var pictures=Art.DRESSED_PUPPIES if dressed else Art.PUPPIES
-	portrait.texture=pictures[Game.breed]
+	portrait.texture=Art.dog_pose(Game.breed,false,dressed)
 	sparkles.visible=revealed
 	if not revealed:
 		words.text="Look at %s! I think today is a big day. Shall we find out together?" % Game.puppy_name

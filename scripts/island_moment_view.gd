@@ -17,6 +17,7 @@ var photo_actor_processing = true
 var photo_habitat_processing = true
 var last_block = ""
 var residents: Array[Sprite2D] = []
+var recall_cues: Array[Texture2D] = []
 var return_point = Vector2(610,610)
 var nudge_clock=0.0
 var nudge_finished=false
@@ -86,8 +87,11 @@ func _ready() -> void:
 	refresh()
 
 func add_resident(person: String, feet: Vector2, height: float, flipped: bool = false) -> void:
+	var art = MomentArt.resident(person)
+	if kind=="Recall" and person=="Ben":
+		recall_cues=Art.work_frames("Ben")
+		art=recall_cues[1]
 	if host.size.y>host.size.x:
-		var art=MomentArt.resident(person)
 		height=minf(height*1.25,410.0*art.get_height()/art.get_width())
 		var half=height*.5*art.get_width()/art.get_height()
 		feet.x=clampf(feet.x,190+half,1090-half)
@@ -98,7 +102,7 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 	shadow.position = feet + Vector2(0,-4)
 	host.habitat.world.add_child(shadow)
 	var actor = Sprite2D.new()
-	actor.texture = MomentArt.resident(person)
+	actor.texture = art
 	actor.material = UI.art_cutout()
 	actor.offset.y = -actor.texture.get_height() * 0.5
 	actor.scale = Vector2.ONE * (height / actor.texture.get_height())
@@ -128,6 +132,10 @@ func build_ui() -> void:
 	speech.minimum_size_changed.connect(arrange)
 
 func refresh() -> void:
+	if not recall_cues.is_empty():
+		# Ben holds the stay cue until the player calls, then beckons the dog home.
+		var cue=1 if phase=="waiting" else (0 if phase=="done" else 2)
+		residents[0].texture=recall_cues[cue]
 	primary = null
 	for child in content.get_children():
 		content.remove_child(child)

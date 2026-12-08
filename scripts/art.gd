@@ -4,104 +4,52 @@ extends RefCounted
 static var EXTRA_DOGS: Dictionary = preload("res://assets/manga/puppies/extra_dogs_anime_frames.json").data
 static var REACTIONS: Dictionary = preload("res://assets/manga/puppies/reactions_anime_frames.json").data
 
-# Stable slots: replace these textures with layered production artwork.
-const HOME = preload("res://assets/manga/backgrounds/home_anime.png")
-const HOME_PORTRAIT = preload("res://assets/manga/backgrounds/home_portrait.png")
-const SHOP_PORTRAIT = preload("res://assets/manga/backgrounds/shop_portrait.png")
+# Keep destination textures off the launch path until a screen requests them.
+static var HOME: Texture2D:
+	get: return load("res://assets/manga/backgrounds/home_anime.png")
+static var HOME_PORTRAIT: Texture2D:
+	get: return load("res://assets/manga/backgrounds/home_portrait.png")
 
 const ROOM_PORTRAITS = {
-	"Shop": SHOP_PORTRAIT,
-	"Vet Clinic": preload("res://assets/manga/backgrounds/clinic_portrait.webp"),
-	"Puppy Club": preload("res://assets/manga/backgrounds/club_portrait.webp"),
-	"Keeper’s Cottage": preload("res://assets/manga/backgrounds/cottage_portrait.webp"),
-	"Lighthouse Room": preload("res://assets/manga/backgrounds/lookout_portrait.webp")
+	"Shop": "res://assets/manga/backgrounds/shop_portrait.png",
+	"Vet Clinic": "res://assets/manga/backgrounds/clinic_portrait.webp",
+	"Puppy Club": "res://assets/manga/backgrounds/club_portrait.webp",
+	"Keeper’s Cottage": "res://assets/manga/backgrounds/cottage_portrait.webp",
+	"Lighthouse Room": "res://assets/manga/backgrounds/lookout_portrait.webp"
 }
-const COUNTER_HEIGHTS = {"Shop": .401, "Vet Clinic": .405, "Puppy Club": .405, "Keeper’s Cottage": .421, "Lighthouse Room": .427}
+const CLINIC_CHECK_PATH = "res://assets/manga/characters/leah_check.webp"
+const CLINIC_GROOM_PATH = "res://assets/manga/characters/leah_groom.webp"
+static var CLINIC_CHECK: Texture2D:
+	get: return load(CLINIC_CHECK_PATH)
+static var CLINIC_GROOM: Texture2D:
+	get: return load(CLINIC_GROOM_PATH)
+# Both station illustrations share the same tabletop in artwork coordinates.
+const CLINIC_PAWS = Vector2(.70,.507)
 
-static func room_counter(place: String, view: Vector2) -> Vector2:
-	var source: Vector2 = ROOM_PORTRAITS[place].get_size()
-	var drawn = source * maxf(view.x/source.x, view.y/source.y)
-	return (view-drawn)*.5 + drawn*Vector2(.25, COUNTER_HEIGHTS[place])
+static var PARK: Texture2D:
+	get: return load("res://assets/manga/backgrounds/park_anime.png")
 
-const PARK = preload("res://assets/manga/backgrounds/park_anime.png")
-const BEACH = preload("res://assets/manga/backgrounds/beach_anime.png")
-const ISLAND = preload("res://assets/manga/backgrounds/island_anime_connected.png")
-const DRESSED_PUPPIES = {
-	"Puppy": preload("res://assets/manga/puppies/puppy_anime.tres"),
-	"Shiba Inu": preload("res://assets/manga/puppies/shiba_anime.tres"),
-	"Golden Retriever": preload("res://assets/manga/puppies/golden_anime.tres"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_anime.tres"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_anime.tres"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_anime.tres"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_anime.tres"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_anime.tres")
-}
-const PUPPIES = {
-	"Puppy":preload("res://assets/manga/puppies/puppy_bare_anime.tres"),
-	"Shiba Inu":preload("res://assets/manga/puppies/shiba_bare_anime.tres"),
-	"Golden Retriever":preload("res://assets/manga/puppies/golden_bare_anime.tres"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_bare_anime.tres"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_bare_anime.tres"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_bare_anime.tres"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_bare_anime.tres"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_bare_anime.tres")
-}
-const PUPPY_SLEEP = preload("res://assets/manga/puppies/puppy_bare_sleep_anime.tres")
-static var PUPPY_SLEEP_REGION = Rect2i(Vector2i.ZERO,PUPPY_SLEEP.get_size())
-const DRESSED_SLEEP_TEXTURES = {
-	"Puppy": preload("res://assets/manga/puppies/puppy_sleep_anime.tres"),
-	"Shiba Inu": preload("res://assets/manga/puppies/shiba_sleep_anime.tres"),
-	"Golden Retriever": preload("res://assets/manga/puppies/golden_sleep_anime.tres"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_sleep_anime.tres"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_sleep_anime.tres"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_sleep_anime.tres"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_sleep_anime.tres"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_sleep_anime.tres")
-}
-const SLEEP_TEXTURES = {
-	"Puppy":PUPPY_SLEEP,
-	"Shiba Inu":preload("res://assets/manga/puppies/shiba_bare_sleep_anime.tres"),
-	"Golden Retriever":preload("res://assets/manga/puppies/golden_bare_sleep_anime.tres"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_bare_sleep_anime.tres"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_bare_sleep_anime.tres"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_bare_sleep_anime.tres"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_bare_sleep_anime.tres"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_bare_sleep_anime.tres")
-}
-static var SLEEP_REGIONS = {
-	"Puppy": PUPPY_SLEEP_REGION,
-	"Shiba Inu": Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Shiba Inu"].get_size()),
-	"Golden Retriever": Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Golden Retriever"].get_size()),
-	"Dachshund":Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Dachshund"].get_size()),
-	"Miniature Collie":Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Miniature Collie"].get_size()),
-	"Beagle":Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Beagle"].get_size()),
-	"Corgi":Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Corgi"].get_size()),
-	"Toy Poodle":Rect2i(Vector2i.ZERO,SLEEP_TEXTURES["Toy Poodle"].get_size())
+static var ISLAND: Texture2D:
+	get: return load("res://assets/manga/backgrounds/island_anime_connected.png")
+const BREED_FILES = {
+	"Puppy":"puppy", "Shiba Inu":"shiba", "Golden Retriever":"golden",
+	"Dachshund":"dachshund", "Miniature Collie":"mini_collie", "Beagle":"beagle",
+	"Corgi":"corgi", "Toy Poodle":"toy_poodle"
 }
 const NORA = preload("res://assets/manga/characters/nora_anime_0.tres")
 
-const DRESSED_WALKS = {
-	"Puppy": preload("res://assets/manga/puppies/puppy_walk_anime.png"),
-	"Shiba Inu": preload("res://assets/manga/puppies/shiba_walk_anime.png"),
-	"Golden Retriever": preload("res://assets/manga/puppies/golden_walk_anime.png"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_anime.png"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_anime.png"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_anime.png"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_anime.png"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_anime.png")
-}
+static var dog_textures: Dictionary = {}
+static func dog_pose(breed: String, asleep: bool = false, dressed: bool = false) -> Texture2D:
+	var path = "res://assets/manga/puppies/"+str(BREED_FILES[breed])+("" if dressed else "_bare")+("_sleep" if asleep else "")+"_anime.tres"
+	if not dog_textures.has(path): dog_textures[path] = load(path)
+	return dog_textures[path]
 
-# Registered ground bounds and torso anchors keep the eight phases aligned.
-const WALKS = {
-	"Puppy":preload("res://assets/manga/puppies/puppy_bare_walk_anime.png"),
-	"Shiba Inu":preload("res://assets/manga/puppies/shiba_bare_walk_anime.png"),
-	"Golden Retriever":preload("res://assets/manga/puppies/golden_bare_walk_anime.png"),
-	"Dachshund": preload("res://assets/manga/puppies/dachshund_bare_anime.png"),
-	"Miniature Collie": preload("res://assets/manga/puppies/mini_collie_bare_anime.png"),
-	"Beagle": preload("res://assets/manga/puppies/beagle_bare_anime.png"),
-	"Corgi": preload("res://assets/manga/puppies/corgi_bare_anime.png"),
-	"Toy Poodle": preload("res://assets/manga/puppies/toy_poodle_bare_anime.png")
-}
+static func walk_sheet(breed: String, dressed: bool = false) -> Texture2D:
+	var path = "res://assets/manga/puppies/"+str(BREED_FILES[breed])+("" if dressed else "_bare")+"_walk_anime.png"
+	if EXTRA_DOGS.has(breed): path = "res://"+str(EXTRA_DOGS[breed]["dressed" if dressed else "bare"].atlas)
+	if not dog_textures.has(path): dog_textures[path] = load(path)
+	return dog_textures[path]
+
 static var DRESSED_WALK_DATA: Dictionary = with_extra(preload("res://assets/manga/puppies/walk_anime_frames.json").data,"walk",true)
 static var WALK_DATA: Dictionary = with_extra(preload("res://assets/manga/puppies/bare_anime_frames.json").data.walks,"walk")
 static var WALK_REGIONS: Dictionary = walk_values("regions")
@@ -121,12 +69,18 @@ static func walk_values(field: String) -> Dictionary:
 	return result
 
 const REN = preload("res://assets/manga/characters/ren_anime_0.tres")
-const BACKGROUNDS = {"Lighthouse Room":preload("res://assets/manga/backgrounds/lighthouse_room_anime.png"),"Harbor": preload("res://assets/manga/backgrounds/harbor_anime.png"), "Keeper’s Cottage": preload("res://assets/manga/backgrounds/cottage_anime.png"),"Home": HOME, "Park": PARK, "Beach": BEACH,
-	"Puppy Club": preload("res://assets/manga/backgrounds/club_anime.png"),
-	"Shop": preload("res://assets/manga/backgrounds/shop_anime.png"),
-	"Vet Clinic": preload("res://assets/manga/backgrounds/vet_anime.png"),
-	"Lighthouse": preload("res://assets/manga/backgrounds/lighthouse_anime.png"),
+const BACKGROUNDS = {"Lighthouse Room":"res://assets/manga/backgrounds/lighthouse_room_anime.png","Harbor": "res://assets/manga/backgrounds/harbor_anime.png", "Keeper’s Cottage": "res://assets/manga/backgrounds/cottage_anime.png","Home": "res://assets/manga/backgrounds/home_anime.png", "Park": "res://assets/manga/backgrounds/park_anime.png", "Beach": "res://assets/manga/backgrounds/beach_anime.png",
+	"Puppy Club": "res://assets/manga/backgrounds/club_anime.png",
+	"Shop": "res://assets/manga/backgrounds/shop_anime.png",
+	"Vet Clinic": "res://assets/manga/backgrounds/vet_anime.png",
+	"Lighthouse": "res://assets/manga/backgrounds/lighthouse_anime.png",
 }
+static func background(place: String, portrait_room: bool = false) -> Texture2D:
+	if portrait_room:
+		if place=="Home": return HOME_PORTRAIT
+		if place in ROOM_PORTRAITS: return load(ROOM_PORTRAITS[place])
+	return load(BACKGROUNDS.get(place,BACKGROUNDS.Home))
+
 const JUNE = preload("res://assets/manga/characters/june_anime_0.tres")
 const LEAH = preload("res://assets/manga/characters/leah_anime_0.tres")
 
@@ -142,57 +96,114 @@ const LEAH_TUNIC = preload("res://assets/manga/characters/leah_anime_1.tres")
 const OWEN_PARCEL = preload("res://assets/manga/characters/owen_anime_1.tres")
 const REN_SWEATER = preload("res://assets/manga/characters/ren_anime_1.tres")
 
-static func daily_portrait(texture: Texture2D, date: String = "") -> Texture2D:
-	if date.is_empty():
-		date = Time.get_date_string_from_system(false)
-	var day = int(Time.get_unix_time_from_datetime_string(date) / 86400)
-	var wardrobes = [[NORA, NORA_CORAL], [JUNE, JUNE_MINT], [BEN, BEN_TRAINING], [LEAH, LEAH_TUNIC], [OWEN, OWEN_PARCEL], [REN, REN_SWEATER]]
-	for index in wardrobes.size():
-		if texture in wardrobes[index]:
-			return wardrobes[index][posmod(day + index, 2)]
-	return texture
+# Meteorological seasons follow the player's local calendar. Archived memories can supply their own date.
+static func season(date: String = "") -> String:
+	var month = int(Time.get_date_dict_from_system(false).month) if date.is_empty() else date.substr(5,2).to_int()
+	if month in [3,4,5]: return "spring"
+	if month in [6,7,8]: return "summer"
+	if month in [9,10,11]: return "fall"
+	return "winter"
 
-static func june_with_basket() -> Texture2D:
-	if daily_portrait(JUNE) == JUNE_MINT:
-		return preload("res://assets/manga/characters/june_basket_mint.webp")
-	return preload("res://assets/manga/characters/june_basket_yellow.webp")
-
+const WARDROBES = {"nora":[NORA,NORA_CORAL], "june":[JUNE,JUNE_MINT], "ben":[BEN,BEN_TRAINING],
+	"leah":[LEAH,LEAH_TUNIC], "owen":[OWEN,OWEN_PARCEL], "ren":[REN,REN_SWEATER], "kai":[KAI]}
+const SEASONAL_DIR = "res://assets/manga/characters/seasonal/"
+static var seasonal_regions: Dictionary = preload("res://assets/manga/characters/seasonal/frames.json").data
 static var resident_cache: Dictionary = {}
 
-static func resident_frames(source: Texture2D, torso_up: bool = false) -> Array[Texture2D]:
-	var outfits = [[NORA,NORA_CORAL],[JUNE,JUNE_MINT],[BEN,BEN_TRAINING],[LEAH,LEAH_TUNIC],[OWEN,OWEN_PARCEL],[REN,REN_SWEATER],[KAI]]
-	var names = ["nora","june","ben","leah","owen","ren","kai"]
-	for index in outfits.size():
-		var row = outfits[index].find(source)
-		if row < 0:
-			continue
-		var key: String = names[index]+str(row)+("torso" if torso_up else "")
-		if resident_cache.has(key):
-			return resident_cache[key]
-		var registered: Dictionary = RESIDENT_DATA[names[index]]
-		var sheet: Texture2D = load("res://"+registered.atlas)
-		var result: Array[Texture2D] = []
-		var pose_index = 0
-		var poses: Array = registered.torso_rows[row] if torso_up else registered.rows[row]
-		for bounds in poses:
-			var frame = AtlasTexture.new()
-			frame.atlas = sheet
-			frame.region = Rect2(bounds[0],bounds[1],bounds[2],bounds[3])
-			frame.filter_clip = true
-			if torso_up:
-				var margin: Array = registered.torso_margins[row][pose_index]
-				frame.margin = Rect2(margin[0],margin[1],margin[2],margin[3])
-			else:
-				var registration: Dictionary = registered.registration[row]
-				frame.margin = Rect2(Vector2(registration.offsets[pose_index],0),Vector2(registration.padding,0))
-			result.append(frame)
-			pose_index += 1
-		resident_cache[key] = result
-		return result
-	var frame = AtlasTexture.new()
-	frame.atlas = source
-	frame.region = source.get_image().get_used_rect()
-	return [frame]
+static func seasonal_frames(person: String, wardrobe: String, pose: String) -> Array[Texture2D]:
+	var sheet_id = person+"_"+wardrobe
+	var key = sheet_id+"/"+pose
+	if resident_cache.has(key): return resident_cache[key]
+	var sheet: Texture2D = load(SEASONAL_DIR+sheet_id+".webp")
+	var frames: Array[Texture2D] = []
+	for bounds in seasonal_regions[sheet_id][pose]:
+		var frame = AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2(bounds[0],bounds[1],bounds[2],bounds[3])
+		frame.filter_clip = true
+		frames.append(frame)
+	resident_cache[key] = frames
+	return frames
+
+static func work_frames(person: String, date: String = "") -> Array[Texture2D]:
+	var wardrobe = season(date)
+	person = person.to_lower()
+	if wardrobe != "summer": return seasonal_frames(person,wardrobe,"work")
+	var sheet: Texture2D = load("res://assets/manga/characters/"+person+"_work.webp")
+	var columns = 4 if person=="nora" else 3
+	var rows = 1 if person=="kai" else 2
+	var cell = sheet.get_size()/Vector2(columns,rows)
+	var frames: Array[Texture2D] = []
+	for column in columns:
+		var frame = AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2(Vector2(column*cell.x,0),cell)
+		frame.filter_clip = true
+		frames.append(frame)
+	return frames
+
+# Full-length arrival poses use the same outfits as the close-up work illustrations.
+static func floor_work_frames(person: String, date: String = "") -> Array[Texture2D]:
+	if person not in ["June", "Nora"]: return work_frames(person,date)
+	var sheet: Texture2D = load("res://assets/manga/characters/"+person.to_lower()+"_floor.webp")
+	var columns = 4 if person=="Nora" else 3
+	var row = ["spring","summer","fall","winter"].find(season(date))
+	var cell = sheet.get_size()/Vector2(columns,4)
+	var frames: Array[Texture2D] = []
+	for column in columns:
+		var frame = AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2(Vector2(column,row)*cell,cell)
+		frame.filter_clip = true
+		frames.append(frame)
+	return frames
+
+static func june_with_basket(date: String = "") -> Texture2D:
+	var wardrobe = season(date)
+	if wardrobe != "summer": return seasonal_frames("june",wardrobe,"event")[0]
+	return preload("res://assets/manga/characters/june_basket_yellow.webp")
+
+static func clinic_texture(grooming: bool, date: String = "") -> Texture2D:
+	var wardrobe = season(date)
+	if wardrobe=="summer": return CLINIC_GROOM if grooming else CLINIC_CHECK
+	return load(SEASONAL_DIR+"leah_"+wardrobe+("_groom.webp" if grooming else "_check.webp"))
+
+static func resident_frames(source: Texture2D, torso_up: bool = false, date: String = "") -> Array[Texture2D]:
+	var person: String = ""
+	for name in WARDROBES:
+		if source in WARDROBES[name]:
+			person = name
+			break
+	if person.is_empty():
+		var frame = AtlasTexture.new()
+		frame.atlas = source
+		frame.region = source.get_image().get_used_rect()
+		return [frame]
+	var wardrobe = season(date)
+	var pose = "torso" if torso_up else "portrait"
+	if wardrobe != "summer": return seasonal_frames(person,wardrobe,pose)
+	var key = person+"_summer/"+pose
+	if resident_cache.has(key): return resident_cache[key]
+	var registered: Dictionary = RESIDENT_DATA[person]
+	var sheet: Texture2D = load("res://"+registered.atlas)
+	var result: Array[Texture2D] = []
+	var pose_index = 0
+	var poses: Array = registered.torso_rows[0] if torso_up else registered.rows[0]
+	for bounds in poses:
+		var frame = AtlasTexture.new()
+		frame.atlas = sheet
+		frame.region = Rect2(bounds[0],bounds[1],bounds[2],bounds[3])
+		frame.filter_clip = true
+		if torso_up:
+			var margin: Array = registered.torso_margins[0][pose_index]
+			frame.margin = Rect2(margin[0],margin[1],margin[2],margin[3])
+		else:
+			var registration: Dictionary = registered.registration[0]
+			frame.margin = Rect2(Vector2(registration.offsets[pose_index],0),Vector2(registration.padding,0))
+		result.append(frame)
+		pose_index += 1
+	resident_cache[key] = result
+	return result
 
 static var DRESSED_TRICK_DATA: Dictionary = with_extra(preload("res://assets/manga/puppies/trick_anime_frames.json").data,"tricks",true)
 static var TRICK_DATA: Dictionary = with_extra(preload("res://assets/manga/puppies/bare_anime_frames.json").data.tricks,"tricks")

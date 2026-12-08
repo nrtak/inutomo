@@ -126,17 +126,23 @@ func run() -> void:
 	check(game.life.photos.size() == 1 and FileAccess.file_exists("user://photos/" + photo_name), "Deletion refuses photos outside the album")
 	IslandLife.delete_photo(game, photo_name)
 	check(game.life.photos.is_empty() and not FileAccess.file_exists("user://photos/" + photo_name), "Deleting a photo removes its file and frees an album slot")
-	for portrait in [Art.NORA, Art.JUNE, Art.BEN, Art.LEAH, Art.OWEN, Art.REN]:
-		var today_portrait = Art.daily_portrait(portrait, "2026-10-28")
-		check(today_portrait == Art.daily_portrait(portrait, "2026-10-28"), "Character clothing stays consistent during one day")
-		check(today_portrait != Art.daily_portrait(portrait, "2026-10-29"), "Character outfits rotate on consecutive local dates")
-		check(today_portrait == Art.daily_portrait(today_portrait, "2026-10-28"), "Portrait resolution remains consistent between icons and dialogue")
-	check(Art.daily_portrait(Art.HOME, "2026-10-28") == Art.HOME, "Non-character artwork stays unchanged")
+	for person in Art.WARDROBES:
+		var source = Art.WARDROBES[person][0]
+		var outfits = {}
+		for edge in [["2026-03-01","2026-05-31"],["2026-06-01","2026-08-31"],["2026-09-01","2026-11-30"],["2026-12-01","2027-02-28"]]:
+			var frames = Art.resident_frames(source,false,edge[0])
+			check(frames[0] == Art.resident_frames(source,false,edge[1])[0],person+" wears one outfit throughout the season")
+			outfits[frames[0].atlas] = true
+			var wardrobe = Art.season(edge[0])
+			if person == "leah":
+				check(Art.clinic_texture(false,edge[1]).get_size()==Art.CLINIC_CHECK.get_size(),"The exam table stays registered")
+			elif wardrobe != "summer":
+				check(Art.work_frames(person,edge[1])[0].atlas == frames[0].atlas,"Work and conversation share seasonal clothing")
+		check(outfits.size()==4,person+" has four distinct seasonal looks")
 	for portrait in [Art.NORA_CORAL, Art.JUNE_MINT, Art.BEN_TRAINING, Art.LEAH_TUNIC, Art.OWEN_PARCEL, Art.REN_SWEATER]:
 		check(portrait.get_image().get_pixel(0,0).a == 0, "Alternate portraits preserve transparent backgrounds")
 	IslandLife.talk(game,"Kai")
 	check(game.life.friends.has("Kai") and IslandLife.valid(game.life), "Kai joins saved friendships")
-	check(Art.daily_portrait(Art.KAI) == Art.KAI, "Kai keeps his approved look until alternate outfits are added")
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	current_scene = main
@@ -191,7 +197,7 @@ func run() -> void:
 	check(is_zero_approx(main.habitat.ball.rotation), "Repeated playdate ball animations start with a fresh roll")
 	check(main.habitat.ball.visible, "Shared play animates a visible ball")
 	main.habitat.animate_playdate(3)
-	check(main.habitat.playmate.texture == Art.SLEEP_TEXTURES[IslandAdventure.BUDDIES[IslandAdventure.companion(game)].breed] and not main.habitat.ball.visible, "Resting playmates settle down and put the ball away")
+	check(main.habitat.playmate.texture == Art.dog_pose(IslandAdventure.BUDDIES[IslandAdventure.companion(game)].breed,true) and not main.habitat.ball.visible, "Resting playmates settle down and put the ball away")
 	var playdate_view = main.body.get_child(0)
 	playdate_view.shown_day = "2000-01-01"
 	playdate_view._process(0)
@@ -209,7 +215,7 @@ func run() -> void:
 	var preview_coins = game.coins
 	shop_preview.show_details("SunshineBandana")
 	var accessory_picture = shop_preview.detail_overlay.find_children("*","TextureRect",true,false)[0]
-	check(accessory_picture.texture == Art.DRESSED_PUPPIES[game.breed],"Shop previews display the bandana being offered rather than a bare-neck dog")
+	check(accessory_picture.texture == Art.dog_pose(game.breed,false,true),"Shop previews display the bandana being offered rather than a bare-neck dog")
 	shop_preview.wear_preview("SunshineBandana")
 	check(game.coins == preview_coins and game.life.accessory == original_accessory and game.items.SunshineBandana == 0, "Unowned accessory previews do not buy or equip")
 	game.coins = 100

@@ -6,6 +6,8 @@ void vertex() {
 }
 uniform vec4 bandana : source_color = vec4(0.20, 0.62, 0.58, 1.0);
 uniform bool recolor = false;
+uniform float wag_amount = 0.0;
+uniform vec4 wag_rect;
 uniform bool sleeping_cutout = false;
 uniform float blink = 0.0;
 uniform bool shiba_lids = false;
@@ -16,7 +18,16 @@ void fragment() {
 	if (small_sprite) {
 		#include "res://scripts/map_dog_ink.gdshaderinc"
 	} else {
-		pixel = texture(TEXTURE, UV);
+		vec2 sample_uv = UV;
+		if (wag_amount > 0.0) {
+			// Both standing Shiba drawings have the tail to the left of the rump.
+			// Displace its tip most, tapering to zero where it joins the body.
+			vec2 local = (UV - wag_rect.xy) / wag_rect.zw;
+			float tail = (1.0 - smoothstep(0.32, 0.44, local.x))
+				* (1.0 - smoothstep(0.30, 0.52, local.y));
+			sample_uv -= vec2(.065, .014) * wag_rect.zw * tail * wag_amount;
+		}
+		pixel = texture(TEXTURE, sample_uv);
 		if (blink > 0.0) {
 			vec2 center = UV.x < (eye_centers.x+eye_centers.z)*0.5 ? eye_centers.xy : eye_centers.zw;
 			vec2 eye = (UV-center)/eye_radius;
@@ -46,6 +57,9 @@ void fragment() {
 	if (recolor && pixel.g > pixel.r * 1.25 && pixel.b > pixel.r * 1.15 && pixel.g > pixel.b * 0.8 && max(pixel.g, pixel.b) - pixel.r > 0.06) {
 		float shade = clamp(max(pixel.g, pixel.b) / 0.65, 0.25, 1.25);
 		pixel.rgb = bandana.rgb * shade;
+	}
+	if (!small_sprite) {
+		#include "res://scripts/shiba_coat.gdshaderinc"
 	}
 	COLOR = pixel * item_tint;
 }

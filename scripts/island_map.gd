@@ -1,6 +1,7 @@
 extends Control
 const PortraitIsland = preload("res://scripts/portrait_island.gd")
-const PORTRAIT_ART = preload("res://assets/manga/backgrounds/island_portrait.png")
+static var PORTRAIT_ART: Texture2D:
+ get: return load("res://assets/manga/backgrounds/island_portrait.png")
 var portrait_map = false
 var sign_points = SIGN_POINTS
 var foot_points = FOOT_POINTS

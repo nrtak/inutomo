@@ -19,7 +19,7 @@ func check_map_stops(map, game):
 	for place in map.pins:
 		map.selected = place
 		map.previous_view_size = Vector2.ZERO
-		for breed in Art.PUPPIES:
+		for breed in Art.BREED_FILES:
 			game.breed = breed
 			for accessory in ["", "CoralBandana"]:
 				map.map_dog.preview_accessory = accessory
