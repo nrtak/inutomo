@@ -4,6 +4,10 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	if DisplayServer.get_name()=="headless":
+		print("Screenshot capture skipped. Run with a graphics display to render the game.")
+		quit()
+		return
 	var game = root.get_node("Game")
 	game.set_process(false)
 	game.storage_path = "user://visual_test.json"

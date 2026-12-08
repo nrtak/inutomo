@@ -63,10 +63,10 @@ func run():
  check(is_zero_approx(dog.sprite.rotation),"Reduce Motion immediately levels a dog already reacting")
  var resident = main.world_host.get_node("LocationGreeting").get_child(0)
  game.set_reduce_motion(false,false)
- resident.show_frame(1)
+ var held=resident.frame_index
  game.set_reduce_motion(true,false)
  resident._process(0)
- check(resident.frame_index == 1 and resident.texture == resident.frames[1] and resident.get_child_count() == 0,"Reduce Motion holds a single clean resident pose without blended overlays")
+ check(resident.frame_index==held and resident.texture==resident.frames[held] and resident.get_child_count()==0,"Reduce Motion holds the resident's current pose without blended overlays")
 
  main.show_page("Life:Events")
  main.show_page("Life:Training")

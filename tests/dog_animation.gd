@@ -16,6 +16,9 @@ func check_quiet_shiba(game) -> void:
 	dog.set_process(false)
 	var origin = dog.position
 	dog.target = origin
+	dog.sprite.flip_h=true
+	dog._process(.1)
+	check(dog.sprite.texture==Art.sitting_pose(false) and dog.sprite.flip_h and not dog.napping,"An awake Shiba sits facing the same way while waiting")
 	for tick in 200: dog._process(.1)
 	check(dog.position==origin and dog.target==origin,"An idle Shiba can stay put through the first twenty seconds")
 	dog.home_interactions=true
@@ -44,7 +47,19 @@ func check_quiet_shiba(game) -> void:
 	game.items.CoralBandana=0
 	game.reduce_motion=true
 	dog._process(.1)
-	check(dog.quiet_remaining==0 and dog.sprite.texture==Art.dog_pose(game.breed),"Reduce Motion returns to the still dog")
+	check(dog.quiet_remaining==0 and dog.sprite.texture==Art.sitting_pose(false),"Reduce Motion returns to a still, seated Shiba")
+	game.items.CoralBandana=1
+	game.life.accessory="CoralBandana"
+	dog._process(.1)
+	check(dog.sprite.texture==Art.sitting_pose(true) and dog.sprite.material==dog.style_material,"The resting sit uses the equipped bandana")
+	game.life.accessory=""
+	game.items.CoralBandana=0
+	dog.request_move(origin+Vector2(48,0))
+	dog._process(.1)
+	check(dog.position!=origin and dog.sprite.texture==dog.walk_texture,"A floor tap gets a seated dog walking immediately")
+	dog.request_move(origin)
+	for tick in 45: dog._process(.1)
+	check(dog.position.distance_to(origin)<=1 and dog.sprite.texture==Art.sitting_pose(false),"The dog sits again after reaching its destination")
 	game.reduce_motion=false
 	dog.quiet_pose="Ear scratch"
 	dog.quiet_remaining=1

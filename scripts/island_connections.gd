@@ -63,7 +63,7 @@ static func offer(game: Node, recall: bool=false) -> bool:
 	var invitation=""
 	if recall:
 		if state.recall_day>=IslandLife.today() or not game.active_outing.is_empty(): return false
-		var catches=game.life.memories.has("first_catch") and game.needs.Energy>=45
+		var catches=(game.fetches>0 or game.life.memories.has("first_catch")) and game.needs.Energy>=45
 		var shell=game.life.moments.shell
 		if catches and (not shell or state.last_recall!="Park catch"):
 			invitation="Park catch"
@@ -89,7 +89,7 @@ static func offer(game: Node, recall: bool=false) -> bool:
 static func invitation_info(game: Node) -> Dictionary:
 	var name: String = game.puppy_name
 	match game.life.connections.invitation:
-		"Park catch": return {"text":name+(" fetches a toy, just like at the park." if game.items.get(game.life.toy,0)>0 else " gives you that same play bow from the park."),"join":"Play fetch","page":"Fetch","reaction":"Play","icon":"play"}
+		"Park catch": return {"text":name+" kept the ball from the park close.","join":"Play fetch","page":"Fetch","reaction":"Play","icon":"play"}
 		"Pearl shell": return {"text":name+" sniffs the pearl shell you found with Momo.","join":"Visit the beach","page":"Moment:Beach","reaction":"Sniff","icon":"shell"}
 		"Toy": return {"text":name+(" brings a toy over. A little game?" if game.items.get(game.life.toy,0)>0 else " gives a little play bow. A game together?"), "join":"Play together", "page":"Moment:Home", "reaction":"Play", "icon":"play"}
 		"Cuddle": return {"text":name+" settles close and looks up at you.", "join":"Sit together", "page":"", "reaction":"Pet", "icon":"heart"}

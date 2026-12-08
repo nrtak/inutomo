@@ -67,13 +67,12 @@ func _ready() -> void:
 	content.add_child(choices)
 	for i in 3:
 		var button=UI.button("",inspect.bind(i),Color("fff0bd"))
-		button.icon=preload("res://assets/manga/ui/menu_bag.svg")
+		button.icon=preload("res://assets/manga/goods/welcome_parcel.svg") if state.kind=="Parcel" else preload("res://assets/manga/ui/leaf.svg")
+		if state.kind!="Parcel" and state.route=="Beach": button.icon=preload("res://assets/manga/ui/shell.svg")
 		button.expand_icon=true
 		button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		button.add_theme_constant_override("icon_max_width",60)
-		button.tooltip_text="Let "+Game.puppy_name+" sniff this spot"
-		button.custom_minimum_size=Vector2(76,76)
-		for style in ["normal","hover","pressed","disabled","focus"]: button.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		button.tooltip_text="Sniff the "+["left","middle","right"][i]+(" parcel" if state.kind=="Parcel" else " spot")
+		button.accessibility_name=button.tooltip_text
 		add_child(button)
 		targets.append(button)
 	if state.kind=="Visit":
@@ -118,7 +117,8 @@ func refresh(message: String = "") -> void:
 		add_action("Search the Park",choose_route.bind("Park"),UI.place_icon("Park"))
 		add_action("Search the Beach",choose_route.bind("Beach"),UI.place_icon("Beach"))
 	elif state.step==1:
-		words.text=message if not message.is_empty() else "Let "+Game.puppy_name+" sniff the three spots. Follow that familiar scent!"
+		var prompt="Tap a parcel for "+Game.puppy_name+" to sniff." if state.kind=="Parcel" else "Tap a spot for "+Game.puppy_name+" to sniff."
+		words.text=message if not message.is_empty() else prompt
 	else:
 		var spec: Dictionary=IslandSurprises.REQUESTS[state.kind]
 		introduction.text=spec.person+" is waiting for us"
@@ -147,11 +147,16 @@ func target_point(index: int) -> Vector2:
 	return WalkArea.destination(host.habitat.puppy.walk_area,host.habitat.puppy.active_barriers(),[Vector2(420,610),Vector2(640,625),Vector2(860,600)][index])
 
 func inspect(index: int) -> void:
-	if phase!="ready" or Game.paused_at>0 or get_meta("dialog_paused",false) or not Game.can_explore(): return
+	if phase!="ready" or state.step!=1 or index<0 or index>=targets.size() or Game.paused_at>0 or get_meta("dialog_paused",false) or not Game.can_explore(): return
 	phase="approach"
 	selected=index
 	host.habitat.puppy.target=target_point(index)
 	for target in targets: target.disabled=true
+	if state.kind=="Parcel":
+		words.text=Game.puppy_name+" follows the scent…"
+		for target in targets: target.hide()
+		recovered_item.show()
+		arrange()
 
 func _process(delta: float) -> void:
 	if Game.paused_at>0 or get_meta("dialog_paused",false): return
@@ -169,12 +174,24 @@ func _process(delta: float) -> void:
 	elif phase=="approach" and host.habitat.puppy.position.distance_to(target_point(selected))<3:
 		phase="sniff"
 		clock=0
-		host.habitat.puppy.begin_expression("Sniff",0.9)
+		var dog=host.habitat.puppy
+		dog.target=dog.position
+		dog.begin_expression("Sniff",0.95)
+		if state.kind=="Parcel":
+			dog.attention_left=recovered_item.get_global_rect().get_center().x<dog.global_position.x
+			dog.attention_time=0.95
 	elif phase=="sniff" and clock>=0.95:
 		var result=IslandSurprises.search(Game,selected)
 		phase="ready"
 		for target in targets: target.disabled=false
-		if result.ok: host.habitat.puppy.celebrate_success()
+		var dog=host.habitat.puppy
+		if state.kind=="Parcel":
+			if result.ok:
+				dog.begin_expression("Found parcel",2.3)
+				Sound.play_effect("happy",-27)
+			else:
+				dog.notice_point(target_point(IslandSurprises.scent_spot(Game)))
+		elif result.ok: dog.celebrate_success()
 		refresh(result.text)
 
 func arrange() -> void:
@@ -210,15 +227,31 @@ func arrange() -> void:
 	if recovered_item.visible:
 		var item_width=minf(size.x*.25,176)
 		recovered_item.size=Vector2.ONE*item_width
-		var feet=host.habitat.world.to_global(dog.position)
+		var inspecting=state.kind=="Parcel" and phase in ["approach","sniff"]
+		var feet=host.habitat.world.to_global(target_point(selected) if inspecting else dog.position)
 		var right=size.x-safe.right-item_width
 		var x=feet.x+item_width*.56 if feet.x<size.x*.5 else feet.x-item_width*1.56
+		var y=feet.y-item_width
+		if inspecting:
+			var sniff=MomentArt.dog(Game.breed,"Sniff",dog.outfit_equipped())
+			var sniff_width=minf(dog.pose_height()*.68*sniff.get_size().aspect(),dog.available_sprite_width())*dog.global_scale.x
+			var nose_offset=sniff_width*.36
+			x=feet.x+nose_offset-item_width*.13 if feet.x<size.x*.5 else feet.x-nose_offset-item_width*.87
+			y=feet.y-sniff_width/sniff.get_size().aspect()*.10-item_width*.73
 		var top=speaker.get_rect().end.y+8 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+8
 		var bottom=panel.position.y-12 if portrait else size.y-safe.bottom
-		recovered_item.position=Vector2(clampf(x,safe.left,right),clampf(feet.y-item_width,top,maxf(top,bottom-item_width)))
+		recovered_item.position=Vector2(clampf(x,safe.left,right),clampf(y,top,maxf(top,bottom-item_width)))
+	if visit_mode or state.step!=1: return
+	var lower=speaker.get_rect().end.y+10 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+10
+	var upper=panel.position.y-12 if portrait else size.y-safe.bottom
+	var lane=(size.x-safe.left-safe.right)/3.0
+	var side=maxf(1,minf(152,minf(lane-10,upper-lower)))
 	for i in targets.size():
 		var point=host.habitat.world.to_global(target_point(i))
-		var lower=speaker.get_rect().end.y+10 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+20
-		var upper=panel.position.y-82 if portrait else size.y-safe.bottom-82
-		targets[i].size=Vector2(76,76)
-		targets[i].position=(point-Vector2(38,60)).clamp(Vector2(safe.left,lower),Vector2(size.x-safe.right-76,maxf(lower,upper)))
+		var left=safe.left+i*lane
+		var button=targets[i]
+		button.add_theme_constant_override("icon_max_width",roundi(side*.84))
+		button.custom_minimum_size=Vector2.ONE*side
+		button.size=button.custom_minimum_size
+		var y=point.y+8 if portrait else point.y-side
+		button.position=Vector2(clampf(point.x-side*.5,left,left+lane-side),clampf(y,lower,maxf(lower,upper-side)))

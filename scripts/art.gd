@@ -25,6 +25,8 @@ static var CLINIC_GROOM: Texture2D:
 	get: return load(CLINIC_GROOM_PATH)
 # Both station illustrations share the same tabletop in artwork coordinates.
 const CLINIC_PAWS = Vector2(.70,.507)
+const CLINIC_FLOOR = Vector2(.70,.98)
+const CLINIC_FRAME_SIZE = Vector2(627,1009)
 
 static var PARK: Texture2D:
 	get: return load("res://assets/manga/backgrounds/park_anime.png")
@@ -43,6 +45,17 @@ static func dog_pose(breed: String, asleep: bool = false, dressed: bool = false)
 	var path = "res://assets/manga/puppies/"+str(BREED_FILES[breed])+("" if dressed else "_bare")+("_sleep" if asleep else "")+"_anime.tres"
 	if not dog_textures.has(path): dog_textures[path] = load(path)
 	return dog_textures[path]
+
+# The first paw-offer drawing is a relaxed sit with both forepaws planted.
+static var seated_shiba: Dictionary = {}
+static func sitting_pose(dressed: bool) -> Texture2D:
+	if not seated_shiba.has(dressed):
+		var seat = AtlasTexture.new()
+		seat.atlas = trick_sheet("Shiba Inu",dressed)
+		seat.region = trick_frames("Shiba Inu","Paw",dressed)[0]
+		seat.filter_clip = true
+		seated_shiba[dressed] = seat
+	return seated_shiba[dressed]
 
 static func walk_sheet(breed: String, dressed: bool = false) -> Texture2D:
 	var path = "res://assets/manga/puppies/"+str(BREED_FILES[breed])+("" if dressed else "_bare")+"_walk_anime.png"
@@ -110,6 +123,21 @@ const SEASONAL_DIR = "res://assets/manga/characters/seasonal/"
 static var seasonal_regions: Dictionary = preload("res://assets/manga/characters/seasonal/frames.json").data
 static var resident_cache: Dictionary = {}
 
+const STANDING_RESIDENTS = ["june","kai","ren","nora"]
+
+static func standing_frame(person: String, framing: String="full", date: String="", wave: bool=false) -> AtlasTexture:
+	var outfit = season(date)
+	var pose = "nora_wave" if wave and person=="nora" else person
+	var key = pose+"/"+outfit+"/"+framing
+	if resident_cache.has(key): return resident_cache[key]
+	var frame = AtlasTexture.new()
+	frame.atlas = load("res://assets/manga/characters/standing/"+pose+"_"+outfit+".webp")
+	var height = {"full":1.0,"portrait":.66,"torso":.40}[framing]
+	frame.region = Rect2(Vector2.ZERO,frame.atlas.get_size()*Vector2(1,height))
+	frame.filter_clip = true
+	resident_cache[key] = frame
+	return frame
+
 static func seasonal_frames(person: String, wardrobe: String, pose: String) -> Array[Texture2D]:
 	var sheet_id = person+"_"+wardrobe
 	var key = sheet_id+"/"+pose
@@ -144,19 +172,12 @@ static func work_frames(person: String, date: String = "") -> Array[Texture2D]:
 
 # Full-length arrival poses use the same outfits as the close-up work illustrations.
 static func floor_work_frames(person: String, date: String = "") -> Array[Texture2D]:
-	if person not in ["June", "Nora"]: return work_frames(person,date)
-	var sheet: Texture2D = load("res://assets/manga/characters/"+person.to_lower()+"_floor.webp")
-	var columns = 4 if person=="Nora" else 3
-	var row = ["spring","summer","fall","winter"].find(season(date))
-	var cell = sheet.get_size()/Vector2(columns,4)
-	var frames: Array[Texture2D] = []
-	for column in columns:
-		var frame = AtlasTexture.new()
-		frame.atlas = sheet
-		frame.region = Rect2(Vector2(column,row)*cell,cell)
-		frame.filter_clip = true
-		frames.append(frame)
-	return frames
+	if person=="Owen": return [MomentArt.resident(person,date)]
+	var key=person.to_lower()
+	if key not in STANDING_RESIDENTS: return work_frames(person,date)
+	var poses: Array[Texture2D]=[standing_frame(key,"full",date)]
+	if key=="nora": poses.append(standing_frame(key,"full",date,true))
+	return poses
 
 static func june_with_basket(date: String = "") -> Texture2D:
 	var wardrobe = season(date)
@@ -167,6 +188,14 @@ static func clinic_texture(grooming: bool, date: String = "") -> Texture2D:
 	var wardrobe = season(date)
 	if wardrobe=="summer": return CLINIC_GROOM if grooming else CLINIC_CHECK
 	return load(SEASONAL_DIR+"leah_"+wardrobe+("_groom.webp" if grooming else "_check.webp"))
+
+static func clinic_standing(date: String = "") -> AtlasTexture:
+	var column = ["spring","summer","fall","winter"].find(season(date))
+	var frame = AtlasTexture.new()
+	frame.atlas = load("res://assets/manga/characters/leah_standing.webp")
+	frame.region = Rect2(Vector2(column*CLINIC_FRAME_SIZE.x,0),CLINIC_FRAME_SIZE)
+	frame.filter_clip = true
+	return frame
 
 static func resident_frames(source: Texture2D, torso_up: bool = false, date: String = "") -> Array[Texture2D]:
 	var person: String = ""
@@ -181,6 +210,10 @@ static func resident_frames(source: Texture2D, torso_up: bool = false, date: Str
 		return [frame]
 	var wardrobe = season(date)
 	var pose = "torso" if torso_up else "portrait"
+	if person in STANDING_RESIDENTS:
+		var stills: Array[Texture2D]=[standing_frame(person,pose,date)]
+		if person=="nora": stills.append(standing_frame(person,pose,date,true))
+		return stills
 	if wardrobe != "summer": return seasonal_frames(person,wardrobe,pose)
 	var key = person+"_summer/"+pose
 	if resident_cache.has(key): return resident_cache[key]

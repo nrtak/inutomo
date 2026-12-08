@@ -53,11 +53,14 @@ func run():
  game.points = 0
  game.active_seconds = 0
  game.set_reduce_motion(false,false)
+ var summer_owen = Art.floor_work_frames("Owen","2026-07-01")
+ check(summer_owen.size()==1 and summer_owen[0]!=null and summer_owen[0].resource_path.ends_with("/owen_dock.webp"),"Summer Harbor arrivals use Owen's dock illustration")
  for place in Art.BACKGROUNDS.keys()+["Island"]:
   var texture = Art.ISLAND if place=="Island" else Art.background(place)
   check(texture.resource_path.begins_with("res://assets/manga/backgrounds/"),"Every location and map uses the approved manga scenery")
  for breed in Art.BREED_FILES:
-  check(Art.dog_pose(breed) == BeachStyle.dog_texture(breed,false) and Art.dog_pose(breed,true) == BeachStyle.dog_texture(breed,true),"Every location uses the same dog poses")
+  var idle = Art.sitting_pose(false) if breed=="Shiba Inu" else Art.dog_pose(breed)
+  check(idle == BeachStyle.dog_texture(breed,false) and Art.dog_pose(breed,true) == BeachStyle.dog_texture(breed,true),"Every location uses the same idle and sleep poses")
   check(Art.dog_pose(breed).atlas.resource_path.begins_with("res://assets/manga/") and Art.dog_pose(breed,true).atlas.resource_path.begins_with("res://assets/manga/"),"Resting and awake dogs keep the approved manga style")
   check(Art.trick_sheet(breed).resource_path.ends_with("_tricks_anime.png") or (Art.EXTRA_DOGS.has(breed) and Art.trick_sheet(breed).resource_path=="res://"+Art.EXTRA_DOGS[breed].bare.atlas),"Tricks use the registered artwork for this breed")
   check(Art.walk_sheet(breed).resource_path.ends_with("_walk_anime.png") or (Art.EXTRA_DOGS.has(breed) and Art.walk_sheet(breed).resource_path=="res://"+Art.EXTRA_DOGS[breed].bare.atlas),"Walking preserves the same dog art style")
@@ -66,7 +69,7 @@ func run():
    check(sheet_bounds.encloses(region),"Every walk phase stays within its source sheet")
  for source in [Art.NORA,Art.NORA_CORAL,Art.JUNE,Art.JUNE_MINT,Art.BEN,Art.BEN_TRAINING,Art.LEAH,Art.LEAH_TUNIC,Art.OWEN,Art.OWEN_PARCEL,Art.REN,Art.REN_SWEATER,Art.KAI]:
   var frames = Art.resident_frames(source)
-  check(frames.size() >= 2,"Both outfits keep their resident expression cycle")
+  check(not frames.is_empty(),"Every resident has a dialogue portrait")
   for frame in frames:
    check(frame.atlas.resource_path.begins_with("res://assets/manga/characters/") and Rect2(Vector2.ZERO,frame.atlas.get_size()).encloses(frame.region),"All resident poses use registered, unclipped manga art")
   check(UI.resident_icon(source).atlas == frames[0].atlas,"Menu and help portraits match the current character artwork")

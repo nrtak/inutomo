@@ -111,6 +111,11 @@ func light_actors() -> void:
 	var dawn=float(material.get_shader_parameter("dawn_amount"))
 	var clouds=float(material.get_shader_parameter("cloud_cover"))
 	for actor in get_tree().get_nodes_in_group("island_lighting"):
+		if actor.is_in_group("resident_art"):
+			# Preserve the painted skin and clothing hues, even under warm evening light.
+			var brightness = lerpf(1.0,.86,night)
+			actor.self_modulate = Color(brightness,brightness,brightness,actor.self_modulate.a)
+			continue
 		var scene=actor.get_parent()
 		while scene and not ("location" in scene or "current_place" in scene):
 			scene=scene.get_parent()

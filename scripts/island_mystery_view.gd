@@ -55,10 +55,10 @@ func _ready() -> void:
 	var captions: Array = {1:["Tree leaf","Path shell","Bench ribbon"],2:["Shore leaf","Washed-up star","Stranded bag"],3:["Paw-mark parcel","Loose shell","Leaf label"]}[step]
 	for i in 3:
 		var button = UI.location_button(captions[i],props[i].texture,search.bind(i),Color("c8eddd"))
-		button.custom_minimum_size = Vector2(0,62)
+		button.custom_minimum_size = Vector2(0,88)
 		button.get_meta("caption").add_theme_font_size_override("font_size",21)
-		button.get_meta("picture").offset_right=65
-		button.get_meta("caption").offset_left=76
+		button.get_meta("picture").offset_right=94
+		button.get_meta("caption").offset_left=104
 		content.add_child(button)
 		searches.append(button)
 	recovery_button = UI.button("Rest at Home",host.request_page.bind("Home"),Color("e1d9f6"))

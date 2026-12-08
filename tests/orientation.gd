@@ -136,7 +136,7 @@ func run():
 						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
 					if page=="Vet Clinic":
 						var station=main.habitat.clinic_station.get_global_rect()
-						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"The clinic dog stands on the exam table")
+						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_FLOOR)<1,"The clinic dog waits beside the standing vet")
 						check(not bounds.intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The patient clears the clinic controls")
 					elif grounded:
 						check(absf(speaker.get_rect().end.y-dimensions.y*{"Puppy Club":.59,"Harbor":.665}.get(page,.70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
@@ -257,6 +257,8 @@ func run():
 				var x=main.habitat.world.to_global(corner).x
 				check(x-half_stride>=0 and x+half_stride<=dimensions.x,"The largest Fetch stride fits at every turn")
 			check(runner.pose_height()*main.habitat.world.scale.y>dimensions.x*.32,"Fetch keeps the dog prominent in portrait")
+			var diameter = main.habitat.ball.texture.get_width()*main.habitat.ball.global_scale.x
+			check(diameter>=dimensions.x*.062,"The tennis ball stays readable through a portrait resize")
 			check(not main.back_button.get_global_rect().intersects(main.identity_card.get_global_rect()),"Portrait outing identity clears Back")
 	view.size=Vector2i(720,1558)
 	await settle()
@@ -273,6 +275,12 @@ func run():
 	check(fetch.leg=="drop","Tap the ball directly on the portrait Fetch screen")
 	take.pressed=false
 	view.push_input(take,true)
+	game.breed="Shiba Inu"
+	main.show_page("Park")
+	main.start_activity("Fetch")
+	await settle()
+	var shiba = main.habitat.puppy
+	check(shiba.travel_height()*main.habitat.world.scale.y>=view.size.x*.44,"The player's Shiba stays large on the portrait Fetch field")
 	main.show_page("Island")
 	await settle()
 	var map=main.world_host.get_child(0)
@@ -322,10 +330,15 @@ func run():
 	beach._process(0)
 	for prop in beach.beach_props.get_children():
 		check(prop.disabled==not game.can_explore(),"Beach objects recover with the tray")
+	beach.choose_beach("Sand Fetch")
+	await settle()
 	var room=main.habitat
 	var paws=room.puppy.position
+	var standing_height=room.puppy.pose_height()
 	room.roll_sand_ball()
 	room._resize_world()
+	check(is_equal_approx(room.puppy.travel_height(),standing_height),"Starting a sand roll keeps the player's standing scale")
+	check(room.ball.get_rect().size.x*room.ball.global_scale.x>=view.size.x*.062,"Sand fetch uses a clearly visible ball")
 	check(room.puppy.target.distance_to(paws)>50,"Refreshing the beach tray preserves the sand fetch route")
 	main.queue_free()
 	view.queue_free()

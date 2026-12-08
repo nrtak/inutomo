@@ -34,18 +34,22 @@ func _ready() -> void:
  content.add_child(progress)
  clue = UI.hint_label("",22)
  content.add_child(clue)
- feedback = UI.label("Choose a scent spot on the path.",21)
+ feedback = UI.label("Choose a spot for your dog to sniff.",21)
  content.add_child(feedback)
+ var row=HBoxContainer.new()
+ row.add_theme_constant_override("separation",8)
+ content.add_child(row)
  for i in 3:
   var spec: Dictionary = IslandAdventure.TRAILS[0][i]
   var button = UI.button(["Tree","Path","Bench"][i],choose_spot.bind(i),Color("fff0bd"))
-  button.icon = load("res://assets/manga/ui/"+spec.icon+".svg")
-  button.expand_icon = true
-  button.add_theme_constant_override("icon_max_width",24)
+  button.icon=load("res://assets/manga/ui/"+spec.icon+".svg")
+  button.expand_icon=true
+  button.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+  button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  button.add_theme_constant_override("icon_max_width",72)
   button.add_theme_font_size_override("font_size",19)
-  button.custom_minimum_size = Vector2(95,50)
-  button.position = spec.point-Vector2(47,10)
-  habitat.world.add_child(button)
+  button.custom_minimum_size = Vector2(110,120)
+  row.add_child(button)
   spots.append(button)
  update_state()
 

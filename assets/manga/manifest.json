@@ -1,5 +1,14 @@
 {
   "style": "Warm ink manga; simplified cel colors with restrained soft washes; quiet tropical scenery; bare neck by default.",
+  "resident_face_references": {
+    "Nora": "074ca2f:assets/characters/nora_outdoors_v2.png",
+    "June": "074ca2f:assets/characters/june_shop_v2.png",
+    "Kai": "df0923b:assets/characters/kai_seated.png",
+    "Ben": "074ca2f:assets/characters/ben_training.png",
+    "Leah": "074ca2f:assets/characters/leah_tunic.png",
+    "Owen": "074ca2f:assets/characters/owen_parcel.png",
+    "Ren": "074ca2f:assets/characters/ren_sweater.png"
+  },
   "assets": [
     {
       "source": "assets/backgrounds/beach_anime.png",

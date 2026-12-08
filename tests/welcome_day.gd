@@ -135,7 +135,8 @@ func run() -> void:
 		view = main.world_host.get_node("WelcomeDayView")
 		var dog_bounds: Rect2 = main.habitat.puppy.sprite.get_global_transform() * main.habitat.puppy.sprite.get_rect()
 		check(not view.speech_panel.get_global_rect().intersects(dog_bounds), "Picnic dialogue keeps every current breed visible")
-		check(absf(dog_bounds.size.y / main.habitat.world.scale.y - 210) < 5, "All breeds have a consistent picnic presentation size")
+		var expected_height = 210 * main.habitat.puppy.SITTING_HEIGHT_RATIO if breed=="Shiba Inu" else 210
+		check(absf(dog_bounds.size.y / main.habitat.world.scale.y - expected_height) < 5, "Picnic framing accounts for the Shiba's seated posture")
 	game.breed = "Puppy"
 	main.show_page("Life:Welcome Day")
 	await process_frame

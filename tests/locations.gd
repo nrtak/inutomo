@@ -84,7 +84,8 @@ func run() -> void:
 		check(main.habitat.puppy.location_portrait and main.habitat.puppy.current_breed == game.breed, "Location shows the actual current dog")
 		if place=="Vet Clinic":
 			var station=main.habitat.clinic_station.get_global_rect()
-			check(main.habitat.puppy.global_position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"The patient rests on the exam table")
+			check(main.habitat.puppy.global_position.distance_to(station.position+station.size*Art.CLINIC_FLOOR)<1,"The dog waits on the floor beside Leah")
+			check(main.habitat.clinic_station.texture.atlas==Art.clinic_standing().atlas and main.habitat.clinic_station.get_child_count()==0,"Leah greets arrivals standing without an exam tool")
 		else:
 			check(WalkArea.contains(main.habitat.puppy.walk_area, main.habitat.puppy.position), place+" dog remains on safe ground")
 		var greeting = main.world_host.get_node_or_null("LocationGreeting")
@@ -97,7 +98,8 @@ func run() -> void:
 		else:
 			check(portrait.get_global_rect().position.x >= UI.safe_insets(24).left and portrait.get_global_rect().end.x <= main.size.x * 0.46, "Arrival keeps the upper body and gestures inside the character area")
 			check(portrait.get_global_rect().end.y >= main.size.y - 1, "Portrait reaches the screen edge without a floating cut")
-		check(portrait is ResidentPortrait and portrait.frames.size() >= 2 and portrait.frames[0].get_size() == portrait.frames[1].get_size(), "Arrival poses keep consistent framing for full arms")
+		check(portrait is ResidentPortrait and not portrait.frames.is_empty(),"Each arrival has registered resident artwork")
+		for frame in portrait.frames: check(frame.get_size()==portrait.frames[0].get_size(),"Arrival poses keep consistent framing for full arms")
 		check(bubble.size.y < main.size.y * 0.35, "Arrival bubble hugs its short text: "+place+str(bubble.size))
 		main.open_photo_mode()
 		check(not greeting.visible, "Photo mode excludes arrival speech and portraits")
@@ -153,6 +155,7 @@ func run() -> void:
 	main.body.get_child(0).checkup()
 	check(is_instance_valid(main.resident_overlay), "Leah opens in a framed dialogue")
 	check(not main.notice_overlay.visible, "A save warning leaves Leah's conversation readable")
+	if main.resident_overlay.has_node("ClinicVisit"): main.resident_overlay.get_node("ClinicVisit").reveal()
 	main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
 	check(main.notice_overlay.visible, "An unresolved save warning returns after closing the checkup")
 	game.storage_path = save_path

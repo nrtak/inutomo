@@ -3,6 +3,7 @@ extends Node2D
 
 const PLAY_ZOOM := 1.25
 const SCENE_ZOOM := 1.15
+const SITTING_HEIGHT_RATIO := .87
 
 var sprite: Sprite2D
 var shadow: Sprite2D
@@ -163,8 +164,9 @@ func set_breed() -> void:
 	reaction_icon.position = Vector2(75, -100) if baby else Vector2(125, -180)
 	set_pose(false)
 
-func set_pose(asleep: bool) -> void:
-	var texture: Texture2D = Art.dog_pose(Game.breed,asleep,outfit_equipped())
+func set_pose(asleep: bool, settled: bool = false) -> void:
+	var sitting = settled and not asleep and Game.breed == "Shiba Inu"
+	var texture = Art.sitting_pose(outfit_equipped()) if sitting else Art.dog_pose(Game.breed,asleep,outfit_equipped())
 	sprite.material = sleep_material
 	var accessory: String = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
 	if Goods.ITEMS.has(accessory) and Goods.ITEMS[accessory].has("color") and (not preview_accessory.is_empty() or Game.items.get(accessory, 0) > 0):
@@ -183,6 +185,7 @@ func set_pose(asleep: bool) -> void:
 		sprite.offset.y = -visible_rect.size.y * 0.5
 		visible_size = visible_rect.size
 	base_scale = sleeping_pose_width()/visible_size.x if asleep else pose_height()/visible_size.y
+	if sitting: base_scale *= SITTING_HEIGHT_RATIO
 	sprite.scale = Vector2.ONE * base_scale
 	if presentation_style == "Beach":
 		shadow.scale = Vector2(visible_size.x*base_scale/140.0,0.8)
@@ -237,7 +240,7 @@ func travel_height() -> float:
 func available_sprite_width() -> float:
 	return screen_width_limit/maxf(.01,scale.x) if include_actor_scale_in_width_limit else screen_width_limit
 
-func place_on_exam_table(station: Rect2, asleep: bool) -> void:
+func place_at_clinic(station: Rect2, asleep: bool, paw_anchor: Vector2) -> void:
 	location_portrait = true
 	presentation_style = "Beach"
 	portrait_height = station.size.y * (.32 if puppy_size else .355)
@@ -245,7 +248,7 @@ func place_on_exam_table(station: Rect2, asleep: bool) -> void:
 	portrait_width = portrait_height * widest_travel_ratio
 	screen_width_limit = station.size.x * .61
 	scale = Vector2.ONE
-	position = station.position + station.size * Art.CLINIC_PAWS
+	position = station.position + station.size * paw_anchor
 	target = position
 	set_pose(asleep)
 
@@ -280,6 +283,18 @@ func welcome_player(away_seconds: float = 0.0) -> void:
 		mood = "So happy you're back!" if away_seconds>=1800 else "Happy to see you"
 
 func show_expression() -> void:
+	if expression_kind=="Ball memory":
+		if Game.breed=="Shiba Inu": show_quiet_frame(0)
+		else: set_pose(true)
+		return
+	if expression_kind=="Found parcel":
+		if Game.breed=="Shiba Inu":
+			set_pose(false,true)
+			if not Game.reduce_motion:
+				var beat=clampf((2.3-expression_time)/.78,0,1)
+				apply_tail_wag(pow(sin(beat*PI*2),2),true)
+		else: draw_trick_frame("Sit",2)
+		return
 	if expression_kind=="Yawn":
 		show_quiet_frame(1 if expression_time>0.45 and not Game.reduce_motion else 0)
 		return
@@ -454,7 +469,11 @@ func show_quiet_frame(index: int) -> void:
 	reaction_icon.hide()
 
 func show_tail_wag() -> void:
-	# The standing pose was fitted earlier in this frame. Move only the curled tail.
+	set_pose(false)
+	var progress=clampf(1.0-quiet_remaining/WAG_SECONDS,0,1)
+	apply_tail_wag(sin(progress*PI)*(.5-.5*cos(progress*TAU*2.0)),false)
+
+func apply_tail_wag(amount: float, seated: bool) -> void:
 	var standing = sprite.texture as AtlasTexture
 	if not standing: return
 	if wag_material==null: wag_material=style_material.duplicate()
@@ -463,8 +482,8 @@ func show_tail_wag() -> void:
 	wag_material.set_shader_parameter("wag_rect",Vector4(region.position.x/atlas_size.x,region.position.y/atlas_size.y,region.size.x/atlas_size.x,region.size.y/atlas_size.y))
 	wag_material.set_shader_parameter("recolor",outfit_equipped())
 	wag_material.set_shader_parameter("bandana",style_material.get_shader_parameter("bandana"))
-	var progress=clampf(1.0-quiet_remaining/WAG_SECONDS,0,1)
-	wag_material.set_shader_parameter("wag_amount",sin(progress*PI)*(.5-.5*cos(progress*TAU*2.0)))
+	wag_material.set_shader_parameter("seated_wag",seated)
+	wag_material.set_shader_parameter("wag_amount",amount)
 	sprite.material=wag_material
 
 func show_ear_scratch() -> void:
@@ -658,7 +677,7 @@ func _animate(delta: float) -> void:
 			set_breed()
 		clock += delta
 		napping = Game.resting
-		set_pose(Game.resting)
+		set_pose(Game.resting,reaction_time<=0)
 		reaction_time = maxf(0,reaction_time-delta)
 		if reaction_time>0 and reaction_kind=="Feed" and not Game.resting:
 			show_meal_reaction()
@@ -750,7 +769,9 @@ func _animate(delta: float) -> void:
 	else:
 		napping = false
 	var asleep = not controlled and not settling_for_rest and (Game.resting or (baby and napping))
-	set_pose(asleep)
+	var settled = (not controlled and not settling_for_rest and reaction_time<=0
+		and settle_time<=0 and pending_decor_action.is_empty() and position.distance_to(target)<=1)
+	set_pose(asleep,settled)
 	if was_napping and not napping and not controlled and reaction_time<=0 and not Game.reduce_motion:
 		begin_expression("Yawn" if Game.breed=="Shiba Inu" and randf()<.5 else "Stretch",1.8)
 	if asleep:

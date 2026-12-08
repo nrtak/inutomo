@@ -7,9 +7,10 @@ const REQUESTS = {
 	"Parcel":{"person":"Owen","place":"Harbor","object":"a small Harbor parcel","icon":"menu_bag","goods":"Treat"}
 }
 const OWNERS={"Momo":"Nora","Pippin":"Ben","Milo":"June"}
+const PICNIC_PLACES = ["Beach","Puppy Club"]
 
 static func fresh() -> Dictionary:
-	return {"origin":"Home","day":"","kind":"","buddy":"","accepted":false,"route":"","step":0,"fetch_start":0,"completed":0,"visits":0,"found_toy":false,"found_basket":false,"door_intro":false,"history":{}}
+	return {"origin":"Home","day":"","kind":"","buddy":"","accepted":false,"route":"","step":0,"fetch_start":0,"completed":0,"visits":0,"found_toy":false,"found_basket":false,"picnic_place":"","picnic_shared":false,"door_intro":false,"history":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
@@ -19,6 +20,9 @@ static func valid(data: Variant) -> bool:
 	if data.get("buddy","") not in ["","Momo","Pippin","Milo"]: return false
 	if not data.get("accepted",false) is bool or not data.get("found_toy",false) is bool: return false
 	if not data.get("found_basket",false) is bool: return false
+	var picnic = data.get("picnic_place","")
+	if picnic != "" and (picnic not in PICNIC_PLACES or not data.get("found_basket",false)): return false
+	if not data.get("picnic_shared",false) is bool or (data.get("picnic_shared",false) and picnic==""): return false
 	if not data.get("door_intro",false) is bool: return false
 	if data.get("route","") not in ["","Park","Beach","Hello","Fetch"]: return false
 	for pair in [["step",2],["fetch_start",100000],["completed",100000],["visits",100000]]:
@@ -149,6 +153,27 @@ static func finish_request(game: Node, place_name: String) -> Dictionary:
 	game.changed.emit()
 	game.save_game()
 	return {"ok":true,"text":"You found it! Thank you, "+game.puppy_name+". "+IslandLife.coin_reward_text(earned)}
+
+static func plan_picnic(game: Node, place_name: String) -> bool:
+	var state: Dictionary = game.life.surprises
+	if game.paused_at>0 or not state.found_basket or state.picnic_place!="" or place_name not in PICNIC_PLACES: return false
+	state.picnic_place = place_name
+	game.changed.emit()
+	game.save_game()
+	return true
+
+static func picnic_waiting(game: Node, place_name: String) -> bool:
+	var state: Dictionary = game.life.surprises
+	return place_name in PICNIC_PLACES and state.picnic_place==place_name and not state.picnic_shared
+
+static func share_picnic(game: Node, place_name: String) -> bool:
+	if game.paused_at>0 or not game.can_explore() or not picnic_waiting(game,place_name): return false
+	game.life.surprises.picnic_shared = true
+	game.needs.Happiness = minf(100,game.needs.Happiness+4)
+	game.remember("Shared a picnic with June and Milo at the "+place_name+".")
+	game.changed.emit()
+	game.save_game()
+	return true
 
 static func choose_visit(game: Node, kind: String) -> bool:
 	var state: Dictionary=game.life.surprises

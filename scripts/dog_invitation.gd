@@ -9,6 +9,9 @@ var last_invitation = ""
 var surprise_shown = false
 var door_guest: TextureButton
 var rain_ball: TextureButton
+var remembered_ball: TextureButton
+var ball_rest_point: Vector2
+var ball_seconds: float
 var rainy_idle_seconds := 0.0
 
 func _ready() -> void:
@@ -53,6 +56,24 @@ func _process(delta: float) -> void:
 	var surprise=IslandSurprises.info(Game)
 	surprise_shown=not surprise.is_empty()
 	var info=surprise if surprise_shown else IslandConnections.invitation_info(Game)
+	var recalls_fetch=not surprise_shown and Game.life.connections.invitation=="Park catch"
+	if is_instance_valid(remembered_ball):
+		remembered_ball.visible=awake and recalls_fetch and host.habitat==remembered_ball.get_parent()
+	if awake and recalls_fetch:
+		visible=false
+		if is_instance_valid(rain_ball): rain_ball.queue_free()
+		if is_instance_valid(door_guest): door_guest.hide()
+		if not is_instance_valid(remembered_ball):
+			var dog=host.habitat.puppy
+			if dog.ready_for_growth_moment() and dog.expression_time<=0 and dog.position.distance_to(dog.target)<2 and not dog.carrying_toy:
+				place_remembered_ball()
+		else:
+			ball_seconds+=delta
+			if ball_seconds>=16:
+				respond(false)
+			else:
+				position_remembered_ball()
+		return
 	var rainy_idle = awake and info.is_empty() and not host.return_memory_pending and IslandWeather.current()=="Light rain"
 	if is_instance_valid(rain_ball):
 		if not rainy_idle: rain_ball.queue_free()
@@ -91,16 +112,48 @@ func _process(delta: float) -> void:
 		dog.reaction_above_head = true
 		# A waking puppy offers the invitation; sleeping puppies keep their nap.
 		if not dog.napping:
-			if current in ["Toy","Park catch"] and Game.items.get(Game.life.toy,0)>0: dog.begin_toy_visit()
-			elif current=="Park catch":
-				dog.target=dog.position
-				dog.begin_expression("Bow",2.2)
+			if current=="Toy" and Game.items.get(Game.life.toy,0)>0: dog.begin_toy_visit()
 			elif current=="Pearl shell": dog.show_action_item(MomentArt.prop("Shell"),"Memory",3.5)
 			else: dog.react_to_care(info.reaction)
 	words.text = info.text
 	join_button.text = info.join
 	join_button.disabled = not IslandSurprises.eligible(Game) if surprise_shown else IslandConnections.invitation_wait(Game)>0
 	arrange()
+
+func place_remembered_ball() -> void:
+	var room: Habitat=host.habitat
+	var dog=room.puppy
+	if not dog.begin_expression("Ball memory",12): return
+	dog.decision=maxf(dog.decision,16)
+	dog.show_expression()
+	ball_seconds=0
+	ball_rest_point=dog.position
+	remembered_ball=TextureButton.new()
+	remembered_ball.name="RememberedFetchBall"
+	remembered_ball.texture_normal=room.ball.texture
+	remembered_ball.ignore_texture_size=true
+	remembered_ball.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+	remembered_ball.material=UI.art_cutout()
+	remembered_ball.accessibility_name="Play fetch with "+Game.puppy_name
+	remembered_ball.tooltip_text=remembered_ball.accessibility_name
+	room.add_child(remembered_ball)
+	remembered_ball.pressed.connect(func():
+		if unobstructed_home() and not surprise_shown and Game.life.connections.invitation=="Park catch" and IslandConnections.available(Game):
+			respond(true)
+	)
+	position_remembered_ball()
+
+func position_remembered_ball() -> void:
+	var room: Habitat=host.habitat
+	var dog=room.puppy
+	var paws=room.world.position+ball_rest_point*room.world.scale
+	var diameter=clampf(dog.pose_height()*room.world.scale.x*.30,76,96)
+	var gap=dog.visible_size.x*dog.base_scale*room.world.scale.x*.48
+	var x=paws.x+gap
+	var safe=UI.safe_insets(16)
+	if x+diameter>room.size.x-safe.right: x=paws.x-gap-diameter
+	remembered_ball.size=Vector2.ONE*diameter
+	remembered_ball.position=Vector2(clampf(x,safe.left,maxf(safe.left,room.size.x-safe.right-diameter)),paws.y-diameter*.86)
 
 func show_door_guest() -> void:
 	var habitat: Habitat=host.habitat
@@ -157,6 +210,9 @@ func respond(join: bool) -> void:
 	if not result.ok:
 		host.show_feedback(result.text)
 		return
+	if is_instance_valid(remembered_ball):
+		remembered_ball.queue_free()
+		remembered_ball=null
 	home_clock = 0
 	last_invitation = ""
 	visible = false

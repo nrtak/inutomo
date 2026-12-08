@@ -42,7 +42,7 @@ func run():
   check(is_zero_approx(main.habitat.background.material.get_shader_parameter("water_shimmer")),"The ocean has no diagonal glossy overlay")
   var greeting = main.world_host.get_node("LocationGreeting")
   var resident = greeting.get_child(0)
-  check(resident.working and resident.frames[0].atlas == Art.work_frames("Kai")[0].atlas,"Kai scans the shoreline on duty")
+  check(not resident.is_processing() and resident.texture==Art.standing_frame("kai"),"Kai greets players without repeating a binocular scan")
   check(resident.get_global_rect().position.y >= 80 and resident.get_global_rect().position.y < 210,"Kai remains large and his head stays visible on phone screens")
   var menu_picture = main.menu_button.get_meta("picture")
   check(main.menu_button.get_global_rect().encloses(menu_picture.get_global_rect()),"Styling the menu never pushes its icon outside the button")

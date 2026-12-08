@@ -1,12 +1,17 @@
 class_name ResidentPortrait
 extends TextureRect
 
+const REST_SECONDS_MIN = 34.0
+const REST_SECONDS_MAX = 48.0
+const GESTURE_SECONDS = 6.0
+
 var frames: Array[Texture2D] = []
 var frame_index = 0
 var elapsed = 0.0
 var next_change = 11.0
 var greeting_pending = false
 var working = false
+var hold_still = false
 var repeat_work = true
 var work_rest_frame = 0
 var hit_source: Texture2D
@@ -14,54 +19,68 @@ var hit_image: Image
 
 func _enter_tree() -> void:
  add_to_group("island_lighting")
+ add_to_group("resident_art")
+
+func _ready() -> void:
+ set_process(frames.size()>1 and not hold_still)
 
 func configure(source: Texture2D) -> void:
  working = false
  frames = Art.resident_frames(source,true)
+ hold_still=source in [Art.OWEN,Art.OWEN_PARCEL] or frames.size()==1
  # Nora opens with a hello, then joins the quieter conversation cycle.
- greeting_pending = frames.size() == 3
- frame_index = 2 if greeting_pending else 0
+ greeting_pending = source in [Art.NORA,Art.NORA_CORAL]
+ frame_index = frames.size()-1 if greeting_pending else 0
  texture = frames[frame_index]
  material = UI.art_cutout()
  expand_mode = TextureRect.EXPAND_IGNORE_SIZE
  stretch_mode = TextureRect.STRETCH_SCALE
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  elapsed = 0
- next_change = 3.5 if greeting_pending else randf_range(10.0,17.0)
+ next_change = 4.0 if greeting_pending else randf_range(REST_SECONDS_MIN,REST_SECONDS_MAX)
+ set_process(not hold_still)
 
 func configure_work(person: String, on_location: bool) -> void:
  frames = Art.floor_work_frames(person) if on_location else Art.work_frames(person)
  working = true
+ hold_still=frames.size()==1
  repeat_work = on_location
- work_rest_frame = 2 if person in ["Owen","June"] else 0
+ work_rest_frame = 0
  greeting_pending = on_location and person=="Nora"
- show_frame(3 if greeting_pending else 0)
+ show_frame(frames.size()-1 if greeting_pending else 0)
  material = UI.art_cutout()
  elapsed = 0
- next_change = 2.4 if greeting_pending else 1.35
- set_process(true)
+ next_change = GESTURE_SECONDS
+ if greeting_pending:
+  next_change = 4.0
+ elif on_location:
+  next_change = randf_range(REST_SECONDS_MIN,REST_SECONDS_MAX)
+ set_process(frames.size()>1)
 
 func _process(delta: float) -> void:
  var game = get_node_or_null("/root/Game")
- if not is_visible_in_tree() or (is_instance_valid(game) and (game.paused_at > 0 or game.reduce_motion)) or frames.size() < 2:
+ if not is_processing() or not is_visible_in_tree() or (is_instance_valid(game) and (game.paused_at > 0 or game.reduce_motion)) or frames.size() < 2:
   return
  elapsed += delta
  if elapsed >= next_change:
   elapsed = 0
+  if greeting_pending:
+   greeting_pending=false
+   show_frame(0)
+   set_process(false)
+   return
   if working:
-   var step = (frame_index+1)%3 if not greeting_pending else 0
-   greeting_pending = false
+   var step = (frame_index+1)%3
    show_frame(step)
    if step==2 and not repeat_work:
     set_process(false)
-   elif step==work_rest_frame:
-    next_change = randf_range(8.0,14.0)
+   elif repeat_work and step==work_rest_frame:
+    next_change = randf_range(REST_SECONDS_MIN,REST_SECONDS_MAX)
    else:
-    next_change = 2.8 if step==2 else 1.35
+    next_change = GESTURE_SECONDS
    return
-  frame_index = 0 if greeting_pending else 1-frame_index
-  greeting_pending = false
-  next_change = randf_range(3.0,4.5) if frame_index == 1 else randf_range(10.0,17.0)
+  frame_index = 1-frame_index
+  next_change = GESTURE_SECONDS if frame_index == 1 else randf_range(REST_SECONDS_MIN,REST_SECONDS_MAX)
   show_frame(frame_index)
 
 func show_frame(index: int) -> void:

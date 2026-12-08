@@ -74,7 +74,7 @@ func _ready() -> void:
   category_buttons[title] = tab
  feedback = UI.hint_label("", 21)
  feedback.visible = false
- content.add_child(feedback)
+ attach_feedback(content,feedback)
  if not shopping:
   needs_summary = UI.label("", 21, UI.TEAL)
   content.add_child(needs_summary)
@@ -108,6 +108,7 @@ func _process(_delta: float) -> void:
 func select_category(value: String) -> void:
  shelf_scroll.remember()
  category = value
+ if shopping and not vet_supplies: feedback.get_parent().get_node("JuneHandoff").hide()
  feedback.visible = false
  feedback.text = ""
  rebuild()
@@ -202,6 +203,9 @@ func update_item_controls(kind: String, button: Button, count_label: Label) -> v
  UI.button_caption(button, button.text)
 
 func perform(kind: String) -> void:
+ if shopping and not vet_supplies:
+  feedback.get_parent().get_node("JuneHandoff").hide()
+  if is_instance_valid(detail_overlay): detail_notice.get_parent().get_node("JuneHandoff").hide()
  if not shopping and Goods.ITEMS[kind].category in ["Toys", "Comfort", "Accessories"]:
   host.call_deferred("show_page", "Life:Wardrobe" if Goods.ITEMS[kind].category == "Accessories" else "Life:Home")
   return
@@ -221,30 +225,54 @@ func perform(kind: String) -> void:
  elif not shopping and (kind in ["Treat", "TrainingTreat", "Medicine", "Bandage"] or Goods.ITEMS[kind].has("need")) and Game.items.get(kind, 0) < before:
   host.call_deferred("show_page", "Home")
 
-func purchase_feedback(kind: String) -> void:
- if Game.reduce_motion:
+func attach_feedback(parent: Control, notice: CommandHint) -> void:
+ if not shopping or vet_supplies:
+  parent.add_child(notice)
   return
- var item = TextureRect.new()
- item.texture = Goods.picture(kind)
- item.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- item.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- item.mouse_filter = Control.MOUSE_FILTER_IGNORE
- item.size = Vector2(110, 110)
+ var row=HBoxContainer.new()
+ row.add_theme_constant_override("separation",12)
+ parent.add_child(row)
+ var handoff=TextureRect.new()
+ handoff.name="JuneHandoff"
+ handoff.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+ handoff.custom_minimum_size=Vector2(94,102)
+ handoff.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ handoff.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ handoff.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ handoff.hide()
+ row.add_child(handoff)
+ notice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ row.add_child(notice)
+
+func purchase_feedback(kind: String) -> void:
+ if not vet_supplies:
+  var notice=detail_notice if is_instance_valid(detail_overlay) else feedback
+  var handoff=notice.get_parent().get_node("JuneHandoff")
+  handoff.texture=Art.work_frames("June")[2]
+  handoff.show()
+  return
+ if Game.reduce_motion: return
+ var item=TextureRect.new()
+ item.texture=Goods.picture(kind)
+ item.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ item.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ item.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ item.size=Vector2(110,110)
  host.add_child(item)
- item.global_position = rows[kind].button.global_position - Vector2(0, 90)
- var bag = TextureRect.new()
- bag.texture = preload("res://assets/manga/ui/menu_bag.svg")
- bag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- bag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- bag.mouse_filter = Control.MOUSE_FILTER_IGNORE
- bag.size = Vector2(70, 70)
- bag.position = Vector2(host.size.x - UI.safe_insets().right - 80, 145)
+ item.global_position=rows[kind].button.global_position-Vector2(0,90)
+ var bag=TextureRect.new()
+ bag.texture=preload("res://assets/manga/ui/menu_bag.svg")
+ bag.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ bag.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ bag.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ bag.size=Vector2(70,70)
+ bag.position=Vector2(host.size.x-UI.safe_insets().right-80,145)
  host.add_child(bag)
- var animation = host.create_tween()
- animation.tween_property(item, "global_position", bag.global_position, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
- animation.parallel().tween_property(item, "size", Vector2(45, 45), 0.55)
- animation.tween_property(item, "modulate:a", 0.0, 0.15)
- animation.parallel().tween_property(bag, "modulate:a", 0.0, 0.3)
+ var animation=host.create_tween()
+ animation.tween_property(item,"global_position",bag.global_position,.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+ animation.parallel().tween_property(item,"size",Vector2(45,45),.55)
+ animation.tween_property(item,"modulate:a",0.0,.15)
+ animation.parallel().tween_property(bag,"modulate:a",0.0,.3)
  animation.tween_callback(item.queue_free)
  animation.tween_callback(bag.queue_free)
 
@@ -302,7 +330,7 @@ func show_details(kind: String) -> void:
  description.add_child(detail_count)
  detail_notice = UI.hint_label("", 21, UI.TEAL)
  detail_notice.visible = false
- description.add_child(detail_notice)
+ attach_feedback(description,detail_notice)
  var actions = HBoxContainer.new()
  actions.add_theme_constant_override("separation", 16)
  content.add_child(actions)

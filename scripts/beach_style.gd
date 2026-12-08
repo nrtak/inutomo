@@ -29,7 +29,7 @@ static func resident_frames() -> Array[Texture2D]:
 	return Art.resident_frames(Art.KAI)
 
 static func dog_texture(breed: String, asleep: bool) -> Texture2D:
-	return Art.dog_pose(breed,true) if asleep else Art.dog_pose(breed)
+	return Art.sitting_pose(false) if breed=="Shiba Inu" and not asleep else Art.dog_pose(breed,asleep)
 
 static func column_width(view: Vector2, safe: Dictionary) -> float:
 	if view.y>view.x: return 140
@@ -39,7 +39,7 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 	var left = safe.left
 	var width = maxf(1,view.x-left-safe.right-column_width(view,safe)-16)
 	var floor_y = view.y-safe.bottom-view.y*.05
-	var source = Art.CLINIC_CHECK.get_size()
+	var source = Art.CLINIC_FRAME_SIZE
 	var height = maxf(1,floor_y-safe.top-208)
 	var drawn = source*minf(width/source.x,height/source.y)
 	return Rect2(Vector2(left+(width-drawn.x)*.5,floor_y-drawn.y),drawn)

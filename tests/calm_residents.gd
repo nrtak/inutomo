@@ -60,23 +60,27 @@ func run():
   portrait.configure(source)
   root.add_child(portrait)
   var is_nora = source in [Art.NORA,Art.NORA_CORAL]
-  check(portrait.frames.size() == (3 if is_nora else 2),"Every outfit has a conversation pair; Nora also has a hello wave")
-  check(portrait.frames[0].get_size() == portrait.frames[1].get_size(),"Changing gesture preserves framing")
+  for pose in portrait.frames:
+   check(pose.get_size()==portrait.frames[0].get_size(),"All conversation poses keep their framing")
   var full_frame = Art.resident_frames(source)[0]
   check(portrait.frames[0].get_height() < full_frame.get_height()*0.78,"Every resident and outfit uses the larger torso framing")
   if is_nora:
-   check(portrait.frame_index == 2 and portrait.texture == portrait.frames[2],"Both Nora outfits start with the smiling hello wave")
-   check(portrait.frames[2].get_size() == portrait.frames[0].get_size(),"Nora's raised hand keeps the same framing")
-  var initial = portrait.texture
-  portrait._process(20)
-  await create_timer(0.35).timeout
-  check(portrait.frame_index == (0 if is_nora else 1) and portrait.texture != initial,"A resident changes expression and gesture after a quiet pause: "+source.resource_path)
+   check(portrait.frame_index==1 and portrait.texture==portrait.frames[1],"Nora starts with her smiling hello wave")
+  if is_nora: portrait._process(4)
+  portrait._process(30)
+  check(portrait.frame_index==0,"Residents spend at least half a minute at ease")
+  portrait._process(portrait.next_change-portrait.elapsed+.01)
+  var conversational=source in [Art.BEN,Art.BEN_TRAINING,Art.LEAH,Art.LEAH_TUNIC]
+  check(portrait.frame_index==(1 if conversational else 0),"Only residents with conversational gestures change pose")
+  portrait._process(6)
+  check(portrait.frame_index==0 and not portrait.greeting_pending,"The resident settles after the gesture")
   check(portrait.get_child_count() == 0,"A gesture never overlays two faces or pairs of arms")
-  if is_nora:
-   portrait._process(20)
-   check(portrait.frame_index == 1,"Nora continues into conversational gestures after saying hello")
-   portrait._process(6)
-   check(portrait.frame_index == 0 and not portrait.greeting_pending,"The hello wave does not repeat during the idle cycle")
+  var daylight=root.get_node("Daylight")
+  for minute in [720,1020,1320]:
+   daylight.apply_minute(minute,true)
+   daylight.light_actors()
+   var tint=portrait.self_modulate
+   check(is_equal_approx(tint.r,tint.g) and is_equal_approx(tint.g,tint.b),"Lighting preserves painted skin hues throughout the day")
   game.paused_at = 1
   var elapsed = portrait.elapsed
   portrait._process(30)
@@ -92,17 +96,24 @@ func run():
   portrait.configure_work(entry[0],true)
   root.add_child(portrait)
   if entry[0]=="Nora":
-   check(portrait.frame_index==3,"Nora waves before preparing the playdate")
-   portrait._process(3)
-  for pose in [0,1,2]:
-   check(portrait.frame_index==pose,"Each work gesture plays in order for "+entry[0])
+   check(portrait.frame_index==1,"Nora waves once when the player arrives")
+   portrait._process(4)
+  var neutral=portrait.work_rest_frame
+  if entry[0]!="Ben":
+   portrait._process(240)
+   check(not portrait.is_processing() and portrait.frame_index==0,"The resident stays settled through a long visit: "+entry[0])
+   portrait.queue_free()
+   await process_frame
+   continue
+  check(portrait.frame_index==neutral and portrait.next_change>=34,"Ben rests between demonstrations")
+  for offset in [1,2,3]:
+   portrait._process(portrait.next_change+.01)
+   check(portrait.frame_index==(neutral+offset)%3,"Each work gesture plays in order for "+entry[0])
    check(portrait.texture.get_size()==portrait.frames[0].get_size(),"Work gestures keep the resident's scale")
-   if pose<2: portrait._process(portrait.next_change+.01)
-  portrait._process(2)
-  check(portrait.frame_index==2,"A completed task holds its final pose")
+  check(portrait.next_change>=34,"The resident rests between work cycles")
   game.set_reduce_motion(true,false)
   portrait._process(60)
-  check(portrait.frame_index==2,"Reduce Motion holds the work illustration")
+  check(portrait.frame_index==neutral,"Reduce Motion holds the work illustration")
   game.set_reduce_motion(false,false)
   portrait.queue_free()
   await process_frame

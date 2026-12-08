@@ -93,6 +93,8 @@ func run() -> void:
 	game.breed = "Shiba Inu"
 	game.last_stage = "Adult"
 	puppy._process(0.1)
+	check(is_equal_approx(puppy.sprite.region_rect.size.y * puppy.base_scale, 320 * puppy.SITTING_HEIGHT_RATIO), "The idle adult sits at its adult scale")
+	puppy.set_pose(false)
 	check(is_equal_approx(puppy.sprite.region_rect.size.y * puppy.base_scale, 320), "Adult size stays unchanged")
 	current_scene.show_intro()
 	check(current_scene.intro_step == 0, "Nora's reminder restarts at the beginning")

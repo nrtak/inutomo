@@ -7,6 +7,8 @@ void vertex() {
 uniform vec4 bandana : source_color = vec4(0.20, 0.62, 0.58, 1.0);
 uniform bool recolor = false;
 uniform float wag_amount = 0.0;
+uniform bool seated_wag = false;
+uniform vec2 clinic_motion = vec2(0.0);
 uniform vec4 wag_rect;
 uniform bool sleeping_cutout = false;
 uniform float blink = 0.0;
@@ -19,12 +21,21 @@ void fragment() {
 		#include "res://scripts/map_dog_ink.gdshaderinc"
 	} else {
 		vec2 sample_uv = UV;
+		if (clinic_motion.x != 0.0 || clinic_motion.y != 0.0) {
+			vec2 local = (UV - wag_rect.xy) / wag_rect.zw;
+			float upper = 1.0 - smoothstep(.18,.74,local.y);
+			float ear = upper * (1.0 - smoothstep(.04,.23,local.y)) * smoothstep(.28,.47,local.x);
+			sample_uv.x -= (clinic_motion.x*ear + clinic_motion.y*upper)*wag_rect.z;
+		}
 		if (wag_amount > 0.0) {
 			// Both standing Shiba drawings have the tail to the left of the rump.
 			// Displace its tip most, tapering to zero where it joins the body.
 			vec2 local = (UV - wag_rect.xy) / wag_rect.zw;
 			float tail = (1.0 - smoothstep(0.32, 0.44, local.x))
 				* (1.0 - smoothstep(0.30, 0.52, local.y));
+			if (seated_wag) {
+				tail = (1.0-smoothstep(.20,.42,local.x))*smoothstep(.54,.72,local.y);
+			}
 			sample_uv -= vec2(.065, .014) * wag_rect.zw * tail * wag_amount;
 		}
 		pixel = texture(TEXTURE, sample_uv);

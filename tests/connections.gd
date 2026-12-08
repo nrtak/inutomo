@@ -221,8 +221,11 @@ func run() -> void:
 	var returning_dog=main.habitat.puppy
 	returning_dog._process(4)
 	main.dog_invitation._process(7)
-	check(main.dog_invitation.visible and main.dog_invitation.join_button.text=="Play fetch" and returning_dog.expression_kind=="Bow","A returning dog offers its remembered game with a play bow even without a purchased toy")
-	main.dog_invitation.join_button.pressed.emit()
+	var ball=main.dog_invitation.remembered_ball
+	check(not main.dog_invitation.visible and is_instance_valid(ball) and returning_dog.expression_kind=="Ball memory","The returning dog lies with the fetch ball without a menu or purchased toy")
+	if is_instance_valid(ball):
+		check(ball.texture_normal==main.habitat.ball.texture,"Home recalls the same ball used in fetch")
+		ball.pressed.emit()
 	check(main.page=="Fetch" and main.activity_origin=="Home","The remembered invitation starts Fetch and leads back home")
 	game.set_process(false)
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720)]:

@@ -778,7 +778,7 @@ func set_scenery(location: String) -> void:
 func greet_at_home() -> void:
 	if not is_instance_valid(habitat): return
 	Game.home_greeted = true
-	return_memory_pending = Game.welcome_away_seconds>=1800
+	return_memory_pending = Game.welcome_away_seconds>=1800 or Game.fetches>0
 	habitat.puppy.welcome_player(Game.welcome_away_seconds)
 	Game.welcome_away_seconds = 0.0
 
@@ -787,7 +787,7 @@ func has_open_overlay() -> bool:
 		if is_instance_valid(overlay): return true
 	return false
 
-func show_page(dest: String) -> void:
+func show_page(dest: String, defer_picnic: bool = false) -> void:
 	if dest.begins_with("Festival:") and dest.get_slice(":",1) not in IslandFestivals.EVENTS:
 		dest = "Life:Events"
 	if dest=="Tug" and (not Game.can_explore() or Game.cooldowns.get("Play",0)>0):
@@ -931,7 +931,7 @@ func show_page(dest: String) -> void:
 		"Island": island()
 		"Journal": journal_page()
 		"My Dogs": dogs_page()
-		"Puppy Club", "Shop", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Park", "Beach", "Harbor", "Keeper’s Cottage": location_page(dest)
+		"Puppy Club", "Shop", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Park", "Beach", "Harbor", "Keeper’s Cottage": location_page(dest,defer_picnic)
 		"Bag": goods_page(false)
 		"Shop Goods": goods_page(true)
 		"Vet Supplies": goods_page(true, true)
@@ -1285,8 +1285,17 @@ func close_growth_moment() -> void:
 	stage_overlay.queue_free()
 	stage_overlay = null
 
-func location_page(location: String) -> void:
+func location_page(location: String, defer_picnic: bool = false) -> void:
 	set_scenery(location)
+	if not defer_picnic and IslandSurprises.picnic_waiting(Game,location) and Game.can_explore() and not IslandSurprises.ready_at(Game,location):
+		var picnic = preload("res://scripts/june_picnic.gd").new()
+		picnic.host = self
+		picnic.place = location
+		world_host.add_child(picnic)
+		return
+	show_location_hub(location)
+
+func show_location_hub(location: String) -> void:
 	var hub = load("res://scripts/location_hub.gd").new()
 	hub.host = self
 	hub.location = location
@@ -1298,13 +1307,14 @@ func location_page(location: String) -> void:
 		neighbors.player = habitat.puppy
 		world_host.add_child(neighbors)
 
-func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false) -> void:
+func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false, picnic_invitation: bool = false) -> void:
 	if is_instance_valid(resident_overlay):
 		return
 	if is_instance_valid(notice_overlay):
 		notice_overlay.visible = false
 	IslandLife.talk(Game, character_name)
 	var was_processing = Game.is_processing()
+	if page=="Life:Playdate": pause_outing_for_dialog()
 	var hud_was_visible = hud.visible
 	var foreground: Array = [world_host.get_node_or_null("LocationGreeting"),world_host.get_node_or_null("ClubNeighbors")]
 	if is_instance_valid(habitat):
@@ -1324,6 +1334,10 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resident_overlay.add_child(shade)
 	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
+		var sequence=resident_overlay.get_node_or_null("ClinicVisit")
+		if is_instance_valid(sequence) and sequence.is_processing():
+			sequence.reveal()
+			return
 		resident_overlay.queue_free()
 		resident_overlay = null
 		for ref in hidden_characters:
@@ -1331,9 +1345,10 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 			if is_instance_valid(character): character.show()
 		hud.visible = hud_was_visible
 		Game.set_process(was_processing)
+		if page=="Life:Playdate": resume_outing_after_dialog()
 		if not return_to.is_empty():
 			pending_location_refresh = ""
-			show_page(return_to)
+			show_page(return_to,picnic_invitation)
 		elif not pending_location_refresh.is_empty():
 			var location = pending_location_refresh
 			pending_location_refresh = ""
@@ -1347,7 +1362,32 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	if is_instance_valid(habitat) and (habitat.indoor_page or habitat.location_presentation):
 		room = habitat.location
 	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration, at_work)
-	content.add_child(UI.hint_label(text, 25))
+	var result=UI.hint_label(text,25)
+	content.add_child(result)
+	if picnic_invitation:
+		var state: Dictionary = Game.life.surprises
+		if state.picnic_shared:
+			result.set_hint(text+" Milo still remembers our picnic at the "+state.picnic_place+"!")
+		elif state.picnic_place != "":
+			result.set_hint(text+" Milo and I will meet you at the "+state.picnic_place+".")
+		else:
+			result.set_hint(text+" Where shall we take Milo for a picnic?")
+			var choices = HBoxContainer.new()
+			content.add_child(choices)
+			for place in IslandSurprises.PICNIC_PLACES:
+				var choose = UI.button(place,func():
+					if IslandSurprises.plan_picnic(Game,place):
+						choices.hide()
+						result.set_hint("It's a date! Look for our blanket at the "+place+".")
+				,Color("c8eddd"))
+				choose.custom_minimum_size.y = 56
+				choices.add_child(choose)
+	if illustration and illustration.resource_path in [Art.CLINIC_CHECK_PATH,Art.CLINIC_GROOM_PATH] and not Game.reduce_motion:
+		var visit=preload("res://scripts/clinic_visit.gd").new()
+		visit.grooming=illustration.resource_path==Art.CLINIC_GROOM_PATH
+		visit.result=result
+		visit.close_button=close_button
+		resident_overlay.add_child(visit)
 
 var shop_shelf := "Food"
 
@@ -1366,12 +1406,18 @@ func pause_outing_for_dialog() -> void:
 		return
 	var activity: Node
 	var timer: Timer
+	var tween: Tween
 	if page in ["Fetch","Walk","Scent Trail"]:
 		if body.get_child_count()==0: return
 		activity = body.get_child(0)
 		if page != "Scent Trail":
 			if activity.complete: return
 			if page=="Walk": timer = activity.timer
+	elif page=="Life:Playdate":
+		activity = habitat
+		if habitat.playdate_tween and habitat.playdate_tween.is_running():
+			tween = habitat.playdate_tween
+			tween.pause()
 	elif page.begins_with("Festival:"):
 		activity=world_host.get_node_or_null("IslandFestivalView")
 		if not is_instance_valid(activity): return
@@ -1385,6 +1431,7 @@ func pause_outing_for_dialog() -> void:
 	else:
 		return
 	outing_pause = {"activity": weakref(activity), "puppy": weakref(habitat.puppy), "game_processing": Game.is_processing(), "activity_processing": activity.is_processing(), "puppy_processing": habitat.puppy.is_processing(), "timer":weakref(timer) if is_instance_valid(timer) else null, "timer_paused":timer.paused if is_instance_valid(timer) else false}
+	outing_pause["tween"] = tween
 	Game.set_process(false)
 	activity.set_process(false)
 	if is_instance_valid(timer): timer.paused = true
@@ -1401,6 +1448,8 @@ func resume_outing_after_dialog() -> void:
 		activity.remove_meta("dialog_paused")
 		activity.set_process(outing_pause.activity_processing)
 	if is_instance_valid(timer): timer.paused = outing_pause.timer_paused or Game.paused_at > 0
+	var tween: Tween = outing_pause.tween
+	if tween and tween.is_valid(): tween.play()
 	if is_instance_valid(puppy):
 		puppy.set_process(outing_pause.puppy_processing)
 	Game.set_process(outing_pause.game_processing)
@@ -1583,6 +1632,7 @@ func open_photo_mode() -> void:
 	if not page.begins_with("Moment:") and page not in ["Home", "Shop", "Park", "Beach", "Puppy Club", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Harbor", "Keeper’s Cottage"]:
 		show_page("Home")
 	var moment = world_host.get_node_or_null("IslandMomentView")
+	if not is_instance_valid(moment): moment = world_host.get_node_or_null("JunePicnic")
 	photo_moment = weakref(moment) if is_instance_valid(moment) else null
 	if is_instance_valid(moment): moment.set_photo_mode(true)
 	photo_reward = weakref(reward_notice) if is_instance_valid(reward_notice) else null
@@ -1687,9 +1737,10 @@ func capture_photo() -> void:
 	await RenderingServer.frame_post_draw
 	if not is_inside_tree():
 		return
-	var image = get_viewport().get_texture().get_image()
+	var texture = get_viewport().get_texture()
+	var image = texture.get_image() if texture and texture.get_rid().is_valid() else null
 	var directory = ProjectSettings.globalize_path("user://photos")
-	var result = DirAccess.make_dir_recursive_absolute(directory)
+	var result = DirAccess.make_dir_recursive_absolute(directory) if image and not image.is_empty() else ERR_CANT_ACQUIRE_RESOURCE
 	var filename = "puppy_photo_soft1_" + str(int(Time.get_unix_time_from_system())) + "_" + str(Time.get_ticks_usec()) + ".png"
 	if result == OK:
 		result = image.save_png("user://photos/" + filename)
@@ -1755,6 +1806,7 @@ func show_arrival(place: String) -> void:
 	transition.tween_callback(overlay.queue_free)
 
 func location_story_refresh(location: String) -> void:
+	if world_host.has_node("JunePicnic"): return
 	if page not in [location,"Plans:"+location] or not is_instance_valid(habitat):
 		return
 	if is_instance_valid(resident_overlay):

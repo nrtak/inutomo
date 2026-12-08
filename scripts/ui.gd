@@ -167,7 +167,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		patient.set_process(false)
 		patient.set_pose(false)
 		patient.sprite.flip_h=true
-		layer_clinic_tool(portrait,grooming and not parent.get_node("/root/Game").reduce_motion)
+		layer_clinic_tool(portrait)
 	var panel = card()
 	panel.name = "ConversationText"
 	var bubble_style = speech_style(Color("fffdf6"), 38)
@@ -224,7 +224,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 				var available = maxf(1,baseline-height-52)
 				portrait.size=image_size*minf(stage.size.x/image_size.x,available/image_size.y)
 				portrait.position=Vector2((stage.size.x-portrait.size.x)*.5,baseline-portrait.size.y)
-				patient.place_on_exam_table(portrait.get_rect(),false)
+				patient.place_at_clinic(portrait.get_rect(),false,Art.CLINIC_PAWS)
 				panel.offset_bottom=stage.position.y+portrait.position.y-16
 				panel.offset_top=panel.offset_bottom-height
 				tail.position=Vector2(width*.34,panel.size.y)
@@ -239,7 +239,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		portrait.size = image_size * factor
 		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, baseline - portrait.size.y)
 		if patient:
-			patient.place_on_exam_table(portrait.get_rect(),false)
+			patient.place_at_clinic(portrait.get_rect(),false,Art.CLINIC_PAWS)
 		var bubble_width = minf(500, stage.size.x * 0.47)
 		panel.offset_top = safe.top + 20
 		panel.offset_right = -safe.right - 56
@@ -252,7 +252,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 	content.resized.connect(arrange)
 	return content
 
-static func layer_clinic_tool(station: TextureRect, animate_brush: bool) -> void:
+static func layer_clinic_tool(station: TextureRect) -> void:
 	var sleeve=ShaderMaterial.new()
 	sleeve.shader=preload("res://scripts/clinic_sleeve.gdshader")
 	sleeve.set_shader_parameter("reach",0.0)
@@ -267,15 +267,10 @@ static func layer_clinic_tool(station: TextureRect, animate_brush: bool) -> void
 	hand.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hand.z_index=1
 	hand.add_to_group("island_lighting")
+	hand.add_to_group("resident_art")
 	var front=sleeve.duplicate()
 	front.set_shader_parameter("hand_only",true)
 	hand.material=front
-	if animate_brush:
-		var stroke=station.create_tween().set_loops(3)
-		stroke.set_trans(Tween.TRANS_SINE)
-		for amount in [.009,0.0]:
-			stroke.tween_property(sleeve,"shader_parameter/reach",amount,.52)
-			stroke.parallel().tween_property(front,"shader_parameter/reach",amount,.52)
 
 static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = TEAL) -> Button:
 	var tile = button(text, action, color)

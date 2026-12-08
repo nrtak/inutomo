@@ -37,13 +37,12 @@ func _process(_delta: float) -> void:
 	if mode == "Health Record" and shown_health != health_snapshot():
 		render()
 	if mode == "Playdate" and is_instance_valid(content):
+		var busy = host.habitat.playdate_busy() or not Game.can_explore()
 		for button in content.get_children():
 			if button is Button and button.has_meta("playdate"):
-				button.disabled = Game.cooldowns.get("Playdate", 0) > 0 or not Game.can_explore()
-	if mode == "Playdate" and is_instance_valid(content):
-		for button in content.get_children():
-			if button is Button and button.has_meta("shared_buddy"):
-				button.disabled = not Game.can_explore() or Game.life.adventure.buddies.get(button.get_meta("shared_buddy"),{}).get("bonus_day","")>=IslandLife.today()
+				button.disabled = busy or Game.cooldowns.get("Playdate", 0) > 0
+			elif button is Button and button.has_meta("shared_buddy"):
+				button.disabled = busy or Game.life.adventure.buddies.get(button.get_meta("shared_buddy"),{}).get("bonus_day","")>=IslandLife.today()
 	if mode == "Beach Activities" and is_instance_valid(content):
 		var reason = Game.activity_block_reason()
 		if is_instance_valid(beach_status):
@@ -64,6 +63,7 @@ func _process(_delta: float) -> void:
 
 func choose(value: String) -> void:
 	if is_instance_valid(host.habitat):
+		host.habitat.sand_fetch = mode=="Beach Activities" and beach_mode=="Sand Fetch"
 		host.habitat.puppy.preview_accessory = ""
 	host.request_page("Life:"+value)
 
@@ -341,28 +341,31 @@ func playdate() -> void:
 	else:
 		content.add_child(UI.label("Step " + str(step + 1) + " of 3 · 5 coins on completion", 22))
 		var captions = ["Say hello", "Roll the ball", "Rest together"]
+		if buddy_name == "Milo": captions[1] = "Roll with Milo"
+		if buddy_name == "Pippin": captions[1] = "Chase with Pippin"
 		var icons = ["heart", "play", "rest"]
 		var button = tile(captions[step], load("res://assets/manga/ui/" + icons[step] + ".svg"), func():
+			if host.habitat.playdate_busy(): return
 			var previous_step = int(Game.life.playdate.step) if Game.life.playdate.day == IslandLife.today() else 0
 			feedback = IslandLife.playdate_step(Game,host.event_origin)
 			if Game.life.playdate.day == IslandLife.today() and int(Game.life.playdate.step) > previous_step:
 				host.habitat.animate_playdate(int(Game.life.playdate.step))
 			render()
 		)
-		button.disabled = Game.cooldowns.get("Playdate", 0) > 0 or not Game.can_explore()
+		button.disabled = Game.cooldowns.get("Playdate", 0) > 0 or host.habitat.playdate_busy() or not Game.can_explore()
 		button.set_meta("playdate", true)
 	var select = UI.button("Choose another friend",host.request_page.bind("Life:Dog Friends"),Color("fff0bd"))
 	select.custom_minimum_size.y = 60
 	select.disabled = visit.day==IslandLife.today() and visit.step>0 and visit.step<3
 	content.add_child(select)
-	var help = UI.button("How to play",func(): host.show_resident(Art.NORA,"Nora","Puppy Club organizer","Say hello, roll a toy together, then share a quiet rest. A full playdate earns 5 coins once a day. Come back to the same friend to unlock shared games."),Color("fff6e5"))
+	var help = UI.button("How to play",func(): host.show_resident(Art.NORA,"Nora","Puppy Club organizer","Say hello, try your friend's favorite game, then rest together. A full playdate earns 5 coins once a day. Come back to the same friend to unlock shared games."),Color("fff6e5"))
 	help.custom_minimum_size.y = 56
 	content.add_child(help)
 	for kind in ["Mirror tricks","Treasure pals"]:
 		if buddy_visits >= (2 if kind=="Mirror tricks" else 4):
 			var shared = tile(kind,preload("res://assets/manga/ui/heart.svg"),shared_game.bind(buddy_name,kind))
 			shared.set_meta("shared_buddy",buddy_name)
-			shared.disabled = not Game.can_explore() or Game.life.adventure.buddies.get(buddy_name,{}).get("bonus_day","")>=IslandLife.today()
+			shared.disabled = host.habitat.playdate_busy() or not Game.can_explore() or Game.life.adventure.buddies.get(buddy_name,{}).get("bonus_day","")>=IslandLife.today()
 
 func health_record() -> void:
 	content.add_child(UI.label(Game.puppy_name + " · " + PuppyHealth.status(Game), 27, UI.TEAL))
@@ -898,6 +901,7 @@ func select_buddy(name: String) -> void:
 		respond(reply)
 
 func shared_game(name: String, kind: String) -> void:
+	if host.habitat.playdate_busy(): return
 	var before = Game.life.adventure.buddies.get(name,{}).get("bonus_day","")
 	var reply = IslandAdventure.shared_activity(Game,name,kind)
 	if Game.life.adventure.buddies.get(name,{}).get("bonus_day","") != before:

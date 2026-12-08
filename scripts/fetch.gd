@@ -38,6 +38,7 @@ func _ready() -> void:
 	if habitat == null:
 		habitat = preload("res://scenes/home.tscn").instantiate()
 		habitat.location = "Park"
+		habitat.scene_page = "Fetch"
 		add_child(habitat)
 	habitat.puppy.controlled = true
 	habitat.moment_input=take_ball_at_muzzle
@@ -260,11 +261,11 @@ func _throw() -> void:
 	status.text = Game.personalize("Great throw! Go, Mochi!" if good else "A little wobbly, but Mochi is on it!")
 	if rolling: status.text=Game.personalize("Mochi chases your roll!")
 	launch = habitat.ball.position if habitat.ball.visible else habitat.puppy.position+Vector2(0,-85)
-	habitat.ball.scale = Vector2.ONE*clampf(habitat.puppy.awake_height()*0.16,26.0,42.0)/habitat.ball.texture.get_width()
+	habitat.size_fetch_ball()
 	habitat.ball.visible = true
 	var pattern = posmod(int(Game.active_outing.get("variant",0))+rounds,3)
 	landing = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(620+bar.value*1.4,[520.0,610.0,550.0][pattern]))
-	pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.awake_height()*0.35,0))
+	pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.pose_height()*0.35,0))
 	habitat.ball.position = landing if Game.reduce_motion else launch
 	start_run(pickup_spot)
 

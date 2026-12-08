@@ -136,6 +136,8 @@ func run() -> void:
 			var wardrobe = Art.season(edge[0])
 			if person == "leah":
 				check(Art.clinic_texture(false,edge[1]).get_size()==Art.CLINIC_CHECK.get_size(),"The exam table stays registered")
+			elif person in Art.STANDING_RESIDENTS:
+				check(Art.floor_work_frames(person.capitalize(),edge[1])[0].atlas==frames[0].atlas,"Arrivals and conversation use the same seasonal character art")
 			elif wardrobe != "summer":
 				check(Art.work_frames(person,edge[1])[0].atlas == frames[0].atlas,"Work and conversation share seasonal clothing")
 		check(outfits.size()==4,person+" has four distinct seasonal looks")

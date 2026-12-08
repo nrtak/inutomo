@@ -22,6 +22,7 @@ var return_point = Vector2(610,610)
 var nudge_clock=0.0
 var nudge_finished=false
 var uncover_on_arrival=false
+var hand_game: Control
 
 func _ready() -> void:
 	name = "IslandMomentView"
@@ -45,9 +46,10 @@ func _ready() -> void:
 	dog.awake_remaining = 3600
 	dog.decision = 3600
 	var portrait=host.size.y>host.size.x
-	dog.scale = Vector2.ONE * ((270.0*PuppyActor.SCENE_ZOOM if portrait else 210.0) / dog.awake_height())
-	dog.illustrated_width = (365.0*PuppyActor.SCENE_ZOOM if portrait else 300.0) / dog.scale.x
-	dog.illustrated_height = (295.0*PuppyActor.SCENE_ZOOM if portrait else 250.0) / dog.scale.y
+	var zoom = PuppyActor.SCENE_ZOOM * (1.25 if kind=="Home" else 1.0)
+	dog.scale = Vector2.ONE * ((270.0*zoom if portrait else 210.0) / dog.awake_height())
+	dog.illustrated_width = (365.0*zoom if portrait else 300.0) / dog.scale.x
+	dog.illustrated_height = (295.0*zoom if portrait else 250.0) / dog.scale.y
 	dog.reaction_above_head = true
 	if kind == "Home":
 		dog.walk_area = PackedVector2Array([Vector2(430,570),Vector2(850,570),Vector2(920,635),Vector2(430,655)])
@@ -71,11 +73,10 @@ func _ready() -> void:
 			add_resident("Ren", Vector2(1040,660), 315)
 			dog.modulate = Color("fff0e3")
 			habitat.playmate.modulate = Color("fff0e3")
-			for person in residents: person.modulate = Color("fff0e3")
 	prop = Sprite2D.new()
 	prop.texture = Goods.picture("Toy") if kind == "Home" else MomentArt.prop("Shell" if kind == "Beach" else ("Star" if kind == "Lighthouse" else "Glass"))
 	prop.material = UI.art_cutout()
-	prop.scale = Vector2.ONE * ((76.0 if kind == "Home" else 85.0) / prop.texture.get_width())
+	prop.scale = Vector2.ONE * ((94.0 if kind == "Home" else 85.0) / prop.texture.get_width())
 	prop.position = home_ball_point() if kind == "Home" else (Vector2(735,641) if kind == "Beach" else Vector2(830,630))
 	if kind=="Home" and IslandLife.personality(Game)=="Playful":
 		prop.position=return_point+Vector2(64,5)
@@ -102,6 +103,7 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 	shadow.position = feet + Vector2(0,-4)
 	host.habitat.world.add_child(shadow)
 	var actor = Sprite2D.new()
+	actor.add_to_group("resident_art")
 	actor.texture = art
 	actor.material = UI.art_cutout()
 	actor.offset.y = -actor.texture.get_height() * 0.5
@@ -170,6 +172,7 @@ func refresh() -> void:
 			primary = add_button({"Home":"Roll the ball","Recall":"Call Come","Beach":"Sniff together","Cottage":"Follow that scent","Lighthouse":"Share the light"}[kind],preload("res://assets/manga/ui/heart.svg"),begin)
 			if kind == "Home":
 				add_button("Play tug",Goods.picture("TugRope"),host.request_page.bind("Tug"))
+				add_button("Which hand?",preload("res://assets/manga/ui/treat_hand.svg"),start_hand_game)
 			if kind in ["Home","Recall","Beach","Cottage"]:
 				speech.set_hint(IslandConnections.personality_hint(Game,kind))
 		elif phase == "ready":
@@ -193,6 +196,32 @@ func add_button(caption: String, picture: Texture2D, action: Callable) -> Button
 	button.get_meta("caption").add_theme_font_size_override("font_size",21)
 	content.add_child(button)
 	return button
+
+func start_hand_game() -> void:
+	if phase != "waiting" or not IslandMoments.block_reason(Game,"Home").is_empty(): return
+	cancel_drag()
+	nudge_finished = true
+	phase = "hands"
+	panel.hide()
+	bubble.hide()
+	prop.hide()
+	hand_game = preload("res://scripts/which_hand.gd").new()
+	hand_game.moment = self
+	add_child(hand_game)
+
+func end_hand_game() -> void:
+	if phase != "hands" or not is_instance_valid(hand_game): return
+	remove_child(hand_game)
+	hand_game.queue_free()
+	hand_game = null
+	var dog = host.habitat.puppy
+	dog.trick_command = ""
+	dog.target = dog.position
+	dog.decision = 3600
+	panel.show()
+	bubble.show()
+	prop.show()
+	restart()
 
 func begin() -> void:
 	if phase != "waiting" or not IslandMoments.block_reason(Game,kind).is_empty(): return
@@ -245,6 +274,7 @@ func restart() -> void:
 	refresh()
 
 func handle_input(event: InputEvent) -> bool:
+	if phase == "hands": return true
 	if photo_paused or Game.paused_at > 0 or not Game.can_explore():
 		cancel_drag()
 		return true
@@ -278,6 +308,7 @@ func home_ball_point() -> Vector2:
 	return [Vector2(745,610),Vector2(830,600),Vector2(475,620)][int(Game.life.moments.home)%3]
 
 func _process(delta: float) -> void:
+	if phase == "hands": return
 	if photo_paused or Game.paused_at > 0:
 		cancel_drag()
 		return
@@ -363,8 +394,9 @@ func set_photo_mode(active: bool) -> void:
 		photo_actor_processing = host.habitat.puppy.is_processing()
 		photo_habitat_processing = host.habitat.is_processing()
 	photo_paused = active
-	panel.visible = not active
-	bubble.visible = not active
+	panel.visible = not active and phase != "hands"
+	bubble.visible = not active and phase != "hands"
+	if is_instance_valid(hand_game): hand_game.visible = not active
 	host.habitat.puppy.set_process(false if active else photo_actor_processing)
 	host.habitat.set_process(false if active else photo_habitat_processing)
 

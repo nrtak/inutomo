@@ -610,7 +610,7 @@ func complete_neighbor_request() -> void:
  var illustration=Art.june_with_basket() if Game.life.surprises.kind=="Basket" else null
  var person: String=IslandSurprises.REQUESTS[Game.life.surprises.kind].person
  var result=IslandSurprises.finish_request(Game,location)
- if result.ok: host.show_resident(IslandFestivals.PORTRAITS[person],person,"Island neighbor",result.text,illustration,origin)
+ if result.ok: host.show_resident(IslandFestivals.PORTRAITS[person],person,"Island neighbor",result.text,illustration,origin,false,illustration!=null)
 
 func talk_to_kai() -> void:
  host.show_resident(Art.KAI, "Kai", "Beach lifeguard", IslandActivities.greeting(Game, "Kai", Game.personalize("Hey, I'm Kai! Welcome to the beach.\n\nTry a Walk to find little shore treasures. Give Mochi a rest when those paws get tired. I'll keep an eye on the coast!")))
@@ -684,7 +684,7 @@ func show_greeting() -> void:
    basket.position=greeting.size*(Vector2(.62,.81) if portrait else Vector2(.60,.86))-basket.size*.5
   greeting.resized.connect(arrange_basket)
   arrange_basket.call()
-  basket.pressed.connect(func(): host.show_resident(Art.JUNE,"June","Shopkeeper","I keep my picnic basket right here now. Give "+Game.puppy_name+" a scratch for me. What a clever nose!",Art.june_with_basket()))
+  basket.pressed.connect(func(): host.show_resident(Art.JUNE,"June","Shopkeeper","Thanks for finding my picnic basket, "+Game.puppy_name+"!",Art.june_with_basket(),"",false,true))
  talk_button=UI.icon_button("Talk to "+person[1],UI.resident_icon(person[0]),greeting.talk,Color("e7dff2"))
  talk_button.name="ResidentConversation"
  talk_button.tooltip_text="Chat with "+person[1]+" about the island"

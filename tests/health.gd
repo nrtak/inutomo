@@ -89,9 +89,25 @@ func run():
   check(not main.habitat.clinic_station.visible,"The arrival exam station clears during a conversation")
   if expected:
    var station=patient.get_parent().get_child(0)
+   check(station.texture==Art.clinic_texture(action=="groom"),"The selected service uses its seasonal checkup or brush pose")
    check(patient.position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"Checkup and grooming keep the patient's paws on the table")
+   var visit=main.resident_overlay.get_node("ClinicVisit")
+   check(visit.result.self_modulate.a==0,"Leah begins the service before displaying the result")
+   visit._process(.62)
+   check(patient.sprite.material==visit.fur,"The patient's illustrated reaction plays during the service")
+   if action=="checkup":
+    for down in [true,false]:
+     var tap=InputEventMouseButton.new()
+     tap.position=visit.get_global_rect().get_center()
+     tap.button_index=MOUSE_BUTTON_LEFT
+     tap.pressed=down
+     root.push_input(tap,true)
+     await process_frame
+   else: visit._process(2)
+   check(visit.result.self_modulate.a==1 and patient.sprite.material!=visit.fur,"The result appears after a tap or the end of grooming")
   main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
   await process_frame
+  check(main.habitat.clinic_station.visible and main.habitat.clinic_station.texture.atlas==Art.clinic_standing().atlas,"Closing a service returns Leah to standing")
  check(game.coins==0 and game.needs.Cleanliness>=99,"Leah charges once for a completed groom")
  game.coins=previous_coins
  main.browse_shop()

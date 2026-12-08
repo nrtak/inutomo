@@ -11,12 +11,12 @@ func illustrate(kind: String, page: Dictionary) -> void:
 	match kind:
 		"growth":
 			panel(Art.HOME,Art.dog_pose(GrowthRoutes.PLAYER_BREED) if page.breed==GrowthRoutes.PLAYER_BREED else Art.dog_pose("Puppy"),"First day home",true)
-			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora",date) if not date.is_empty() else MomentArt.frame("residents","Nora"),accessory)
+			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora",date),accessory)
 		"buddy":
 			panel(Art.background("Puppy Club"),Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),"Hello, "+page.buddy,true)
 			panel(Art.PARK,picture,"Best friends",false,Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),accessory)
 		"beacon":
-			panel(Art.background("Keeper’s Cottage"),MomentArt.resident("Ren",date) if not date.is_empty() else MomentArt.frame("residents","Ren"),"Ren checks the lens",false)
+			panel(Art.background("Keeper’s Cottage"),MomentArt.resident("Ren",date),"Ren checks the lens",false)
 			panel(MomentArt.background("Lighthouse"),picture,"A light for the harbor",true,null,accessory)
 
 func panel(scenery: Texture2D, dog: Texture2D, caption: String, small: bool, friend: Texture2D=null, accessory: String="") -> void:

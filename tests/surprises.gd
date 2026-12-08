@@ -198,6 +198,12 @@ func run():
 		var dog=main.habitat.puppy
 		dog.set_process(false)
 		check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(surprise.panel.get_global_rect()),"Surprise choices fit both orientations")
+		for i in surprise.targets.size():
+			var tile=surprise.targets[i]
+			var rect=tile.get_global_rect()
+			check(tile.visible and rect.size.x>=120 and tile.get_theme_constant("icon_max_width")>=100,"Search choices show a large picture")
+			check(not rect.intersects(surprise.panel.get_global_rect()) and not rect.intersects(surprise.speaker.get_global_rect()),"Search choices stay clear of the instructions")
+			if i>0: check(surprise.targets[i-1].get_global_rect().end.x<=rect.position.x,"Search choices remain separate in clue order")
 		surprise.inspect(IslandSurprises.scent_spot(game))
 		main.open_navigation()
 		var position=dog.position
@@ -218,6 +224,28 @@ func run():
 		main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()
 		await settle()
 		check(main.page=="Home","Finishing a general neighbor request brings the dog home")
+	for route in ["Park","Beach"]:
+		prepare(game,"Parcel")
+		main.show_page("Surprise")
+		IslandSurprises.choose_route(game,route)
+		main.show_page("Surprise")
+		await settle()
+		var search=main.world_host.get_node("NeighborSurpriseView")
+		var sniffer=main.habitat.puppy
+		search.set_process(false)
+		sniffer.set_process(false)
+		var match_spot=IslandSurprises.scent_spot(game)
+		var miss_spot=2 if route=="Park" else 0
+		for spot in [miss_spot,match_spot]:
+			search.inspect(spot)
+			check(search.recovered_item.visible and not search.targets[spot].visible,"The chosen parcel moves into the search scene")
+			sniffer.position=sniffer.target
+			search._process(.01)
+			check(sniffer.expression_kind=="Sniff","The dog sniffs the parcel before giving a clue")
+			search._process(1)
+			if spot==miss_spot:
+				check(sniffer.attention_left==(spot>match_spot) and sniffer.expression_kind=="Tilt" and search.targets[match_spot].visible,"On a miss the dog turns toward the stronger scent")
+			else: check(sniffer.expression_kind=="Found parcel" and game.life.surprises.step==2,"The dog marks a match and the return action unlocks")
 	for origin in ["Shop","Home"]:
 		prepare(game,"Basket")
 		main.show_page(origin)

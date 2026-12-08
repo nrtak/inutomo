@@ -184,7 +184,11 @@ static func playdate_step(game: Node, origin: String = "Home") -> String:
 	game.cooldowns.Playdate = 3.0
 	var replies = ["A gentle sniff and a friendly hello!", "You rolled the ball together. Happy little tails!", "A calm rest together. New friends already!"]
 	var reply: String = replies[visit.step - 1]
-	game.care_performed.emit("Sniff" if visit.step == 1 else ("Play" if visit.step == 2 else "Sit"))
+	var buddy = IslandAdventure.companion(game)
+	if visit.step == 2 and buddy in ["Milo","Pippin"]:
+		reply = "Milo nudges the ball over and waits for a return." if buddy=="Milo" else "Pippin leads the chase. On the way back, it's your dog's turn to lead!"
+	else:
+		game.care_performed.emit("Sniff" if visit.step == 1 else ("Play" if visit.step == 2 else "Sit"))
 	if visit.step == 3:
 		visit.claimed = date
 		visit.visits = mini(1000, visit.visits + 1)
