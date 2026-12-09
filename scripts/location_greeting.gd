@@ -19,7 +19,7 @@ func _ready() -> void:
   portrait.configure(texture)
  var atlas = portrait.texture
  portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- portrait.stretch_mode = TextureRect.STRETCH_SCALE
+ portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  portrait.mouse_filter = Control.MOUSE_FILTER_STOP if talk.is_valid() else Control.MOUSE_FILTER_IGNORE
  portrait.tooltip_text = "Tap to hear " + character_name + "'s story"
  portrait.gui_input.connect(func(event: InputEvent):
@@ -79,9 +79,11 @@ func _ready() -> void:
    var width=minf(330,scene_width)
    bubble.custom_minimum_size.x=width
    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-   var floor_y=size.y*{"Nora":.59,"Owen":.665}.get(character_name,.70)
+   var floor_y=BeachStyle.resident_floor(scene_style,size)
    var available=maxf(1,floor_y-top-bubble.size.y-18)
-   portrait.size=art_size*minf(size.x*.40/art_size.x,minf(size.y*(.49 if character_name in ["Nora","June"] else .39),available)/art_size.y)
+   # A kneeling resident's head should be comparable to a standing neighbor's.
+   var pose_height=size.y*{"Owen":.335,"Ben":.36}.get(character_name,.56)
+   portrait.size=art_size*minf(scene_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
    shadow.size=Vector2(portrait.size.x*1.1,portrait.size.x*.20)
    shadow.position=Vector2(portrait.position.x-portrait.size.x*.05,floor_y-shadow.size.y*.62)
@@ -102,6 +104,7 @@ func _ready() -> void:
   bubble.size = Vector2(speech_width,bubble.get_combined_minimum_size().y)
   tail.position = Vector2(24,bubble.size.y-2)
  resized.connect(arrange)
+ portrait.pose_changed.connect(func(): arrange.call_deferred())
  content.minimum_size_changed.connect(arrange)
  bubble.resized.connect(func(): arrange.call_deferred())
  arrange.call_deferred()

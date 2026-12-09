@@ -31,15 +31,6 @@ static func resident_icon(texture: Texture2D) -> Texture2D:
 	icon.filter_clip = true
 	return icon
 
-static func event_portrait(texture: Texture2D) -> Texture2D:
-	var icon = resident_icon(texture) as AtlasTexture
-	var region = icon.region
-	var width = region.size.x * .72
-	region.position.x += (region.size.x-width)*.5
-	region.size = Vector2(width,region.size.y*.82)
-	icon.region = region
-	return icon
-
 static func style(color: Color, radius: int = 24) -> StyleBoxFlat:
 	var s = StyleBoxFlat.new()
 	s.bg_color = color
@@ -154,9 +145,8 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		portrait.texture = Art.clinic_texture(grooming) if clinic_visit else illustration
 	else:
 		portrait.configure(texture)
-	var cutout = portrait.texture
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_SCALE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(portrait)
 	var patient
@@ -205,7 +195,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		stage.offset_left=safe.left
 		stage.offset_right=-safe.right
 		stage.offset_top=safe.top
-		var image_size = Vector2(cutout.get_size())
+		var image_size = Vector2(portrait.texture.get_size())
 		var baseline = stage.size.y - (safe.bottom + 16 if illustration else 0)
 		if interior:
 			interior.visible = stage.size.y>stage.size.x
@@ -247,6 +237,7 @@ static func conversation_body(parent: Control, texture: Texture2D, character_nam
 		panel.offset_bottom = safe.top + 20 + panel.get_combined_minimum_size().y
 		tail.position = Vector2(40, panel.size.y)
 	stage.resized.connect(arrange)
+	portrait.pose_changed.connect(func(): arrange.call_deferred())
 	panel.minimum_size_changed.connect(arrange)
 	panel.resized.connect(arrange)
 	content.resized.connect(arrange)
@@ -272,15 +263,16 @@ static func layer_clinic_tool(station: TextureRect) -> void:
 	front.set_shader_parameter("hand_only",true)
 	hand.material=front
 
-static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = TEAL) -> Button:
+static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = TEAL, speaker: String = "") -> Button:
 	var tile = button(text, action, color)
 	tile.clip_text = true
 	tile.custom_minimum_size = Vector2(100, 110)
 	tile.tooltip_text = text
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state, Color.TRANSPARENT)
-	var picture = TextureRect.new()
+	var picture = TextureRect.new() if speaker.is_empty() else preload("res://scripts/speaker_face.gd").new()
 	picture.texture = texture
+	if not speaker.is_empty(): picture.speak(speaker)
 	if picture.texture is AtlasTexture:
 		picture.material = art_cutout()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -393,6 +385,7 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state,Color.TRANSPARENT)
 	var picture = TextureRect.new()
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	picture.texture = texture
 	if picture.texture is AtlasTexture:
 		picture.material = art_cutout()

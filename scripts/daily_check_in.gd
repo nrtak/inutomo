@@ -43,6 +43,16 @@ static func record(game: Node, date: String) -> bool:
 static func pending(game: Node) -> Array:
 	return game.life.check_in.earned.filter(func(goal):return goal not in game.life.check_in.claimed)
 
+static func next_gift_text(game: Node) -> String:
+	var state: Dictionary = game.life.check_in
+	for goal in MILESTONES:
+		if goal in state.earned: continue
+		var remaining: int = goal-state.streak
+		var gift: String = {3:"10 coins",7:"20 coins",14:"a Sunshine bandana"}[goal]
+		if goal==14 and game.items.get("SunshineBandana",0)>0: gift="15 coins"
+		return "%d more %s for %s." % [remaining,"day in a row" if remaining==1 else "days in a row",gift]
+	return "All streak gifts collected. Best streak: %d days." % state.best
+
 static func claim(game: Node) -> String:
 	var ready=pending(game)
 	if ready.is_empty(): return "Your welcome-back gifts are safely saved."

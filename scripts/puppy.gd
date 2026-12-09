@@ -219,6 +219,7 @@ func wake_briefly() -> void:
 	napping = false
 
 var activity_height=0.0
+const TROT_HEIGHT = 294.0
 
 func natural_height() -> float:
 	if activity_height>0: return activity_height
@@ -244,6 +245,8 @@ func place_at_clinic(station: Rect2, asleep: bool, paw_anchor: Vector2) -> void:
 	location_portrait = true
 	presentation_style = "Beach"
 	portrait_height = station.size.y * (.32 if puppy_size else .355)
+	if paw_anchor==Art.CLINIC_FLOOR:
+		portrait_height *= 1.2
 	# Fit the seated patient to the pad independently of its widest running frame.
 	portrait_width = portrait_height * widest_travel_ratio
 	screen_width_limit = station.size.x * .61
@@ -943,6 +946,7 @@ func prepare_walk_frames() -> void:
 		for box in angle.regions:
 			widest_travel_ratio=maxf(widest_travel_ratio,box[2]/float(angle.height))
 	if Game.breed=="Shiba Inu":
+		widest_travel_ratio=maxf(widest_travel_ratio,350.0/TROT_HEIGHT)
 		for frame in range(4,CONTACT_BOUNDS.size()):
 			widest_travel_ratio=maxf(widest_travel_ratio,CONTACT_BOUNDS[frame].size.x/CONTACT_GROUND_HEIGHT)
 
@@ -1003,6 +1007,9 @@ func set_walk_pose() -> void:
 		if run_view!="side":
 			set_run_pose(run_view)
 			return
+	if Game.breed=="Shiba Inu" and not Game.reduce_motion and (fetch_running or pending_decor_action in ["Feed","Play"]):
+		show_trot()
+		return
 	var frame_index = int(fmod(stride_distance / stride_length(), 1.0) * walk_frames.size())
 	sprite.texture = walk_texture
 	sprite.region_enabled = true
@@ -1017,6 +1024,27 @@ func set_walk_pose() -> void:
 	fit_screen_width()
 
 # Muzzle positions within the side and three-quarter gait frames.
+func show_trot() -> void:
+	var dressed = outfit_equipped()
+	if trot_sheet==null: trot_sheet=load("res://assets/manga/puppies/shiba_trot.webp")
+	var phase = int(fposmod(stride_distance/stride_length(),1.0)*8)
+	var cell = trot_sheet.get_size()/Vector2(4,4)
+	sprite.texture = trot_sheet
+	sprite.region_enabled = true
+	sprite.region_rect = Rect2(Vector2(phase%4,floori(phase/4.0)+(2 if dressed else 0))*cell,cell)
+	visible_size = cell
+	sprite.offset = Vector2(0,-cell.y*.5+3)
+	base_scale = travel_height()/TROT_HEIGHT
+	sprite.material = style_material if dressed else sleep_material
+	if dressed:
+		var accessory = preview_accessory if not preview_accessory.is_empty() else Game.life.accessory
+		style_material.set_shader_parameter("bandana",Goods.ITEMS[accessory].color)
+		style_material.set_shader_parameter("recolor",true)
+	sprite.scale = Vector2.ONE*base_scale
+	fit_screen_width()
+
+var trot_sheet: Texture2D
+
 const FETCH_MUZZLES = {
 	"Puppy":Vector4(.89,.47,.76,.56), "Shiba Inu":Vector4(.91,.34,.79,.46),
 	"Golden Retriever":Vector4(.92,.35,.81,.47), "Dachshund":Vector4(.90,.37,.89,.52),
@@ -1064,7 +1092,7 @@ func show_run_frame(angle: String, frame: int, height: float) -> void:
 	sprite.scale = Vector2.ONE*base_scale
 	fit_screen_width()
 
-func react_to_care(kind: String) -> void:
+func react_to_care(kind: String, item_picture: Texture2D = null) -> void:
 	if controlled and not location_portrait:
 		return
 	action_item_time=0
@@ -1126,7 +1154,7 @@ func react_to_care(kind: String) -> void:
 		icon_name = "heart"
 	if kind == "Play" and Game.life.toy == IslandLife.favorite(Game, "Toys") and Game.items.get(Game.life.toy, 0) > 0:
 		icon_name = "heart"
-	reaction_icon.texture = load("res://assets/manga/ui/" + icon_name + ".svg")
+	reaction_icon.texture = item_picture if item_picture!=null else load("res://assets/manga/ui/" + icon_name + ".svg")
 	if kind == "Play" and icon_name != "heart" and Game.items.get(Game.life.toy, 0) > 0:
 		reaction_icon.texture = Goods.picture(Game.life.toy)
 	reaction_icon.scale = Vector2.ONE * (58.0 / reaction_icon.texture.get_width())

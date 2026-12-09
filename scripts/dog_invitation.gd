@@ -2,6 +2,7 @@ extends PanelContainer
 
 var host: Control
 var words: Label
+var face
 var join_button: Button
 var shown = ""
 var home_clock = 0.0
@@ -19,8 +20,19 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel",UI.style(Color("fff6e5"),24))
 	var column = UI.column(6)
 	add_child(column)
-	words = UI.label("",21)
-	column.add_child(words)
+	var message = HBoxContainer.new()
+	message.add_theme_constant_override("separation",16)
+	column.add_child(message)
+	face = preload("res://scripts/speaker_face.gd").new()
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(108,112)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.hide()
+	message.add_child(face)
+	words = UI.label("",24)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	message.add_child(words)
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation",8)
 	column.add_child(row)
@@ -28,7 +40,7 @@ func _ready() -> void:
 	join_button.custom_minimum_size = Vector2(190,48)
 	join_button.add_theme_font_size_override("font_size",20)
 	row.add_child(join_button)
-	var later = UI.button("Later",respond.bind(false),Color("f9d8e2"))
+	var later = UI.button("Maybe later",respond.bind(false),Color("fff0dc"))
 	later.custom_minimum_size = Vector2(78,48)
 	later.add_theme_font_size_override("font_size",20)
 	row.add_child(later)
@@ -54,6 +66,7 @@ func _process(delta: float) -> void:
 			home_clock = 0
 			if not IslandSurprises.offer(Game) and IslandSurprises.info(Game).is_empty(): IslandConnections.offer(Game)
 	var surprise=IslandSurprises.info(Game)
+	if Game.life.surprises.get("deferred_day","")==IslandLife.today(): surprise={}
 	surprise_shown=not surprise.is_empty()
 	var info=surprise if surprise_shown else IslandConnections.invitation_info(Game)
 	var recalls_fetch=not surprise_shown and Game.life.connections.invitation=="Park catch"
@@ -106,16 +119,19 @@ func _process(delta: float) -> void:
 	if surprise_shown and Game.life.surprises.kind=="Visit" and not Game.life.surprises.accepted: visible=false
 	if not visible: return
 	var current: String = "Surprise:"+Game.life.surprises.kind+Game.life.surprises.buddy if surprise_shown else Game.life.connections.invitation
-	if current!=last_invitation:
+	var puppy=host.habitat.puppy
+	if current!=last_invitation and puppy.ready_for_growth_moment() and puppy.expression_time<=0 and not puppy.carrying_toy:
 		last_invitation = current
-		var dog = host.habitat.puppy
-		dog.reaction_above_head = true
-		# A waking puppy offers the invitation; sleeping puppies keep their nap.
-		if not dog.napping:
-			if current=="Toy" and Game.items.get(Game.life.toy,0)>0: dog.begin_toy_visit()
-			elif current=="Pearl shell": dog.show_action_item(MomentArt.prop("Shell"),"Memory",3.5)
-			else: dog.react_to_care(info.reaction)
+		puppy.reaction_above_head = true
+		if current=="Toy" and Game.items.get(Game.life.toy,0)>0: puppy.begin_toy_visit()
+		elif current=="Pearl shell": puppy.show_action_item(MomentArt.prop("Shell"),"Memory",3.5)
+		elif surprise_shown: puppy.react_to_care(info.reaction,IslandSurprises.request_picture(Game.life.surprises.kind))
+		else: puppy.react_to_care(info.reaction)
 	words.text = info.text
+	var person: String = info.get("person","")
+	face.visible = not person.is_empty()
+	if face.visible and face.speaker != person:
+		face.speak(person)
 	join_button.text = info.join
 	join_button.disabled = not IslandSurprises.eligible(Game) if surprise_shown else IslandConnections.invitation_wait(Game)>0
 	arrange()
@@ -206,6 +222,14 @@ func show_door_guest() -> void:
 	)
 
 func respond(join: bool) -> void:
+	if not join and surprise_shown and Game.life.surprises.kind in IslandSurprises.REQUESTS:
+		last_invitation=""
+		face.speaker=""
+		Game.life.surprises.deferred_day=IslandLife.today()
+		Game.changed.emit()
+		Game.save_game()
+		hide()
+		return
 	var result = IslandSurprises.respond(Game,join) if surprise_shown else IslandConnections.respond(Game,join)
 	if not result.ok:
 		host.show_feedback(result.text)
@@ -225,9 +249,12 @@ func respond(join: bool) -> void:
 
 func arrange() -> void:
 	var safe = UI.safe_insets(20)
-	var width = clampf(host.size.x*0.30,300,370)
+	var width = minf(600 if face.visible else 400,host.size.x-safe.left-safe.right)
 	custom_minimum_size.x = width
-	words.custom_minimum_size.x = width-40
 	size = Vector2(width,get_combined_minimum_size().y)
-	position = Vector2(safe.left,host.size.y-safe.bottom-size.y-8)
-	if host.size.y>host.size.x: position.y-=260
+	if face.visible:
+		var header_bottom = host.travel.get_global_rect().end.y if host.size.y>host.size.x else host.header.get_global_rect().end.y
+		position = Vector2((host.size.x-size.x)*.5,clampf(host.size.y*.24,header_bottom+12,maxf(header_bottom+12,host.size.y-safe.bottom-size.y)))
+	else:
+		position = Vector2(safe.left,host.size.y-safe.bottom-size.y-8)
+		if host.size.y>host.size.x: position.y-=260

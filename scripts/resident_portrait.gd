@@ -1,6 +1,8 @@
 class_name ResidentPortrait
 extends TextureRect
 
+signal pose_changed
+
 const REST_SECONDS_MIN = 34.0
 const REST_SECONDS_MAX = 48.0
 const GESTURE_SECONDS = 6.0
@@ -16,6 +18,9 @@ var repeat_work = true
 var work_rest_frame = 0
 var hit_source: Texture2D
 var hit_image: Image
+var nod_material: ShaderMaterial
+var nod_clock = 0.0
+var neck_height = .55
 
 func _enter_tree() -> void:
  add_to_group("island_lighting")
@@ -23,6 +28,37 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
  set_process(frames.size()>1 and not hold_still)
+ set_physics_process(false)
+ if not frames.is_empty() and material==UI.art_cutout() and not get_node("/root/Game").reduce_motion:
+  nod_material = ShaderMaterial.new()
+  nod_material.shader = preload("res://scripts/resident_nod.gdshader")
+  material = nod_material
+  update_nod_frame()
+  set_physics_process(true)
+
+func update_nod_frame() -> void:
+ if nod_material==null: return
+ var region=Rect2(Vector2.ZERO,Vector2.ONE)
+ var image_size=texture.get_size()
+ if texture is AtlasTexture:
+  var sheet_size=texture.atlas.get_size()
+  region=Rect2(texture.region.position/sheet_size,texture.region.size/sheet_size)
+  image_size=texture.region.size
+ nod_material.set_shader_parameter("source_size",image_size)
+ nod_material.set_shader_parameter("frame_uv",Vector4(region.position.x,region.position.y,region.size.x,region.size.y))
+ nod_material.set_shader_parameter("neck",Vector2(.5,neck_height))
+
+func _physics_process(delta: float) -> void:
+ var game=get_node("/root/Game")
+ if not is_visible_in_tree() or game.paused_at>0: return
+ nod_clock+=delta
+ if game.reduce_motion or nod_clock>=1.0:
+  material=UI.art_cutout()
+  nod_material=null
+  set_physics_process(false)
+  return
+ var ease=sin(PI*nod_clock)
+ nod_material.set_shader_parameter("angle",.023*ease*ease)
 
 func configure(source: Texture2D) -> void:
  working = false
@@ -34,13 +70,14 @@ func configure(source: Texture2D) -> void:
  texture = frames[frame_index]
  material = UI.art_cutout()
  expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- stretch_mode = TextureRect.STRETCH_SCALE
+ stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  elapsed = 0
  next_change = 4.0 if greeting_pending else randf_range(REST_SECONDS_MIN,REST_SECONDS_MAX)
  set_process(not hold_still)
 
 func configure_work(person: String, on_location: bool) -> void:
+ neck_height = .24 if on_location else .38
  frames = Art.floor_work_frames(person) if on_location else Art.work_frames(person)
  working = true
  hold_still=frames.size()==1
@@ -89,13 +126,18 @@ func show_frame(index: int) -> void:
  # Draw one clean pose, avoiding doubled eyes and arms from blended cutouts.
  frame_index = index
  texture = frames[index]
+ update_nod_frame()
+ pose_changed.emit()
 
 func _has_point(point: Vector2) -> bool:
  # Transparent padding must not steal a tap intended for the dog or scenery.
  if texture == null or size.x <= 0 or size.y <= 0 or not Rect2(Vector2.ZERO,size).has_point(point):
   return false
  var source = texture
- var pixel = point/size*texture.get_size()
+ var drawn = texture.get_size()*minf(size.x/texture.get_width(),size.y/texture.get_height()) if stretch_mode==TextureRect.STRETCH_KEEP_ASPECT_CENTERED else size
+ var local = point-(size-drawn)*.5
+ if not Rect2(Vector2.ZERO,drawn).has_point(local): return false
+ var pixel = local/drawn*texture.get_size()
  if texture is AtlasTexture:
   var frame = texture as AtlasTexture
   pixel -= frame.margin.position

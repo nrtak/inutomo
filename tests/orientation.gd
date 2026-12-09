@@ -136,9 +136,12 @@ func run():
 						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
 					if page=="Vet Clinic":
 						var station=main.habitat.clinic_station.get_global_rect()
+						check(station.end.y<=dimensions.y*.80,"The standing vet and patient share the floor in front of the counter")
 						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_FLOOR)<1,"The clinic dog waits beside the standing vet")
 						check(not bounds.intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The patient clears the clinic controls")
 					elif grounded:
+						if page in ["Harbor","Park"]:
+							check(speaker.size.y<=dimensions.y*({"Harbor":.335,"Park":.36}[page])+1,"Crouching residents keep a seated figure's scale")
 						check(absf(speaker.get_rect().end.y-dimensions.y*{"Puppy Club":.59,"Harbor":.665}.get(page,.70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
 						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
 					else:
@@ -235,6 +238,7 @@ func run():
 		check(dog.pending_decor_action.is_empty(),"Portrait feeding reaches the bowl: "+breed)
 		var bowl=main.habitat.decor_sprites.Feed
 		var bowl_rect=bowl.get_global_transform()*bowl.get_rect()
+		check(bowl_rect.size.x<=view.size.x*.16+1,"The home bowl stays proportional to the foreground dog")
 		check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(bowl_rect),"Portrait feeding bowl stays on screen")
 	game.breed="Puppy"
 	main.show_page("Park")

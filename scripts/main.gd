@@ -12,6 +12,7 @@ var notice_tween: Tween
 var reported_save_error = ""
 var hud: Control
 var daily_button: Button
+var daily_heading: Label
 var camera_button: Button
 var photo_overlay: Control
 var photo_busy = false
@@ -70,7 +71,7 @@ var intro_progress: Label
 var intro_next: Button
 const INTRO_PAGES = [
 	"Welcome to Puppy Island! I’m Nora from the Puppy Club. Let’s meet your little friend.",
-	"This is Mochi! A tiny puppy with a big future. Their breed is still a mystery.",
+	"This is Mochi, your Shiba Inu! A gentle pat is a lovely way to say hello.",
 	"Feed, play, care and rest. Little moments help Mochi grow.",
 	"Open Island to explore. Find me at the Puppy Club, and follow your journey in the Journal!"
 ]
@@ -181,7 +182,14 @@ func _ready() -> void:
 	daily_button.custom_minimum_size = Vector2(210, 72)
 	daily_button.get_meta("picture").offset_right = 70
 	daily_button.get_meta("caption").offset_left = 78
+	daily_button.get_meta("caption").offset_top = 18
+	daily_button.get_meta("caption").autowrap_mode = TextServer.AUTOWRAP_OFF
+	daily_button.get_meta("caption").text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	daily_button.get_meta("caption").add_theme_font_size_override("font_size", 22)
+	daily_heading = UI.label("To-do Today",16,Color("6d5839"))
+	daily_heading.position=Vector2(78,5)
+	daily_heading.autowrap_mode=TextServer.AUTOWRAP_OFF
+	daily_button.add_child(daily_heading)
 	travel.add_child(daily_button)
 	camera_button = UI.button("Take photo", open_photo_mode, Color("f9d8e2"))
 	camera_button.icon = preload("res://assets/manga/ui/camera.svg")
@@ -194,9 +202,9 @@ func _ready() -> void:
 	page_label.visible = false
 	page_label.visibility_changed.connect(arrange_header_space)
 	page_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	page_label.add_theme_color_override("font_color", UI.INK)
-	page_label.add_theme_color_override("font_outline_color", Color("fff6e5"))
-	page_label.add_theme_constant_override("outline_size", 5)
+	page_label.add_theme_color_override("font_color", Color("fff8e9"))
+	page_label.add_theme_color_override("font_outline_color", Color("493b32"))
+	page_label.add_theme_constant_override("outline_size", 4)
 	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(page_label)
 	header.move_child(page_label, 3)
@@ -428,7 +436,7 @@ func arrange_screen() -> void:
 		action_dock.offset_bottom = -8
 		for button in action_buttons.values(): button.custom_minimum_size.x = (available.x-36)/4
 		camera_button.visible = false
-		page_label.add_theme_font_size_override("font_size",24)
+		page_label.add_theme_font_size_override("font_size",28)
 		page_label.custom_minimum_size.x = 0
 		page_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:
@@ -489,9 +497,6 @@ func _process(delta: float) -> void:
 	if not Game.pending_stage.is_empty() and Game.intro_seen and Game.paused_at<=0 and not has_open_overlay() and (page!="Home" or habitat.puppy.ready_for_growth_moment()):
 		show_growth_moment()
 	status_clock += delta
-	var gift_ready=not DailyCheckIn.pending(Game).is_empty()
-	daily_button.get_meta("picture").texture=preload("res://assets/manga/ui/coin.svg") if gift_ready else preload("res://assets/manga/ui/sunset.svg")
-	daily_button.tooltip_text="A welcome-back gift is ready in To-do Today" if gift_ready else "Optional ideas for today"
 	message_card.visible = false
 	if is_instance_valid(intro_overlay):
 		return
@@ -641,6 +646,17 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	notice_tween.tween_callback(overlay.queue_free)
 
 func _update_needs() -> void:
+	var task = IslandActivities.next_daily_task(Game)
+	var gift_ready = Game.life.check_in.earned.size()>Game.life.check_in.claimed.size()
+	var task_name: String = task.get("title","Collect your gift" if gift_ready else "All done today")
+	var heading = "Gift ready" if gift_ready else "To-do Today"
+	if daily_button.text!=task_name or daily_heading.text!=heading:
+		daily_heading.text=heading
+		UI.button_caption(daily_button,task_name)
+		daily_button.get_meta("caption").text=task.get("short_title",task_name)
+		daily_button.get_meta("picture").texture=preload("res://assets/manga/ui/coin.svg") if gift_ready else load("res://assets/manga/ui/"+task.get("icon","sunset")+".svg")
+		daily_button.tooltip_text = "To-do Today · "+task_name+(". A welcome-back gift is ready." if gift_ready else "")
+		daily_button.accessibility_name = daily_button.tooltip_text
 	var gained = Game.coins - last_coins
 	last_coins = Game.coins
 	if gained > 0 and is_inside_tree():
@@ -729,8 +745,6 @@ func update_navigation() -> void:
 		page_label.text=IslandFestivals.EVENTS.get(page.get_slice(":",1),{}).get("name","Island gathering")
 	if page=="Life:Events": page_label.text="Festivals"
 	if page_label.text=="Keeper’s Cottage" and page.begins_with("Moment:"): page_label.text="Cottage"
-	page_label.add_theme_color_override("font_outline_color",Color("fff9e9"))
-	page_label.add_theme_constant_override("outline_size",7)
 	var back_to = back_target()
 	var back_name: String = {"Life:Home":"Home Décor","Life:Photos":"Photo Album","Life:Finds":"Keepsakes","Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
 	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"More care","Shop":"Picks & errands","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
@@ -1845,7 +1859,7 @@ func daily_shortcut(idea: Dictionary) -> void:
 
 func show_coin_reward(amount: int) -> void:
 	if page.begins_with("Festival:"): return
-	if page in ["Fetch","Walk","Scent Trail","Life:Playdate","Life:Beach Activities"]:
+	if page in ["Fetch","Walk","Scent Trail","Life:Playdate","Life:Beach Activities","Life:Daily"]:
 		return
 	reward_total = reward_total + amount if is_instance_valid(reward_notice) else amount
 	if is_instance_valid(reward_notice):

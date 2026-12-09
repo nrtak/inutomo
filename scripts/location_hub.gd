@@ -438,17 +438,20 @@ func arrange_beach() -> void:
   picture.offset_left=14
   picture.offset_right=-14 if portrait else 100
   picture.offset_top=8 if portrait else 12
-  picture.offset_bottom=-60 if portrait else -12
+  picture.offset_bottom=-58 if portrait else -12
   caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE if portrait else Control.PRESET_FULL_RECT)
-  caption.offset_left=4 if portrait else 112
-  caption.offset_right=-4 if portrait else -32
-  caption.offset_top=-58 if portrait else 0
-  caption.offset_bottom=-4 if portrait else 0
+  caption.offset_left=8 if portrait else 112
+  caption.offset_right=-8 if portrait else -32
+  caption.offset_top=-60 if portrait else 0
+  caption.offset_bottom=-8 if portrait else 0
   caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
-  caption.add_theme_font_size_override("font_size",20 if portrait else (23 if width<350 else 25))
+  caption.add_theme_font_size_override("font_size",21 if portrait else (23 if width<350 else 25))
+  caption.add_theme_constant_override("line_spacing",0)
   if portrait:
-   var short_names={"Care & health records":"More care","Visit observation room":"Go inside","Take a keepsake photo":"Take photo","Walks & beach plans":"More outings","Collect lantern kit":"Pick up kit","Collect repair crate":"Pick up crate","Parcels":"Daily parcel","Deliver lantern kit":"Deliver kit","Grooming":"Groom\n12 coins"}
-   if button.text in short_names: caption.text=short_names[button.text]
+   var short_names={"Beach cleanup":"Pick up litter","Care & health records":"More care","Visit observation room":"Go inside","Take a keepsake photo":"Take photo","Walks & beach plans":"More outings","Collect lantern kit":"Pick up kit","Collect repair crate":"Pick up crate","Parcels":"Daily parcel","Deliver lantern kit":"Deliver kit","Grooming":"Groom\n12 coins"}
+   if button.text in short_names:
+    caption.text=short_names[button.text]
+    button.accessibility_name=caption.text.replace("\n"," ")
   caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
   button.get_child(2).visible=not portrait
  if is_instance_valid(talk_button):
@@ -457,6 +460,7 @@ func arrange_beach() -> void:
   talk_button.custom_minimum_size=Vector2(width,104 if portrait else 68)
   var picture=talk_button.get_meta("picture")
   var caption=talk_button.get_meta("caption")
+  picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
   picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT if portrait else Control.PRESET_LEFT_WIDE)
   picture.offset_left=14
   picture.offset_right=-14 if portrait else 76
@@ -685,7 +689,7 @@ func show_greeting() -> void:
   greeting.resized.connect(arrange_basket)
   arrange_basket.call()
   basket.pressed.connect(func(): host.show_resident(Art.JUNE,"June","Shopkeeper","Thanks for finding my picnic basket, "+Game.puppy_name+"!",Art.june_with_basket(),"",false,true))
- talk_button=UI.icon_button("Talk to "+person[1],UI.resident_icon(person[0]),greeting.talk,Color("e7dff2"))
+ talk_button=UI.icon_button("Talk to "+person[1],Art.speaker_face(person[1]),greeting.talk,Color("e7dff2"),person[1])
  talk_button.name="ResidentConversation"
  talk_button.tooltip_text="Chat with "+person[1]+" about the island"
  beach_content.add_child(talk_button)

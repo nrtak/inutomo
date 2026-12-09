@@ -88,8 +88,8 @@ func _ready() -> void:
 	neighbors.add_theme_constant_override("separation",12)
 	speech.add_child(neighbors)
 	for person in spec.neighbors:
-		var picture=TextureRect.new()
-		picture.texture=UI.event_portrait(IslandFestivals.PORTRAITS[person])
+		var picture=preload("res://scripts/speaker_face.gd").new()
+		picture.speak(person)
 		picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.custom_minimum_size=Vector2(94,98)

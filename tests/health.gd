@@ -61,8 +61,11 @@ func run():
  PuppyHealth.advance(game,1,true,false)
  check(game.health.condition == "Tummy upset", "Sustained poor appetite care can cause tummy upset")
  game.clinic_checkup()
+ game.life.daily.erase("Rest")
  PuppyHealth.treat(game)
  check(game.health.treated and game.coins == 0, "Clinic treatment is free even with no coins")
+ game.action("Rest")
+ check(IslandActivities.daily_card(game)[2].done,"The rest prescribed by Leah still counts after the dog wakes")
  game.health = PuppyHealth.fresh()
  game.health.grace = 0
  game.needs.Energy = 10

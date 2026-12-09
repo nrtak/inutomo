@@ -80,6 +80,11 @@ func check_shiba_scale(game) -> void:
 					dog.stride_distance=(frame+.1)*dog.stride_length()/8
 					dog.set_walk_pose()
 					var sheet_height=walk.height if dog.run_view=="side" else Art.RUN_DATA[game.breed][outfit][dog.run_view].height
+					if dog.trot_sheet!=null and dog.sprite.texture==dog.trot_sheet: sheet_height=dog.TROT_HEIGHT
+					if dog.run_view=="side" and game.breed=="Shiba Inu" and not game.reduce_motion:
+						var cell=dog.trot_sheet.get_size()/Vector2(4,4)
+						var expected=Vector2(frame%4,floori(frame/4.0)+(2 if not accessory.is_empty() else 0))
+						check(dog.sprite.texture==dog.trot_sheet and dog.sprite.region_rect.position==expected*cell,"A side-on fetch stride advances through its eight outfit-matched drawings")
 					check(is_equal_approx(dog.sprite.scale.y*sheet_height,standing_height),"Turning or changing floor position keeps the Shiba's scale")
 					check(dog.sprite.scale.is_equal_approx(Vector2.ONE*dog.sprite.scale.y),"A turn preserves the drawing's proportions")
 					check(dog.sprite.region_rect.size.x*dog.sprite.scale.x*dog.scale.x<=width+.01,"Every stride fits the available width")

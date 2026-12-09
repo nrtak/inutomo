@@ -68,8 +68,7 @@ func choose(value: String) -> void:
 	host.request_page("Life:"+value)
 
 func daily_snapshot() -> String:
-	return str([IslandActivities.daily_card(Game),IslandMemories.suggestion(Game),
-		Game.life.surprises,Game.life.connections.mystery,Game.life.check_in])
+	return str([IslandActivities.next_daily_task(Game),Game.life.surprises,Game.life.check_in])
 
 func health_snapshot() -> String:
 	return PuppyHealth.status(Game) + PuppyHealth.advice(Game) + str(Game.health.history.size())
@@ -199,9 +198,10 @@ func arrange_beach() -> void:
 		beach_scroller.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,maxf(96,available-chrome))
 
 func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color("c8eddd")) -> Button:
-	var button = UI.location_button(text,icon,action,color) if mode == "Beach Activities" else UI.icon_button(text, icon, action, color)
+	var row = mode in ["Beach Activities","Daily"]
+	var button = UI.location_button(text,icon,action,color) if row else UI.icon_button(text, icon, action, color)
 	button.custom_minimum_size.y = 102
-	if mode == "Beach Activities":
+	if row:
 		BeachStyle.style_button(button,color)
 		button.custom_minimum_size.x = 0
 		button.custom_minimum_size.y = 76
@@ -736,11 +736,13 @@ func _exit_tree() -> void:
 	close_album_overlay()
 
 func daily_card() -> void:
-	content.add_child(UI.hint_label("Optional ideas. Enjoy them at your own pace.", 23))
-	var visits=UI.card()
-	content.add_child(visits)
+	var current = IslandActivities.next_daily_task(Game)
+	if current.is_empty():
+		content.add_child(UI.label("All done for today!",26,UI.TEAL))
+	else:
+		tile(current.title,load("res://assets/manga/ui/"+current.icon+".svg"),host.daily_shortcut.bind(current),Color("c8eddd"))
 	var reward_content=UI.column(6)
-	visits.add_child(reward_content)
+	content.add_child(reward_content)
 	reward_content.add_child(UI.label("Welcome-back streak · %d %s" % [Game.life.check_in.streak,"day" if Game.life.check_in.streak==1 else "days"],23,UI.TEAL))
 	var pending=DailyCheckIn.pending(Game)
 	if not pending.is_empty():
@@ -749,22 +751,16 @@ func daily_card() -> void:
 			render()
 		,Color("fff0bd")))
 	else:
-		reward_content.add_child(UI.label("3 days: 10 coins · 7 days: 20 coins · 14 days: a bandana" if Game.life.check_in.best<14 else "All three gifts earned. Best streak: %d days." % Game.life.check_in.best,20))
+		reward_content.add_child(UI.label(DailyCheckIn.next_gift_text(Game),20))
 	if not feedback.is_empty(): reward_content.add_child(UI.hint_label(feedback,21))
-	var suggestion=IslandMemories.suggestion(Game)
 	var request=Game.life.surprises
 	if request.kind!="" and not IslandSurprises.visit_expired(request):
 		var title="Visit with "+request.buddy if request.kind=="Visit" else "Help "+IslandSurprises.REQUESTS[request.kind].person
 		var returning=request.kind in IslandSurprises.REQUESTS and request.step==2
 		if returning: title="Return to "+IslandSurprises.REQUESTS[request.kind].person
-		tile(("Try next: " if suggestion.place=="Surprise" else "")+title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
-	if suggestion.place!="Surprise": tile("Try next: "+suggestion.text,load("res://assets/manga/ui/"+suggestion.icon+".svg"),host.daily_shortcut.bind(suggestion),Color("c8eddd"))
-	if Game.life.connections.mystery<5:
-		var mystery = IslandConnections.mystery_step(Game)
-		tile(mystery.button,load("res://assets/manga/ui/"+mystery.icon+".svg"),host.request_page.bind("Life:Club Plans" if mystery.place=="Puppy Club" else "Plans:"+mystery.place),Color("f9d8e2"))
-	for idea in IslandActivities.daily_card(Game):
-		if not idea.done and idea.place==suggestion.place and idea.focus==suggestion.get("focus",""): continue
-		tile(("✓ " if idea.done else "") + idea.title, load("res://assets/manga/ui/" + idea.icon + ".svg"), host.daily_shortcut.bind(idea), Color("c8eddd") if idea.done else Color("fff0bd"))
+		if request.kind in IslandSurprises.REQUESTS and not request.accepted:
+			title="Talk to "+IslandSurprises.REQUESTS[request.kind].person+" now"
+		tile(title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
 
 func choose_beach(kind: String) -> void:
 	beach_mode = kind

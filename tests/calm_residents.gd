@@ -55,6 +55,20 @@ func run():
  game.set_process(false)
  game.paused_at = 0
  game.set_reduce_motion(false,false)
+ for person in Art.SPEAKERS:
+  var face=preload("res://scripts/speaker_face.gd").new()
+  root.add_child(face)
+  face.speak(person)
+  for sample in [[.25,2],[.50,1],[1.25,3],[1.50,0]]:
+   face._process(sample[0]-face.elapsed)
+   check(face.texture==Art.speaker_face(person,sample[1]),person+" uses the matching greeting drawing")
+  check(not face.is_processing(),person+" settles after one greeting")
+  game.set_reduce_motion(true,false)
+  face.speak(person)
+  face._process(.50)
+  check(face.texture==Art.speaker_face(person) and not face.is_processing(),"Reduced Motion keeps the portrait still")
+  game.set_reduce_motion(false,false)
+  face.queue_free()
  for source in [Art.NORA,Art.NORA_CORAL,Art.JUNE,Art.JUNE_MINT,Art.BEN,Art.BEN_TRAINING,Art.LEAH,Art.LEAH_TUNIC,Art.OWEN,Art.OWEN_PARCEL,Art.REN,Art.REN_SWEATER,Art.KAI]:
   var portrait = ResidentPortrait.new()
   portrait.configure(source)

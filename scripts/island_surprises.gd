@@ -14,6 +14,7 @@ static func fresh() -> Dictionary:
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	if not IslandAdventure.date(data.get("deferred_day","")): return false
 	if not IslandLife.valid_event_origin(data.get("origin","Home")): return false
 	if not IslandAdventure.date(data.get("day","")): return false
 	if data.get("kind","") not in ["","Visit","Toy","Basket","Parcel"]: return false
@@ -82,9 +83,17 @@ static func info(game: Node) -> Dictionary:
 		return {"text":text,"join":"Visit with "+state.buddy if state.accepted else "Welcome them","reaction":"Pet"}
 	if state.accepted: return {}
 	var spec: Dictionary=REQUESTS[state.kind]
-	return {"text":spec.person+" could use "+game.puppy_name+"'s nose to find "+spec.object+". Help out?","join":"Hear the request","reaction":"Sniff"}
+	return {"person":spec.person,"text":"Could "+game.puppy_name+" help me find "+spec.object+"?","join":"Talk to "+spec.person+" now","reaction":"Sniff"}
+
+static func request_picture(kind: String) -> Texture2D:
+	match kind:
+		"Basket": return preload("res://assets/manga/goods/woven_picnic_basket.webp")
+		"Parcel": return preload("res://assets/manga/goods/welcome_parcel.svg")
+		"Toy": return Goods.picture("Toy")
+	return null
 
 static func clear_active(state: Dictionary) -> void:
+	state.erase("deferred_day")
 	state.origin="Home"
 	state.kind=""
 	state.buddy=""

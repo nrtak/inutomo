@@ -37,32 +37,44 @@ func _ready() -> void:
 	intro.add_theme_constant_override("separation",12)
 	speaker.add_child(intro)
 	var person=IslandSurprises.OWNERS[state.buddy] if state.kind=="Visit" else IslandSurprises.REQUESTS[state.kind].person
-	var face=UI.event_portrait(IslandFestivals.PORTRAITS[person])
-	var portrait=TextureRect.new()
-	portrait.texture=face
+	var portrait=preload("res://scripts/speaker_face.gd").new()
+	portrait.speak(person)
 	portrait.material=UI.art_cutout()
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size=Vector2(118,114)
 	portrait.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	intro.add_child(portrait)
-	introduction=UI.label(person+"’s little visit" if visit_mode else person+" could use our help",29,UI.TEAL)
+	introduction=UI.label(person+"’s little visit" if visit_mode else person,29,UI.TEAL)
 	introduction.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	intro.add_child(introduction)
+	var speech=UI.column(4)
+	speech.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	speech.alignment=BoxContainer.ALIGNMENT_CENTER
+	intro.add_child(speech)
+	speech.add_child(introduction)
 	recovered_item=TextureRect.new()
 	recovered_item.name="RecoveredItem"
 	recovered_item.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	recovered_item.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	recovered_item.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	if state.kind in IslandSurprises.REQUESTS:
-		recovered_item.texture={"Basket":preload("res://assets/manga/goods/woven_picnic_basket.webp"),"Toy":Goods.picture("Toy"),"Parcel":preload("res://assets/manga/goods/welcome_parcel.svg")}[state.kind]
+	recovered_item.texture=IslandSurprises.request_picture(state.kind)
 	add_child(recovered_item)
 	panel=UI.card()
-	add_child(panel)
+	# Keep the speaker, question and answers in one reading group.
+	if not visit_mode:
+		speaker.remove_child(intro)
+		var request_block=UI.column(6)
+		speaker.add_child(request_block)
+		request_block.add_child(intro)
+		request_block.add_child(panel)
+		panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	else:
+		add_child(panel)
 	var content=UI.column(10)
 	panel.add_child(content)
 	words=UI.hint_label("",23)
-	content.add_child(words)
+	if visit_mode: content.add_child(words)
+	else: speech.add_child(words)
 	choices=UI.column(8)
 	content.add_child(choices)
 	for i in 3:
@@ -90,6 +102,7 @@ func _ready() -> void:
 			host.habitat.playmate.offset=Vector2(0,-host.habitat.playmate.texture.get_height()*.5)
 			host.habitat.playmate.scale=Vector2.ONE*(170.0/host.habitat.playmate.texture.get_height())
 	resized.connect(func(): arrange.call_deferred())
+	speaker.minimum_size_changed.connect(func(): arrange.call_deferred())
 	panel.minimum_size_changed.connect(func(): arrange.call_deferred())
 	refresh()
 
@@ -113,7 +126,7 @@ func refresh(message: String = "") -> void:
 		add_action("A quick, quiet hello",start_visit.bind("Hello"),preload("res://assets/manga/ui/heart.svg"))
 		add_action("Go play Fetch together",start_visit.bind("Fetch"),preload("res://assets/manga/ui/play.svg"))
 	elif state.step==0:
-		words.text="Which way should we follow the scent of "+IslandSurprises.REQUESTS[state.kind].object+"?"
+		words.text="Where should we look for "+IslandSurprises.REQUESTS[state.kind].object+"?"
 		add_action("Search the Park",choose_route.bind("Park"),UI.place_icon("Park"))
 		add_action("Search the Beach",choose_route.bind("Beach"),UI.place_icon("Beach"))
 	elif state.step==1:
@@ -199,11 +212,12 @@ func arrange() -> void:
 	var safe=UI.safe_insets(20)
 	var portrait=size.y>size.x
 	var width=minf(680,size.x-safe.left-safe.right) if portrait else minf(430,(size.x-safe.left-safe.right-28)*.5)
+	words.custom_minimum_size.x=maxf(1,width-40-(0 if visit_mode else 130))
 	speaker.size=Vector2(width,speaker.get_combined_minimum_size().y)
-	speaker.position=Vector2(safe.left,safe.top+92)
-	words.custom_minimum_size.x=width-40
-	panel.size=Vector2(width,panel.get_combined_minimum_size().y)
-	panel.position=Vector2(safe.left if portrait else size.x-safe.right-width,size.y-safe.bottom-panel.size.y if portrait else safe.top+92)
+	speaker.position=Vector2((size.x-width)*.5 if portrait else safe.left,safe.top+92)
+	if visit_mode:
+		panel.size=Vector2(width,panel.get_combined_minimum_size().y)
+		panel.position=Vector2(safe.left if portrait else size.x-safe.right-width,size.y-safe.bottom-panel.size.y if portrait else safe.top+92)
 	var dog=host.habitat.puppy
 	if visit_mode:
 		var floor_y=panel.position.y-26 if portrait else size.y-safe.bottom-16
@@ -238,12 +252,12 @@ func arrange() -> void:
 			var nose_offset=sniff_width*.36
 			x=feet.x+nose_offset-item_width*.13 if feet.x<size.x*.5 else feet.x-nose_offset-item_width*.87
 			y=feet.y-sniff_width/sniff.get_size().aspect()*.10-item_width*.73
-		var top=speaker.get_rect().end.y+8 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+8
-		var bottom=panel.position.y-12 if portrait else size.y-safe.bottom
+		var top=speaker.get_rect().end.y+8
+		var bottom=size.y-safe.bottom
 		recovered_item.position=Vector2(clampf(x,safe.left,right),clampf(y,top,maxf(top,bottom-item_width)))
 	if visit_mode or state.step!=1: return
-	var lower=speaker.get_rect().end.y+10 if portrait else maxf(speaker.get_rect().end.y,panel.get_rect().end.y)+10
-	var upper=panel.position.y-12 if portrait else size.y-safe.bottom
+	var lower=speaker.get_rect().end.y+10
+	var upper=size.y-safe.bottom
 	var lane=(size.x-safe.left-safe.right)/3.0
 	var side=maxf(1,minf(152,minf(lane-10,upper-lower)))
 	for i in targets.size():

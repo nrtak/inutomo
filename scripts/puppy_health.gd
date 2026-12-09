@@ -140,6 +140,9 @@ static func treat(game: Node, item: String = "") -> String:
  record(game, "Treatment")
  game.health.treated = true
  game.health.recovery = minf(game.health.recovery,180.0)
+ IslandLife.refresh_day(game)
+ if not game.resting or game.life.daily.get("Rest",0)==0:
+  IslandLife.record(game,"Rest")
  game.resting = true
  game.remember("Leah's treatment helped Mochi begin recovering.")
  game.changed.emit()

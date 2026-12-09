@@ -97,8 +97,31 @@ static func beach_action(game: Node, kind: String, choice: int = 0, origin: Stri
 static func daily_card(game: Node) -> Array:
  IslandLife.refresh_day(game)
  if PuppyHealth.unwell(game):
-  return [{"focus":"", "title":"Visit Leah", "place":"Vet Clinic", "icon":"clinic", "done":game.health.diagnosed}, {"focus":"Care", "title":"Brush your puppy", "place":"Home", "icon":"care", "done":game.life.daily.get("Care",0)>0}, {"focus":"Rest", "title":"Rest at Home", "place":"Home", "icon":"rest", "done":game.resting}]
- return [{"focus":"Feed", "title":"Feed your puppy", "place":"Home", "icon":"feed", "done":game.life.daily.get("Feed",0)>0}, {"focus":"", "title":"Enjoy an island outing", "place":"Beach", "icon":"island", "done":game.life.daily.get("Walk",0)+game.life.daily.get("Fetch",0)+game.life.daily.get("Discovery",0)>0 or (game.life.beach.day == IslandLife.today() and not game.life.beach.done.is_empty())}, {"focus":"", "title":"Start a puppy playdate", "place":"Life:Playdate", "icon":"heart", "done":game.life.playdate.claimed >= IslandLife.today()}]
+  return [{"focus":"", "title":"Visit Leah", "place":"Vet Clinic", "icon":"clinic", "done":game.health.diagnosed}, {"focus":"Care", "title":"Brush your puppy", "place":"Home", "icon":"care", "done":game.life.daily.get("Care",0)>0}, {"focus":"Rest", "title":"Rest at Home", "place":"Home", "icon":"rest", "done":game.resting or game.life.daily.get("Rest",0)>0}]
+ return [{"focus":"Feed", "title":"Feed your puppy", "place":"Home", "icon":"feed", "done":game.life.daily.get("Feed",0)>0}, {"focus":"", "title":"Enjoy an island outing", "short_title":"Beach outing", "place":"Beach", "icon":"island", "done":game.life.daily.get("Walk",0)+game.life.daily.get("Fetch",0)+game.life.daily.get("Discovery",0)>0 or (game.life.beach.day == IslandLife.today() and not game.life.beach.done.is_empty())}, {"focus":"", "title":"Finish a puppy playdate", "short_title":"Finish a playdate", "place":"Life:Playdate", "icon":"heart", "done":game.life.playdate.claimed >= IslandLife.today()}]
+
+static func next_daily_task(game: Node) -> Dictionary:
+ var tasks = daily_card(game)
+ if PuppyHealth.unwell(game) and game.health.diagnosed and not game.health.treated:
+  return {"title":"Get free treatment","place":"Vet Clinic","focus":"","icon":"clinic"}
+ var waiting_for_meal = false
+ for task in tasks:
+  if task.done: continue
+  if task.focus=="Feed" and game.needs.Hunger>=99:
+   waiting_for_meal = true
+   continue
+  if not PuppyHealth.unwell(game):
+   if task.place!="Home" and game.resting:
+    if game.needs.Energy<15:
+     return {"title":"Let your puppy rest","place":"Home","focus":"","icon":"rest"}
+    return {"title":"Wake your puppy","place":"Home","focus":"Rest","icon":"rest"}
+   var outing_needs_rest = task.place!="Home" and not game.can_explore()
+   if outing_needs_rest or (game.needs.Energy<30 and not game.resting and game.life.daily.get("Rest",0)==0):
+    return {"title":"Take a cozy rest","place":"Home","focus":"Rest","icon":"rest"}
+  return task
+ if waiting_for_meal:
+  return {"title":"Meal when hungry","place":"Home","focus":"","icon":"feed"}
+ return {}
 
 static func greeting(game: Node, person: String, fallback: String) -> String:
  var recent = IslandConnections.take_recent_greeting(game,person)

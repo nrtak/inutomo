@@ -49,6 +49,8 @@ func arrange() -> void:
 		var dog=dogs[i]
 		var natural=Art.dog_pose(dog.get_meta("breed")).get_size()
 		var height=standing_height*(.89 if i==0 else .98)
+		if size.y>size.x:
+			height=minf(height,floor_y-BeachStyle.resident_floor("Puppy Club",size)-16)
 		# A play bow widens the silhouette and lowers the head. Keep its paws planted.
 		var current=dog.texture.get_size()
 		var factor=minf(height/current.y,minf(height*natural.aspect()*1.14,lane-12)/current.x)

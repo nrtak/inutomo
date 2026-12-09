@@ -98,6 +98,7 @@ func action(kind: String) -> void:
 		return
 	if kind == "Rest":
 		resting = not resting
+		if resting: IslandLife.record(self,"Rest")
 		say("A cozy nap under the island breeze." if resting else "Mochi is ready to explore!")
 	else:
 		if cooldowns.get(kind, 0.0) > 0:
@@ -258,6 +259,7 @@ func use_item(kind: String) -> String:
 	needs[need] = minf(100, needs[need] + {"Treat": 8, "TrainingTreat": 12, "Shampoo": 25}[kind])
 	if kind == "Treat":
 		needs.Happiness = minf(100, needs.Happiness + 4)
+		IslandLife.record(self,"Feed")
 	if kind == "Shampoo":
 		resting = false
 		GrowthRoutes.record(self,"Grooming")

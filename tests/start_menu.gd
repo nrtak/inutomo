@@ -51,6 +51,8 @@ func run() -> void:
 	check(game.needs.Energy == energy, "Needs pause during Nora's welcome")
 	for step in 4:
 		check(current_scene.intro_step == step, "Welcome pages advance in order")
+		if step==1:
+			check("Sora" in current_scene.intro_text.text and "Shiba Inu" in current_scene.intro_text.text,"Nora introduces the named Shiba on the first visit")
 		current_scene.advance_intro()
 	check(game.intro_seen, "Welcome completes only after the last page")
 	check(not is_instance_valid(current_scene.intro_overlay), "Welcome closes")

@@ -17,6 +17,22 @@ const ROOM_PORTRAITS = {
 	"Keeper’s Cottage": "res://assets/manga/backgrounds/cottage_portrait.webp",
 	"Lighthouse Room": "res://assets/manga/backgrounds/lookout_portrait.webp"
 }
+
+const SPEAKERS = ["Nora","June","Kai","Ben","Leah","Owen","Ren"]
+static var speech_frames: Dictionary = {}
+
+static func speaker_face(person: String, pose: int = 0) -> AtlasTexture:
+	var key = person+str(pose)
+	if not speech_frames.has(key):
+		var column = SPEAKERS.find(person)
+		if column < 0: return null
+		var frame = AtlasTexture.new()
+		frame.atlas = load("res://assets/manga/characters/resident_speech.webp")
+		var cell = frame.atlas.get_size()/Vector2(7,4)
+		frame.region = Rect2(Vector2(column,pose)*cell,cell)
+		frame.filter_clip = true
+		speech_frames[key] = frame
+	return speech_frames[key]
 const CLINIC_CHECK_PATH = "res://assets/manga/characters/leah_check.webp"
 const CLINIC_GROOM_PATH = "res://assets/manga/characters/leah_groom.webp"
 static var CLINIC_CHECK: Texture2D:

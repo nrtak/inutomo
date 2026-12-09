@@ -96,6 +96,52 @@ func run():
  game.resting=resting_before
  main.show_page("Home")
  check(main.daily_button.visible, "Home has a Today shortcut")
+ var saved_life=game.life.duplicate(true)
+ game.life=IslandLife.fresh()
+ game.needs.Energy=90
+ game.changed.emit()
+ check(main.daily_button.text=="Feed your puppy","Home names the first unfinished to-do")
+ game.needs.Hunger=100
+ game.changed.emit()
+ check(main.daily_button.text=="Enjoy an island outing" and game.life.daily.get("Feed",0)==0,"A full puppy can skip ahead without marking a meal as eaten")
+ check(main.daily_button.get_meta("caption").text=="Beach outing","Home uses a short caption for the outing")
+ game.needs.Hunger=94
+ game.items.Treat=1
+ game.cooldowns.erase("Goods")
+ game.use_item("Treat")
+ check(game.items.Treat==0 and game.life.daily.get("Feed",0)==1,"Giving an eaten biscuit counts as feeding even when it fills the bar")
+ check(main.daily_button.text=="Enjoy an island outing","Finishing the meal reveals the next task")
+ game.needs.Energy=8
+ game.action("Rest")
+ check(IslandActivities.next_daily_task(game).place=="Home","A sleeping dog with low energy is not sent on an outing")
+ main.show_page("Life:Daily")
+ daily=main.body.get_child(0)
+ game.needs.Energy=20
+ daily._process(0)
+ check(daily.content.get_children().any(func(b): return b is Button and b.text=="Wake your puppy"),"The open Daily screen updates when a resting dog has enough energy")
+ main.show_page("Home")
+ game.needs.Energy=8
+ game.action("Rest")
+ check(IslandActivities.next_daily_task(game).focus=="Rest","Waking too soon still offers rest before a blocked outing")
+ game.needs.Energy=90
+ IslandLife.record(game,"Walk")
+ game.changed.emit()
+ check(main.daily_button.text=="Finish a puppy playdate","The outing advances to the playdate")
+ game.life.playdate.claimed=IslandLife.today()
+ game.changed.emit()
+ check(main.daily_button.text=="All done today","Completing all three tasks clears the queue")
+ game.life.check_in.earned=[3]
+ game.changed.emit()
+ check(main.daily_heading.text=="Gift ready" and main.daily_button.text=="Collect your gift","Home surfaces an unclaimed gift even after today's tasks")
+ DailyCheckIn.claim(game)
+ check(main.daily_heading.text=="To-do Today" and main.daily_button.text=="All done today","Collecting a gift restores the ordinary Home shortcut")
+ game.life.daily.erase("Feed")
+ game.needs.Hunger=100
+ check(IslandActivities.next_daily_task(game).title=="Meal when hungry","The final meal waits until the dog can eat")
+ game.needs.Hunger=98
+ check(IslandActivities.next_daily_task(game).focus=="Feed","The meal becomes available again once the dog has room")
+ game.life=saved_life
+ game.changed.emit()
  game.resting = false
  game.life.toy = "Toy"
  game.items.Toy = 1
@@ -129,6 +175,7 @@ func run():
  check(puppy.pending_decor_action == "" and not puppy.carrying_toy, "A new injury stops autonomous toy sharing")
  PuppyHealth.checkup(game)
  check(IslandActivities.daily_card(game)[0].done, "Daily card recognizes a completed checkup during recovery")
+ check(IslandActivities.next_daily_task(game).title=="Get free treatment","A diagnosis points straight to Leah's treatment before routine care")
  main.queue_free()
  await process_frame
  UI.safe_override = {"left":105,"right":105,"top":20,"bottom":25}

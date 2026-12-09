@@ -191,6 +191,7 @@ func run():
 		main.show_page("Surprise")
 		await settle()
 		surprise=main.world_host.get_node("NeighborSurpriseView")
+		check(surprise.speaker.is_ancestor_of(surprise.choices) and surprise.speaker.is_ancestor_of(surprise.words),"The neighbor, question and route choices share one card")
 		surprise.choose_route("Park")
 		await settle()
 		surprise=main.world_host.get_node("NeighborSurpriseView")
@@ -297,6 +298,29 @@ func run():
 	coins=game.coins
 	fetch.finish_fetch()
 	check(game.coins==coins,"Reopening a completed Fetch cannot duplicate a visitor bonus")
+	main.show_page("Home")
+	await settle()
+	game.set_process(true)
+	main.habitat.puppy.wake_briefly()
+	for kind in ["Basket","Toy","Parcel"]:
+		prepare(game,kind)
+		var home_dog=main.habitat.puppy
+		home_dog.pending_decor_action="Feed"
+		invitation._process(0)
+		var person: String=IslandSurprises.REQUESTS[kind].person
+		check(invitation.visible and invitation.face.speaker==person and invitation.join_button.text=="Talk to "+person+" now","The actual requester appears on their invitation")
+		check(home_dog.pending_decor_action=="Feed","An incoming request lets the dog finish walking to its meal")
+		home_dog.pending_decor_action=""
+		home_dog.expression_time=0
+		home_dog.reaction_time=0
+		invitation._process(0)
+		check(home_dog.reaction_icon.texture==IslandSurprises.request_picture(kind),"The invitation shows the same item the dog will find")
+		invitation.respond(false)
+		game.load_game()
+		check(game.life.surprises.kind==kind and game.life.surprises.deferred_day==IslandLife.today(),"Maybe later keeps the request after reloading")
+		invitation._process(0)
+		check(not invitation.face.is_visible_in_tree(),"A deferred neighbor waits for the player to reopen the request")
+	game.life.surprises=IslandSurprises.fresh()
 	main.queue_free()
 	view.queue_free()
 	await process_frame

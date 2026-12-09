@@ -222,18 +222,19 @@ func _resize_world() -> void:
 				puppy.screen_width_limit=INF
 				puppy.include_actor_scale_in_width_limit=false
 				puppy.scale=Vector2.ONE
-				puppy.portrait_width=minf(340,size.x*0.52)*PuppyActor.SCENE_ZOOM
-				puppy.portrait_height=360.0*PuppyActor.SCENE_ZOOM
+				puppy.portrait_width=minf(428,size.x*.63)*PuppyActor.SCENE_ZOOM
+				puppy.portrait_height=418.0*PuppyActor.SCENE_ZOOM
 				var beside_resident=location in ["Shop","Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
 				puppy.position=size*Vector2(.37,.82)
 				if location=="Puppy Club":
 					puppy.position=Vector2(size.x*.38,size.y-UI.safe_insets(20).bottom-12)
-					puppy.portrait_height=minf(puppy.portrait_height,size.y*.18)
+					puppy.portrait_height=minf(puppy.portrait_height,size.y*.21)
 				if beside_resident:
-					puppy.position=size*Vector2(.60 if location=="Harbor" else (.57 if location=="Beach" else .52),.955)
+					puppy.position=size*Vector2(.60 if location=="Harbor" else (.57 if location=="Beach" else .52),.925)
 					puppy.position.y=minf(puppy.position.y,size.y-UI.safe_insets(20).bottom-8)
-					var resident_feet=size.y*(.665 if location=="Harbor" else .70)
-					puppy.portrait_height=minf(minf(360,size.y*.228)*PuppyActor.SCENE_ZOOM,puppy.position.y-resident_feet-12)
+					var resident_feet=BeachStyle.resident_floor(location,size)
+					var foreground_height=size.y*lerpf(.194,.231,Game.growth_fraction())
+					puppy.portrait_height=minf(puppy.portrait_height,minf(foreground_height,puppy.position.y-resident_feet-12))
 				if scene_page=="Life:Beach Activities":
 					puppy.position=size*Vector2(.45,.55)
 					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.50),size*Vector2(.71,.50),size*Vector2(.71,.57),size*Vector2(.28,.57)])
@@ -321,7 +322,7 @@ func _resize_world() -> void:
 			var visible_floor = PackedVector2Array([Vector2(0,0),Vector2(1280,0),Vector2(1280,floor_bottom),Vector2(0,floor_bottom)])
 			if size.y>size.x:
 				# Use one body reference for every facing direction and leave room for growth.
-				puppy.screen_width_limit=size.x*0.46*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
+				puppy.screen_width_limit=size.x*.56*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
 				var half=puppy.screen_width_limit*0.5+8
 				var left=(-world.position.x)/factor
 				var right=(size.x-world.position.x)/factor
@@ -329,11 +330,12 @@ func _resize_world() -> void:
 				visible_floor=PackedVector2Array([Vector2(left+half,0),Vector2(right-half,0),Vector2(right-half,floor_bottom),Vector2(left+half,floor_bottom)])
 				if decor_sprites.has("Feed"):
 					var bowl=decor_sprites.Feed
+					var bowl_width=minf(75.0,size.x*.16/factor)
 					bowl.position=Vector2(left+50,minf(565,floor_bottom-32))
-					bowl.scale=Vector2.ONE*(75.0/bowl.texture.get_width())
+					bowl.scale=Vector2.ONE*(bowl_width/bowl.texture.get_width())
 					decor_targets.Feed=bowl.position
-					puppy.feeding_spot=bowl.position+Vector2(puppy.screen_width_limit*0.5+63,20)
-					puppy.feeding_barrier=Rect2(bowl.position+Vector2(-45,-28),Vector2(90,72))
+					puppy.feeding_spot=bowl.position+Vector2(puppy.screen_width_limit*.5+bowl_width*.5+25,20)
+					puppy.feeding_barrier=Rect2(bowl.position+Vector2(-.60,-.37)*bowl_width,Vector2(1.2,.96)*bowl_width)
 			var clipped = Geometry2D.intersect_polygons(WalkArea.AREAS.Home,visible_floor)
 			if not clipped.is_empty():
 				puppy.walk_area = clipped[0]
