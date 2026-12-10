@@ -51,6 +51,12 @@ static func normalized(data: Dictionary) -> Dictionary:
 static func unwell(game: Node) -> bool:
  return game.health.condition != ""
 
+static func clinic_hint(game: Node) -> String:
+ if game.health.treated: return "Recovery has started. Rest at home will help."
+ if not game.health.diagnosed: return "Let’s do a free checkup to see what’s bothering "+game.puppy_name+"."
+ var reason={"Tummy upset":"That tummy needs a little care.", "Itchy coat":"We can soothe that itchy coat.", "Sore paw":"Let’s take care of that tender paw."}
+ return reason.get(game.health.condition,"I can help.")+" Choose Free treatment."
+
 static func status(game: Node) -> String:
  if not unwell(game):
   return "Feeling well"

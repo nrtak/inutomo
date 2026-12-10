@@ -17,7 +17,7 @@ static func valid_event_origin(place: Variant) -> bool:
 	return place is String and place in Art.BACKGROUNDS
 
 static func fresh() -> Dictionary:
-	return {"check_in":DailyCheckIn.fresh(), "surprises":IslandSurprises.fresh(), "festivals":IslandFestivals.fresh(), "memories":{}, "picture_pages":{}, "growth_paths":GrowthRoutes.fresh(), "tug_games":0, "connections":IslandConnections.fresh(), "moments":IslandMoments.fresh(), "welcome_day":WelcomeDay.fresh(), "adventure":IslandAdventure.fresh(), "beach":IslandActivities.fresh(), "bowl":true, "bowl_spot":0, "toy_spot":1, "delivery":{"origin":"Home","recipient":"", "claimed":"", "completed":0}, "playdate": {"origin":"Home", "day":"", "step":0, "claimed":"", "visits":0}, "story": {}, "accessory": "", "bed": "", "toy": "", "spot": 1, "training": {"Sit": 0, "Stay": 0, "Come": 0, "Paw":0, "Spin":0, "Bow":0, "Roll Over":0}, "friends": {}, "favors": {}, "keepsakes": [], "photos": [], "day": "", "daily": {}, "event_claimed": ""}
+	return {"shop_toy":"","toy_recall_day":"","check_in":DailyCheckIn.fresh(), "surprises":IslandSurprises.fresh(), "festivals":IslandFestivals.fresh(), "memories":{}, "picture_pages":{}, "growth_paths":GrowthRoutes.fresh(), "tug_games":0, "connections":IslandConnections.fresh(), "moments":IslandMoments.fresh(), "welcome_day":WelcomeDay.fresh(), "adventure":IslandAdventure.fresh(), "beach":IslandActivities.fresh(), "bowl":true, "bowl_spot":0, "toy_spot":1, "delivery":{"origin":"Home","recipient":"", "claimed":"", "completed":0}, "playdate": {"origin":"Home", "day":"", "step":0, "claimed":"", "visits":0}, "story": {}, "accessory": "", "bed": "", "toy": "", "spot": 1, "training": {"Sit": 0, "Stay": 0, "Come": 0, "Paw":0, "Spin":0, "Bow":0, "Roll Over":0}, "friends": {}, "favors": {}, "keepsakes": [], "photos": [], "day": "", "daily": {}, "event_claimed": ""}
 
 static func home_point(game: Node, kind: String) -> Vector2:
 	match kind:
@@ -290,6 +290,9 @@ static func claim_event(game: Node) -> String:
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary:
 		return false
+	var shop_toy=data.get("shop_toy","")
+	if shop_toy!="" and (not Goods.ITEMS.has(shop_toy) or Goods.ITEMS[shop_toy].category!="Toys"): return false
+	if not IslandAdventure.date(data.get("toy_recall_day","")): return false
 	if not IslandFestivals.valid(data.get("festivals",{})) or not IslandMemories.valid(data.get("memories",{})): return false
 	if not IslandSurprises.valid(data.get("surprises",{})): return false
 	if not IslandMemories.valid_pages(data.get("picture_pages",{})): return false

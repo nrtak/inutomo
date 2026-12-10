@@ -117,7 +117,10 @@ func run() -> void:
 	check(main.days_label.text=="Day %d" % game.days_played(), "Dog card includes days played")
 	check(not main.camera_button.visible and main.travel.get_child_count()==2, "Home shortcuts contain only Island and Today")
 	main.show_page("Beach")
-	check(main.body.get_child(0).primary_actions.get_child_count() == 3, "All three beach games are on the arrival screen")
+	var beach_games=[]
+	for button in main.body.get_child(0).primary_actions.get_children(): beach_games.append(button.text)
+	for title in ["Find shells","Beach cleanup","Sand fetch"]:
+		check(title in beach_games,title+" is available on beach arrival")
 	main.open_beach_activity("Cleanup")
 	check(main.body.get_child(0).beach_mode == "Cleanup", "Beach choice opens the game directly")
 	main.go_back()

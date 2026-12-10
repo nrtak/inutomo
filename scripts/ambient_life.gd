@@ -12,11 +12,9 @@ func _ready() -> void:
 func update_light() -> void:
  if not is_instance_valid(lighting): return
  var light: ShaderMaterial=lighting.material_for(location)
- var exposure=float(light.get_shader_parameter("exposure"))
- var tone: Color=light.get_shader_parameter("tone")
  var cover=float(light.get_shader_parameter("cloud_cover"))
- var brightness=exposure*(1.0-cover*0.16)
- modulate=Color.WHITE.lerp(tone,0.35)*Color(brightness,brightness,brightness,1)
+ var brightness=1.0-cover*0.16
+ modulate=Color(brightness,brightness,brightness,1)
 const LANES = {
  "Island Portrait":[Vector4(.41,.16,.65,.16),Vector4(.40,.932,.66,.932)],
  "Beach Portrait":[Vector4(.28,.44,.72,.44)],

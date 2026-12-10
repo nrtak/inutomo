@@ -200,7 +200,7 @@ func run() -> void:
 		if child.get_script() == weather_script: weather = child
 	check(weather.location in weather_script.INDOOR and weather_script.WINDOWS[weather.location] == weather_script.WINDOWS.Home,"Home play keeps rain behind the same window as ordinary Home")
 	var daylight = root.get_node("Daylight")
-	check(daylight.material_for("Moment:Home").get_shader_parameter("lamp_0") == daylight.material_for("Home").get_shader_parameter("lamp_0"),"Home play retains its evening room lighting")
+	check(daylight.material_for("Moment:Home").get_shader_parameter("region_index") == daylight.material_for("Home").get_shader_parameter("region_index"),"Home play retains its evening room lighting")
 	for interruption in ["Rest","Pause","Photo"]:
 		var press = InputEventMouseButton.new()
 		press.button_index = MOUSE_BUTTON_LEFT

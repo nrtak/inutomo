@@ -48,14 +48,13 @@ func _draw() -> void:
  if rain_strength<=0:
   return
  var unit = maxf(0.6,drawn.x/1280.0)
- var visibility=lerpf(0.38,1.0,clampf(float(lighting.material.get_shader_parameter("exposure")),0,1))
  if game.reduce_motion:
   # A still rain indication keeps the setting legible without drifting streaks.
   for i in 10:
    var p = bounds.position+Vector2((i+0.5)/10.0,0.25+float(i%3)*0.2)*bounds.size
    var end = p+Vector2(2,7)*unit
    if bounds.has_point(end):
-    draw_line(p,end,Color(0.76,0.9,0.96,0.3*rain_strength*visibility),unit,true)
+    draw_line(p,end,Color(0.76,0.9,0.96,0.3*rain_strength),unit,true)
   return
  for i in 52:
   var phase = fposmod(clock*0.22+float(i)*0.618,1.0)
@@ -63,4 +62,4 @@ func _draw() -> void:
   var p = bounds.position+Vector2(x,phase)*bounds.size
   var end = p+Vector2(3,13)*unit
   if bounds.has_point(end):
-   draw_line(p,end,Color(0.75,0.90,0.98,0.26*rain_strength*visibility),unit,true)
+   draw_line(p,end,Color(0.75,0.90,0.98,0.26*rain_strength),unit,true)

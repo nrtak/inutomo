@@ -7,9 +7,11 @@ var location = "Bag"
 var category = "All"
 var wallet: Label
 var feedback: CommandHint
-var needs_summary: Label
+var need_readouts: Dictionary = {}
 var detail_overlay: Control
 var detail_kind = ""
+var toy_greeting: Control
+var continue_button: Button
 var detail_count: Label
 var detail_action: Button
 var detail_notice: CommandHint
@@ -76,8 +78,24 @@ func _ready() -> void:
  feedback.visible = false
  attach_feedback(content,feedback)
  if not shopping:
-  needs_summary = UI.label("", 21, UI.TEAL)
-  content.add_child(needs_summary)
+  var stats=GridContainer.new()
+  stats.columns=2
+  stats.add_theme_constant_override("h_separation",18)
+  content.add_child(stats)
+  for key in ["Hunger","Happiness","Cleanliness","Energy"]:
+   var line=HBoxContainer.new()
+   line.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+   line.add_theme_constant_override("separation",8)
+   stats.add_child(line)
+   var icon=TextureRect.new()
+   icon.texture=UI.care_icon(key)
+   icon.custom_minimum_size=Vector2(34,34)
+   icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+   icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+   line.add_child(icon)
+   var reading=UI.label("",24)
+   line.add_child(reading)
+   need_readouts[key]=reading
  var scroll = shelf_scroll
  scroll.bookmarks = host.list_bookmarks
  scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -178,8 +196,8 @@ func refresh() -> void:
  if category == "Featured":
   wallet.text = "June’s daily picks"
  wallet.get_meta("balance").text = "%d coins" % Game.coins
- if is_instance_valid(needs_summary):
-  needs_summary.text = "Fullness: %d    Happiness: %d    Energy: %d    Cleanliness: %d" % [Game.needs.Hunger, Game.needs.Happiness, Game.needs.Energy, Game.needs.Cleanliness]
+ for key in need_readouts:
+  need_readouts[key].text="%s  %d" % [Game.need_label(key),Game.needs[key]]
  for kind in rows:
   update_item_controls(kind, rows[kind].button, rows[kind].count)
  if is_instance_valid(detail_overlay):
@@ -225,6 +243,39 @@ func perform(kind: String) -> void:
  elif not shopping and (kind in ["Treat", "TrainingTreat", "Medicine", "Bandage"] or Goods.ITEMS[kind].has("need")) and Game.items.get(kind, 0) < before:
   host.call_deferred("show_page", "Home")
 
+func show_toy_handoff(kind: String) -> void:
+ if is_instance_valid(toy_greeting): return
+ host.shop_toy_seen_this_visit=true
+ get_child(0).hide()
+ if is_instance_valid(detail_overlay): detail_overlay.hide()
+ toy_greeting=preload("res://scripts/location_greeting.gd").new()
+ toy_greeting.texture=Art.JUNE
+ toy_greeting.character_name="June"
+ toy_greeting.scene_style="Shop"
+ toy_greeting.text="I’ll leave the "+Goods.ITEMS[kind].name.to_lower()+" right here for you, "+Game.puppy_name+"!"
+ toy_greeting.duration=5
+ host.world_host.add_child(toy_greeting)
+ continue_button=UI.button("Keep browsing",end_toy_handoff,Color("c8eddd"))
+ continue_button.size_flags_vertical=Control.SIZE_SHRINK_END
+ continue_button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+ add_child(continue_button)
+ var visit=preload("res://scripts/shop_toy_visit.gd").new()
+ visit.host=host
+ visit.toy=kind
+ visit.resident=toy_greeting.get_child(0)
+ visit.finished.connect(end_toy_handoff)
+ host.habitat.world.add_child(visit)
+
+func end_toy_handoff() -> void:
+ if not is_instance_valid(toy_greeting): return
+ toy_greeting.queue_free()
+ toy_greeting=null
+ var visit=host.habitat.world.get_node_or_null("ShopToyVisit")
+ if visit: visit.queue_free()
+ continue_button.queue_free()
+ get_child(0).show()
+ if is_instance_valid(detail_overlay): detail_overlay.show()
+
 func attach_feedback(parent: Control, notice: CommandHint) -> void:
  if not shopping or vet_supplies:
   parent.add_child(notice)
@@ -245,6 +296,9 @@ func attach_feedback(parent: Control, notice: CommandHint) -> void:
  row.add_child(notice)
 
 func purchase_feedback(kind: String) -> void:
+ if not vet_supplies and Goods.ITEMS[kind].category=="Toys" and Game.save_error.is_empty():
+  show_toy_handoff(kind)
+  return
  if not vet_supplies:
   var notice=detail_notice if is_instance_valid(detail_overlay) else feedback
   var handoff=notice.get_parent().get_node("JuneHandoff")

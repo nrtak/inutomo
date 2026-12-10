@@ -202,9 +202,25 @@ func _ready() -> void:
 	page_label.visible = false
 	page_label.visibility_changed.connect(arrange_header_space)
 	page_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	page_label.add_theme_color_override("font_color", Color("fff8e9"))
-	page_label.add_theme_color_override("font_outline_color", Color("493b32"))
-	page_label.add_theme_constant_override("outline_size", 4)
+	var title_paper=UI.style(Color("fff6e5"),14)
+	title_paper.set_border_width_all(0)
+	title_paper.content_margin_left=12
+	title_paper.content_margin_right=12
+	title_paper.content_margin_top=4
+	title_paper.content_margin_bottom=4
+	var title_backing=Panel.new()
+	title_backing.name="TitlePaper"
+	title_backing.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	title_backing.show_behind_parent=true
+	title_backing.add_theme_stylebox_override("panel",title_paper)
+	page_label.add_child(title_backing)
+	var padding=StyleBoxEmpty.new()
+	for side in [SIDE_LEFT,SIDE_RIGHT]: padding.set_content_margin(side,12)
+	for side in [SIDE_TOP,SIDE_BOTTOM]: padding.set_content_margin(side,4)
+	page_label.add_theme_stylebox_override("normal",padding)
+	page_label.resized.connect(fit_title_paper.call_deferred)
+	page_label.add_theme_color_override("font_color", UI.INK)
+	page_label.add_theme_constant_override("outline_size", 0)
 	page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(page_label)
 	header.move_child(page_label, 3)
@@ -356,6 +372,13 @@ func _ready() -> void:
 func arrange_header_space() -> void:
 	header_space.visible=size.x>=size.y or not page_label.visible
 
+func fit_title_paper() -> void:
+	if not is_instance_valid(page_label) or not page_label.visible: return
+	var font=page_label.get_theme_font("font")
+	var extent=font.get_string_size(page_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,page_label.get_theme_font_size("font_size"))
+	var paper=page_label.get_node("TitlePaper")
+	paper.size=Vector2(minf(page_label.size.x,ceilf(extent.x)+24),page_label.size.y)
+
 func arrange_screen() -> void:
 	if not is_instance_valid(menu_button) or not is_instance_valid(action_dock): return
 	var safe = UI.safe_insets(20)
@@ -364,7 +387,8 @@ func arrange_screen() -> void:
 	var home_care_row = portrait and page == "Home"
 	arrange_header_space()
 	if page.begins_with("Festival:") and not event_finished:
-		back_button.text="‹ Festivals" if portrait else "‹ Back to Festivals"
+		var destination="Fairground" if back_target()=="Fairground" else "Festivals"
+		back_button.text=("‹ " if portrait else "‹ Back to ")+destination
 		back_button.custom_minimum_size.x=150 if portrait else 190
 	var available = size-Vector2(safe.left+safe.right,safe.top+safe.bottom)
 	for item in [identity_card,needs_card]:
@@ -436,7 +460,7 @@ func arrange_screen() -> void:
 		action_dock.offset_bottom = -8
 		for button in action_buttons.values(): button.custom_minimum_size.x = (available.x-36)/4
 		camera_button.visible = false
-		page_label.add_theme_font_size_override("font_size",28)
+		page_label.add_theme_font_size_override("font_size",32)
 		page_label.custom_minimum_size.x = 0
 		page_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:
@@ -752,12 +776,13 @@ func update_navigation() -> void:
 	if back_name.length()<=16 and not back_to.begins_with("Moment:"):
 		back_button.text = "‹ Back to "+back_name
 		back_button.custom_minimum_size.x = 190 if back_name.length()<11 else 250
-		if page in ["Fetch","Walk"]:
+		if page in ["Fetch","Walk"] or (page in LOCATION_PAGES and size.y>size.x):
 			back_button.text="‹ "+back_name
 			back_button.custom_minimum_size.x=112
 	if page.begins_with("Festival:") and not event_finished and size.y>size.x:
-		back_button.text="‹ Festivals"
+		back_button.text="‹ "+back_name
 		back_button.custom_minimum_size.x=150
+	fit_title_paper.call_deferred()
 	island_button.get_parent().visible = page == "Home"
 	actions.visible = page == "Home"
 	needs_card.visible = page in ["Home", "Fetch", "Walk", "Scent Trail"]
@@ -832,6 +857,8 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 			return
 		get_tree().change_scene_to_file("res://scenes/start_menu.tscn")
 		return
+	if dest not in ["Shop","Shop Goods","Plans:Shop"]:
+		shop_toy_seen_this_visit=false
 	var leaving_festival = page.begins_with("Festival:") and dest=="Life:Events"
 	if leaving_festival:
 		event_origin = festival_list_origin
@@ -854,6 +881,8 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 	if dest!=page and (page in ["Home","Island"] or page in LOCATION_PAGES) and dest in IslandConnections.FAVORITE_LINES:
 		IslandConnections.record_outing(Game,dest)
 	page = dest
+	if dest.begins_with("Festival:"):
+		festival_list_origin = event_origin
 	if dest in Art.BACKGROUNDS:
 		current_place = {"Lighthouse Room":"Lighthouse","Fairground":"Puppy Club"}.get(dest,dest)
 	clear_body()
@@ -867,7 +896,6 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 		world_host.add_child(mystery)
 		return
 	if dest.begins_with("Festival:"):
-		festival_list_origin = event_origin
 		var id=dest.get_slice(":",1)
 		current_place=IslandFestivals.EVENTS[id].place
 		set_scenery(current_place)
@@ -1141,6 +1169,9 @@ func journal_page() -> void:
 			memories.visible=not goals.visible
 			scroll.scroll_vertical=0
 		,Color("c8eddd"))
+		tab.icon=preload("res://assets/manga/ui/welcome_ribbon.svg") if name=="Goals" else preload("res://assets/manga/ui/camera.svg")
+		tab.expand_icon=true
+		tab.add_theme_constant_override("icon_max_width",38)
 		tab.toggle_mode=true
 		tab.button_group=group
 		tab.button_pressed=name=="Goals"
@@ -1409,6 +1440,7 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 		visit.close_button=close_button
 		resident_overlay.add_child(visit)
 
+var shop_toy_seen_this_visit := false
 var shop_shelf := "Food"
 
 func goods_page(shop: bool, vet_supplies: bool = false) -> void:
@@ -1552,8 +1584,8 @@ func open_navigation() -> void:
 	var entries=[
 		["Bag","Bag",preload("res://assets/manga/ui/menu_bag.svg"),Color("c8eddd")],
 		["Journal","Journal",preload("res://assets/manga/ui/menu_journal.svg"),Color("f9d8e2")],
-		["My Dogs","My Dog",Art.dog_pose(Game.breed),Color("fff0bd")],
-		["Life","Island life",preload("res://assets/manga/ui/club.svg"),Color("c2ecf4")],
+		["My Dogs","My Dog",preload("res://assets/manga/ui/club.svg"),Color("fff0bd")],
+		["Life","Island life",preload("res://assets/manga/ui/island.svg"),Color("c2ecf4")],
 		["Life:Events","Events",preload("res://assets/manga/ui/sunset.svg"),Color("ffdfb5")]
 	]
 	if page in ["Home"]+LOCATION_PAGES or page.begins_with("Moment:"):
@@ -1570,9 +1602,9 @@ func open_navigation() -> void:
 		row.icon=entry[2]
 		row.expand_icon=true
 		row.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		row.add_theme_constant_override("icon_max_width",48)
+		row.add_theme_constant_override("icon_max_width",54)
 		row.add_theme_constant_override("h_separation",12)
-		row.add_theme_font_size_override("font_size",24)
+		row.add_theme_font_size_override("font_size",27)
 		grid.add_child(row)
 	var footer=BoxContainer.new()
 	footer.add_theme_constant_override("separation",12)
@@ -1598,7 +1630,7 @@ func open_navigation() -> void:
 		var utility_height=84 if portrait else 64
 		close_button.custom_minimum_size.y=utility_height
 		title_button.custom_minimum_size.y=utility_height
-		var width=minf(530 if portrait else 750,size.x-safe.left-safe.right)
+		var width=minf(610 if portrait else 750,size.x-safe.left-safe.right)
 		panel.custom_minimum_size.x=width
 		footer.vertical=width<440
 		grid.columns=(2 if width>=480 else 1) if portrait else 3

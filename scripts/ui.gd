@@ -2,6 +2,7 @@ class_name UI
 extends RefCounted
 
 const INK = Color("603e29")
+const TEAL_INK = Color("24645f")
 const TEAL = Color("429f98")
 const PINK = Color("ef8b9b")
 const CARE_ICONS = {"Hunger":"feed","Happiness":"heart","Energy":"rest","Cleanliness":"care"}
@@ -54,12 +55,12 @@ static func label(text: String, font_size: int = 24, color: Color = INK) -> Labe
 	var l = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", TEAL_INK if color==TEAL else color)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
 
-static func button(text: String, action: Callable, color: Color = TEAL) -> Button:
+static func button(text: String, action: Callable, color: Color = Color("c8eddd")) -> Button:
 	var b = Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 84)
@@ -96,7 +97,7 @@ static func hint_label(text: String, font_size: int = 24, color: Color = INK) ->
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_theme_font_size_override("normal_font_size", font_size)
 	hint.add_theme_font_size_override("bold_font_size", font_size)
-	hint.add_theme_color_override("default_color", color)
+	hint.add_theme_color_override("default_color", TEAL_INK if color==TEAL else color)
 	hint.set_hint(text)
 	return hint
 
@@ -208,7 +209,7 @@ static func layer_clinic_tool(station: TextureRect) -> void:
 	front.set_shader_parameter("hand_only",true)
 	hand.material=front
 
-static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = TEAL, speaker: String = "") -> Button:
+static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = Color("c8eddd"), speaker: String = "") -> Button:
 	var tile = button(text, action, color)
 	tile.clip_text = true
 	tile.custom_minimum_size = Vector2(100, 110)

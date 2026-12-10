@@ -70,29 +70,15 @@ const TREE_TOPS = {
  "Keeper’s Cottage":[Vector4(0.0,0.0,0.24,0.23),Vector4(0.87,0.0,0.13,0.20)],
  "Lighthouse":[Vector4(0.0,0.0,0.30,0.25),Vector4(0.92,0.12,0.08,0.15)]
 }
-const LIGHTS = {
-	"Vet Clinic Portrait":[Vector4(.24,.36,.40,.27),Vector4(.55,.72,.46,.23),Vector4.ZERO,Vector4.ZERO],
-	"Puppy Club Portrait":[Vector4(.25,.34,.40,.28),Vector4(.52,.72,.46,.21),Vector4.ZERO,Vector4.ZERO],
-	"Keeper’s Cottage Portrait":[Vector4(.052,.36,.07,.08),Vector4(.24,.41,.36,.28),Vector4(.53,.74,.46,.22),Vector4.ZERO],
-	"Lighthouse Room Portrait":[Vector4(.95,.044,.16,.15),Vector4(.25,.39,.37,.26),Vector4(.52,.70,.46,.23),Vector4.ZERO],
-	"Island Portrait":[Vector4(.846,.096,.038,.022),Vector4(.35,.225,.058,.037),Vector4(.644,.332,.055,.036),Vector4(.734,.635,.05,.035)],
-	"Beach Portrait":[Vector4(.042,.487,.045,.04),Vector4(.15,.58,.26,.15),Vector4.ZERO,Vector4.ZERO],
-	"Home Portrait":[Vector4(.896,.548,.073,.05),Vector4(.81,.663,.22,.12),Vector4.ZERO,Vector4.ZERO],
-	"Shop Portrait":[Vector4(.30,.32,.36,.25),Vector4(.76,.35,.22,.14),Vector4(.52,.73,.47,.22),Vector4.ZERO],
-	"Moment:Home": [Vector4(0.82, 0.50, 0.10, 0.18), Vector4(0.84, 0.77, 0.25, 0.22), Vector4(0.12, 0.42, 0.22, 0.38), Vector4.ZERO],
-	"Moment:Beach": [Vector4(0.10,0.28,0.05,0.12),Vector4(0.30,0.76,0.55,0.45),Vector4.ZERO,Vector4.ZERO],
-	"Moment:Lighthouse": [Vector4(0.63,0.16,0.045,0.10),Vector4(0.12,0.64,0.14,0.27),Vector4(0.92,0.64,0.14,0.27),Vector4(0.50,0.83,0.43,0.30)],
-	"Lighthouse Room": [Vector4(0.18,0.34,0.12,0.18),Vector4(0.90,0.17,0.06,0.10),Vector4(0.50,0.82,0.60,0.40),Vector4.ZERO],
-	"Beach Arrival": [Vector4(0.10,0.28,0.05,0.12),Vector4(0.30,0.76,0.55,0.45),Vector4.ZERO,Vector4.ZERO],
-	"Beach": [Vector4(0.10,0.55,0.06,0.12),Vector4(0.45,0.85,0.6,0.4),Vector4.ZERO,Vector4.ZERO],
-	"Harbor": [Vector4(0.08, 0.44, 0.035, 0.07), Vector4(0.235, 0.43, 0.035, 0.07), Vector4.ZERO, Vector4.ZERO],
-	"Keeper’s Cottage": [Vector4(0.235, 0.37, 0.035, 0.07), Vector4(0.50, 0.15, 0.025, 0.04), Vector4.ZERO, Vector4.ZERO],
-	"Home": [Vector4(0.82, 0.50, 0.10, 0.18), Vector4(0.84, 0.77, 0.25, 0.22), Vector4(0.12, 0.42, 0.22, 0.38), Vector4.ZERO],
-	"Puppy Club": [Vector4(0.055, 0.26, 0.055, 0.10), Vector4(0.262, 0.30, 0.055, 0.10), Vector4(0.18, 0.40, 0.095, 0.18), Vector4(0.20, 0.55, 0.16, 0.15)],
-	"Shop": [Vector4(0.20, 0.24, 0.22, 0.33), Vector4(0.27, 0.57, 0.23, 0.25), Vector4(0.90, 0.61, 0.16, 0.27), Vector4(0.50, 0.84, 0.33, 0.16)],
-	"Vet Clinic": [Vector4(0.875, 0.095, 0.12, 0.13), Vector4(0.57, 0.02, 0.10, 0.10), Vector4(0.76, 0.02, 0.10, 0.10), Vector4(0.72, 0.76, 0.24, 0.30)],
-	"Island": [Vector4(0.23, 0.20, 0.055, 0.075), Vector4(0.54, 0.20, 0.06, 0.08), Vector4(0.28, 0.50, 0.05, 0.07), Vector4(0.80, 0.49, 0.05, 0.07)],
-	"Lighthouse": [Vector4(0.884, 0.13, 0.035, 0.045), Vector4(0.90, 0.27, 0.07, 0.05), Vector4.ZERO, Vector4.ZERO]
+# Each cell marks the sky or window glass in one illustration. Unlisted art stays at daylight.
+const TIME_REGIONS = {
+ "Beach":0, "Beach Arrival":1, "Moment:Beach":1, "Beach Portrait":2,
+ "Puppy Club":3, "Keeper’s Cottage":4, "Moment:Cottage":5, "Fairground":6,
+ "Harbor":7, "Home":8, "Moment:Home":8, "Home Portrait":9, "Island":10,
+ "Island Portrait":11, "Lighthouse":12, "Moment:Lighthouse":13, "Park":14,
+ "Moment:Recall":15, "Shop":16, "Vet Clinic Portrait":17, "Puppy Club Portrait":18,
+ "Keeper’s Cottage Portrait":19, "Lighthouse Room Portrait":20, "Shop Portrait":21,
+ "Vet Clinic":22, "Lighthouse Room":23
 }
 
 func _ready() -> void:
@@ -106,29 +92,15 @@ func _ready() -> void:
 var actor_clock=0.0
 
 func light_actors() -> void:
-	var night=float(material.get_shader_parameter("night_amount"))
-	var sunset=float(material.get_shader_parameter("sunset_amount"))
-	var dawn=float(material.get_shader_parameter("dawn_amount"))
 	var clouds=float(material.get_shader_parameter("cloud_cover"))
 	for actor in get_tree().get_nodes_in_group("island_lighting"):
-		if actor.is_in_group("resident_art"):
-			# Preserve the painted skin and clothing hues, even under warm evening light.
-			var brightness = lerpf(1.0,.86,night)
-			actor.self_modulate = Color(brightness,brightness,brightness,actor.self_modulate.a)
-			continue
+		if actor.is_in_group("resident_art"): continue
 		var scene=actor.get_parent()
 		while scene and not ("location" in scene or "current_place" in scene):
 			scene=scene.get_parent()
 		var place="" if not scene else str(scene.get("location") if "location" in scene else scene.get("current_place"))
-		var warm=place in Art.ROOM_PORTRAITS or place=="Home"
-		var tint=Color("f8dfbf") if warm else Color("b8c5e2")
-		if place=="Harbor" and get_node("/root/Game").life.festivals.Lanterns.claimed==IslandLife.today():
-			tint=Color("f4d7b1")
-		# Carry the sky and room light into the inked fur, clothing and props.
-		var color=Color.WHITE.lerp(Color("cfdeeb"),clouds*(.10 if warm else .40))
-		color=color.lerp(Color("f5d5c4"),dawn*.35)
-		color=color.lerp(Color("f1c49d"),sunset*(.36 if warm else .60))
-		color=color.lerp(tint,night*.86)
+		var sheltered=place in Art.ROOM_PORTRAITS or place=="Home"
+		var color=Color.WHITE.lerp(Color("cfdeeb"),clouds*(.10 if sheltered else .40))
 		color.a=actor.self_modulate.a
 		actor.self_modulate=color
 
@@ -204,12 +176,12 @@ func apply_minute(minute: int, immediate: bool = false) -> void:
 			transition.tween_property(target,"shader_parameter/dawn_amount",dawn,12.0)
 
 func material_for(location: String) -> ShaderMaterial:
-	if not MOTION.has(location) and not LIGHTS.has(location):
+	if not MOTION.has(location) and not TIME_REGIONS.has(location):
 		return material
 	if not location_materials.has(location):
 		var local: ShaderMaterial = material.duplicate()
-		for index in 4:
-			local.set_shader_parameter("lamp_" + str(index), LIGHTS.get(location,[Vector4.ZERO,Vector4.ZERO,Vector4.ZERO,Vector4.ZERO])[index])
+		local.set_shader_parameter("region_index",TIME_REGIONS.get(location,-1))
+		local.set_shader_parameter("time_regions",preload("res://assets/manga/backgrounds/time_regions.png"))
 		local.set_shader_parameter("island_land_mask",location == "Island")
 		local.set_shader_parameter("water_shimmer",0.0)
 		local.set_shader_parameter("indoor",location in WeatherLayer.INDOOR)

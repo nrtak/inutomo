@@ -23,8 +23,17 @@ func run() -> void:
 	lighting.apply_minute(720, true)
 	var home_light = lighting.material_for("Home")
 	var clinic_light = lighting.material_for("Vet Clinic")
-	check(home_light.get_shader_parameter("lamp_0") != clinic_light.get_shader_parameter("lamp_0"), "Building lamps stay anchored to their own artwork")
+	check(home_light.get_shader_parameter("region_index") != clinic_light.get_shader_parameter("region_index"), "The home sky and clinic windows use different artwork masks")
 	check(home_light.get_shader_parameter("exposure") == lighting.material.get_shader_parameter("exposure"), "Indoor lamps share the device clock brightness")
+	var atlas:Image=Image.load_from_file("res://assets/manga/backgrounds/time_regions.png")
+	for scene in lighting.TIME_REGIONS:
+		var index:int=lighting.material_for(scene).get_shader_parameter("region_index")
+		check(index==lighting.TIME_REGIONS[scene],"Matching clock mask for "+scene)
+		var cell=atlas.get_size()/5
+		var region=atlas.get_region(Rect2i(Vector2i(index%5,index/5)*cell,cell))
+		check(region.get_pixel(cell.x/2,cell.y*3/4).r==0.0,"The floor stays in daylight at "+scene)
+	var blank=lighting.material_for("Windowless")
+	check(blank==lighting.material,"Unknown rooms preserve the daytime artwork")
 	lighting.apply_minute(1320)
 	check(lighting.transition != null and lighting.transition.is_running(), "Live changes blend instead of snapping")
 	lighting._notification(NOTIFICATION_APPLICATION_RESUMED)

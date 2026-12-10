@@ -96,9 +96,12 @@ func run():
 	check(game.life.memories.has("fair_pennant") and IslandConnections.favorite_place(game)=="Shop","The pennant and favorite survive a reload")
 	var fair_id=IslandFestivals.featured()
 	game.life.festivals[fair_id]=IslandFestivals.fresh()[fair_id]
+	view.size=Vector2i(720,1558)
+	await settle()
 	main.show_page("Festival:"+fair_id)
 	await settle()
 	check(game.life.festivals[fair_id].origin=="Fairground" and main.back_target()=="Fairground","Fairground gatherings retain their entry point")
+	check(main.back_button.text=="‹ Fairground","The portrait return button names the Fairground on entry")
 	main.show_page("Home")
 	for dimensions in [Vector2i(1152,648),Vector2i(720,1558)]:
 		view.size=dimensions
@@ -154,17 +157,23 @@ func run():
 	await settle()
 	check(game.resting and not main.habitat.puppy.controlled,"Opening a gathering never wakes a resting dog")
 	game.resting=false
+	game.life.delivery.recipient="Nora"
 	main.show_page("Puppy Club")
 	await settle()
 	var club=main.body.get_child(0)
-	check(club.primary_actions.get_child_count()==3 and club.choices.get_child_count()==0 and club.talk_button.is_visible_in_tree(),"The Club uses three main activity cards and a separate Talk action, like Beach")
-	game.life.delivery.recipient="Nora"
-	club.primary_actions.get_child(2).pressed.emit()
+	check(club.primary_actions.get_child_count()==2 and club.talk_button.is_visible_in_tree(),"Club play and conversation are separate from event options")
+	var available={}
+	for button in club.choices.get_children(): available[button.text]=button
+	for title in ["Island Welcome Day","Neighbor festivals","Island stories","Deliver parcel"]:
+		check(available.has(title),"The Club offers "+title+" on arrival")
+	available["Neighbor festivals"].pressed.emit()
 	await settle()
-	check(main.page=="Life:Club Plans" and main.back_target()=="Puppy Club","Club stories and events have a clear grouped screen and Back destination")
-	var plans=main.body.get_child(0)
-	check(plans.mode=="Club Plans" and plans.content.find_children("*","Button",true,false).size()>=4,"Welcome Day, festivals, stories and deliveries remain accessible")
-	plans.open_club_story("mystery")
+	check(main.page=="Life:Events" and main.back_target()=="Puppy Club","Festivals open directly and return to the club")
+	main.go_back()
+	await settle()
+	club=main.body.get_child(0)
+	for button in club.choices.get_children():
+		if button.has_meta("mystery"): button.pressed.emit(); break
 	await settle()
 	check(main.page=="Puppy Club" and game.life.connections.mystery==1 and is_instance_valid(main.resident_overlay),"The grouped story action still starts Nora's missing-star story")
 	main.resident_overlay.find_children("*","Button",true,false)[0].pressed.emit()

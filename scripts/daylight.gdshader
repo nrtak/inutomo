@@ -2,10 +2,8 @@ shader_type canvas_item;
 uniform vec4 tone : source_color = vec4(1.0);
 uniform float exposure : hint_range(0.0, 1.2) = 1.0;
 uniform float coolness : hint_range(0.0, 1.0) = 0.0;
-uniform vec4 lamp_0 = vec4(0.0);
-uniform vec4 lamp_1 = vec4(0.0);
-uniform vec4 lamp_2 = vec4(0.0);
-uniform vec4 lamp_3 = vec4(0.0);
+uniform sampler2D time_regions : hint_default_black, filter_linear, repeat_disable;
+uniform int region_index = -1;
 uniform vec4 water_area = vec4(0.0);
 uniform vec4 foliage_a = vec4(0.0);
 uniform vec4 foliage_b = vec4(0.0);
@@ -30,11 +28,6 @@ float area_mask(vec2 point, vec4 area) {
  if (area.z <= 0.0 || area.w <= 0.0) { return 0.0; }
  vec2 q = (point-area.xy)/area.zw;
  return smoothstep(0.0,0.12,q.x)*smoothstep(0.0,0.12,q.y)*(1.0-smoothstep(0.88,1.0,q.x))*(1.0-smoothstep(0.88,1.0,q.y));
-}
-float lamp_glow(vec2 point, vec4 lamp) {
-	if (lamp.z <= 0.0 || lamp.w <= 0.0) { return 0.0; }
-	float radius = length((point - lamp.xy) / lamp.zw);
-	return exp(-radius * radius * 2.8);
 }
 void vertex() {
 	art_modulate = COLOR;
@@ -83,29 +76,20 @@ void fragment() {
 	luminance=dot(art.rgb,vec3(0.2126,0.7152,0.0722));
 	art.rgb=mix(art.rgb,vec3(luminance)*vec3(0.94,0.99,1.05),cloud_cover*outdoors*0.27);
 	art.rgb*=1.0-smoothstep(0.54,1.0,luminance)*outdoors*wetness*0.06;
-	vec3 night_color = mix(art.rgb, vec3(luminance)*0.85, coolness * 0.38);
-	float local_exposure=indoor ? mix(max(exposure,0.56),exposure,outdoors) : exposure;
-	vec3 lighting = night_color * mix(vec3(1.0), tone.rgb, 0.52) * local_exposure;
-	float open_sky=sky*clamp(sky_color,0.0,1.0)*outdoors;
+	// Use the painted horizon and pane outlines, in the source texture's UV space.
+	float region = 0.0;
+	if (region_index >= 0) {
+		vec2 cell = vec2(float(region_index % 5), float(region_index / 5));
+		vec2 inset = 2.5 / vec2(textureSize(time_regions,0));
+		region = texture(time_regions,(cell+clamp(UV,inset,vec2(1.0)-inset))/5.0).r;
+	}
 	float horizon=clamp(UV.y/max(sky_height,0.01),0.0,1.0);
-	// Sunset changes the painted palette: amber sky, rose clouds, warm brown shadows.
-	vec3 amber_sky=mix(vec3(0.65,0.36,0.36),vec3(0.99,0.69,0.39),horizon);
-	vec3 dusk_art=mix(vec3(0.22,0.14,0.19),vec3(0.96,0.73,0.50),pow(luminance,0.86));
-	dusk_art=mix(art.rgb,dusk_art,0.65);
-	dusk_art=mix(dusk_art,amber_sky*(0.87+0.18*luminance),open_sky*0.94);
-	dusk_art=mix(dusk_art,vec3(dot(dusk_art,vec3(0.2126,0.7152,0.0722))),cloud_cover*0.24);
-	lighting=mix(lighting,dusk_art,sunset_amount*(indoor ? mix(0.45,1.0,outdoors) : 1.0));
-	vec3 dawn_sky=mix(vec3(0.52,0.55,0.72),vec3(1.0,0.77,0.58),horizon);
-	lighting=mix(lighting,dawn_sky*(0.87+0.15*luminance),open_sky*dawn_amount);
-	// Moonlit blues retain linework and value differences without a black veil.
-	vec3 blue_art=mix(vec3(0.065,0.115,0.22),vec3(0.34,0.46,0.66),pow(luminance,0.85));
-	vec3 blue_sky=mix(vec3(0.075,0.135,0.27),vec3(0.20,0.31,0.47),horizon);
-	blue_sky=mix(blue_sky,vec3(0.22,0.29,0.40),cloud_cover*0.32);
-	blue_art=mix(blue_art,blue_sky*(0.88+0.16*luminance),open_sky*0.90);
-	lighting=mix(lighting,blue_art,night_amount*(indoor ? mix(0.58,1.0,outdoors) : 1.0));
-	float warmth = clamp(lamp_glow(UV, lamp_0) + lamp_glow(UV, lamp_1) + lamp_glow(UV, lamp_2) + lamp_glow(UV, lamp_3), 0.0, 1.0);
-	float evening = 1.0 - smoothstep(0.85, 0.98, exposure);
-	vec3 lamplight = art.rgb * vec3(1.0, 0.93, 0.80) + vec3(0.14, 0.075, 0.025);
-	lighting = mix(lighting, lamplight, warmth * evening * 0.90);
-	COLOR = vec4(lighting, art.a) * art_modulate;
+	vec3 lighting=mix(art.rgb,vec3(luminance),coolness*0.38)*mix(vec3(1.0),tone.rgb,0.52)*exposure;
+	vec3 amber=mix(vec3(0.65,0.36,0.36),vec3(0.99,0.69,0.39),horizon);
+	lighting=mix(lighting,amber*(0.72+0.30*luminance),sunset_amount*0.9);
+	vec3 dawn=mix(vec3(0.52,0.55,0.72),vec3(1.0,0.77,0.58),horizon);
+	lighting=mix(lighting,dawn*(0.75+0.28*luminance),dawn_amount);
+	vec3 midnight=mix(vec3(0.075,0.135,0.27),vec3(0.25,0.35,0.52),luminance);
+	lighting=mix(lighting,midnight,night_amount);
+	COLOR = vec4(mix(art.rgb,lighting,region), art.a) * art_modulate;
 }

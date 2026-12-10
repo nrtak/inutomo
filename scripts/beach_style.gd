@@ -32,7 +32,7 @@ static func dog_texture(breed: String, asleep: bool) -> Texture2D:
 	return Art.sitting_pose(false) if breed=="Shiba Inu" and not asleep else Art.dog_pose(breed,asleep)
 
 static func column_width(view: Vector2, safe: Dictionary) -> float:
-	if view.y>view.x: return clampf(floorf((view.x-safe.left-safe.right)*.235),140,172)
+	if view.y>view.x: return 0.0
 	return floorf(clampf((view.x-safe.left-safe.right)*0.34,300,440))
 
 static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
@@ -40,7 +40,7 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 	var width = maxf(1,view.x-left-safe.right-column_width(view,safe)-16)
 	var floor_y = view.y-safe.bottom-view.y*.05
 	if view.y>view.x:
-		floor_y=minf(floor_y,view.y*.79)
+		floor_y=resident_floor("Vet Clinic",view)
 	var source = Art.CLINIC_FRAME_SIZE
 	var height = maxf(1,floor_y-safe.top-208)
 	if view.y>view.x:
@@ -49,9 +49,15 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 	return Rect2(Vector2(left+(width-drawn.x)*.5,floor_y-drawn.y),drawn)
 
 static func resident_floor(place: String, view: Vector2) -> float:
+	if view.y>view.x:
+		var safe=UI.safe_insets(24)
+		return view.y-safe.bottom-dock_height(view)-view.y*(.115 if place=="Puppy Club" else .040)
 	return view.y*(.74 if place=="Puppy Club" else .79)
 
-# Width of the illustrated floor to the left of the activity buttons.
+static func dock_height(view: Vector2) -> float:
+	return minf(view.y*.31,410.0)
+
+# Portrait reserves floor height for the dock. Landscape reserves a side lane.
 static func stage_width(view: Vector2, safe: Dictionary) -> float:
 	return maxf(1,view.x-safe.left-safe.right-column_width(view,safe)-16)
 

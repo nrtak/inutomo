@@ -46,6 +46,22 @@ func run():
 				main.show_page(place)
 				await settle()
 				var hub=main.body.get_child(0)
+				if dimensions.y>dimensions.x:
+					check(hub.bottom_dock and hub.primary_actions.columns==2,"Arrival activities share the bottom grid: "+place)
+					check(hub.beach_scroll.global_position.y>=dimensions.y*.60 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the bottom of the phone: "+place)
+					check(hub.talk_button.get_global_rect().end.y<=hub.dock_panel.global_position.y,"Talk stays outside the activity list: "+place)
+					var captions=[]
+					for button in hub.primary_actions.get_children()+hub.choices.get_children():
+						check(button.text not in captions and button.text!=hub.plans_title(place),"Each option opens directly and appears once: "+place+" "+button.text)
+						captions.append(button.text)
+					var buttons=hub.primary_actions.get_children()+hub.choices.get_children()
+					if not buttons.is_empty():
+						var last:Button=buttons.back()
+						hub.beach_scroll.ensure_control_visible(last)
+						await settle()
+						check(hub.beach_scroll.get_global_rect().grow(1).encloses(last.get_global_rect()),"The last action is reachable by scrolling: "+place)
+						check(not hub.talk_button.get_global_rect().intersects(hub.dock_panel.get_global_rect()),"Conversation stays separate after scrolling: "+place)
+					continue
 				check(hub.primary_actions.get_child_count()<=3 and hub.choices.get_child_count()<=1,"Every arrival keeps at most three main cards and one grouped option: "+place)
 				check(is_instance_valid(hub.talk_button) and hub.talk_button.is_visible_in_tree(),"Every destination has a separate Talk action: "+place)
 				check(hub.beach_scroll.get_global_rect().grow(1).encloses(hub.talk_button.get_global_rect()),"All Talk buttons remain reachable without scrolling: "+place+str(dimensions))
@@ -103,7 +119,7 @@ func run():
 			main.show_page("Vet Clinic")
 			await settle()
 			var clinic=main.body.get_child(0)
-			check(clinic.beach_scroll.get_global_rect().grow(1).encloses(clinic.talk_button.get_global_rect()),"Illness details keep the vet's Talk action reachable: "+condition+str(dimensions)+str(clinic.beach_scroll.get_global_rect())+str(clinic.talk_button.get_global_rect()))
+			check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(clinic.talk_button.get_global_rect()),"Illness details keep the vet's Talk action reachable: "+condition+str(dimensions)+str(clinic.beach_scroll.get_global_rect())+str(clinic.talk_button.get_global_rect()))
 	game.health=PuppyHealth.fresh()
 	game.life=IslandLife.fresh()
 	main.show_page("Shop")

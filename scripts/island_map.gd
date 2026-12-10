@@ -458,15 +458,9 @@ static func route_between(origin: String, destination: String, links: Array=PATH
   route.push_front(previous[route[0]])
  return route
 
-var last_sign_light = -1.0
 var last_sign_font = -1
 
 func _process(delta: float) -> void:
- var blue=float(Daylight.material.get_shader_parameter("night_amount"))
- if not is_equal_approx(last_sign_light,blue):
-  last_sign_light=blue
-  var tint=Color.WHITE.lerp(Color("a9b7d0"),blue*.7)
-  for sign in signs.values(): sign.modulate=tint
  if not travelling or Game.paused_at > 0:
   return
  travel_clock += delta

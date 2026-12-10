@@ -64,27 +64,42 @@ func _ready() -> void:
    bubble.position=Vector2(clampf(station.position.x,edges.left,maxf(edges.left,station.end.x-width)),maxf(edges.top+82,station.position.y-bubble.size.y-10))
    tail.rotation=0
    tail.position=Vector2(width*.30,bubble.size.y-2)
+   if size.y>size.x:
+    bubble.position=Vector2(size.x-edges.right-width,maxf(edges.top+88,station.position.y))
+    tail.rotation=PI*.5
+    tail.position=Vector2(2,minf(bubble.size.y-40,52))
    return
   if size.y>size.x or scene_style=="Puppy Club":
    var art_size=portrait.texture.get_size()
    var scene_width=BeachStyle.stage_width(size,edges)
    var top=edges.top+88
    var width=minf(330,scene_width)
-   bubble.custom_minimum_size.x=width
-   bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+   if scene_style=="Puppy Club":
+    bubble.custom_minimum_size.x=width
+    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
    var floor_y=BeachStyle.resident_floor(scene_style,size)
-   var available=maxf(1,floor_y-top-bubble.size.y-18)
-   # A kneeling resident's head should be comparable to a standing neighbor's.
+   var beside=size.y>size.x and scene_style!="Puppy Club"
+   var available=maxf(1,floor_y-top if beside else floor_y-top-bubble.size.y-18)
+   # Standing residents can use the full scene height with speech beside their face.
    var pose_height=BeachStyle.standing_height(size,edges)*{"Owen":.78,"Ben":.70}.get(character_name,1.0)
    if character_name in ["Owen","Ben"]: pose_height=minf(pose_height,size.y*(.335 if character_name=="Owen" else .36))
-   var resident_width=scene_width*(.58 if character_name=="Owen" else BeachStyle.RESIDENT_WIDTH_SHARE)
+   var resident_width=scene_width*(.56 if beside else BeachStyle.RESIDENT_WIDTH_SHARE)
    portrait.size=art_size*minf(resident_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
-   if scene_style=="Puppy Club":
-    portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
-   bubble.position=Vector2(edges.left,portrait.position.y-bubble.size.y-14)
    tail.rotation=0
-   tail.position=Vector2(clampf(portrait.position.x-edges.left+portrait.size.x*.55,24,width-38),bubble.size.y-2)
+   if beside:
+    var left=portrait.get_rect().end.x+12
+    width=minf(330,size.x-edges.right-left)
+    bubble.custom_minimum_size.x=width
+    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+    bubble.position=Vector2(left,maxf(top,portrait.position.y-bubble.size.y*.32))
+    tail.rotation=PI*.5
+    tail.position=Vector2(2,minf(bubble.size.y-40,52))
+   else:
+    if scene_style=="Puppy Club":
+     portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
+    bubble.position=Vector2(edges.left,portrait.position.y-bubble.size.y-14)
+    tail.position=Vector2(clampf(portrait.position.x-edges.left+portrait.size.x*.55,24,width-38),bubble.size.y-2)
    return
   tail.rotation=0
   # Keep the line length comfortable inside the wider paper margins.

@@ -61,6 +61,7 @@ const GRIPS = [Vector2(327,191),Vector2(667,129),Vector2(1025,110),Vector2(1396,
 	Vector2(288,566),Vector2(634,598),Vector2(985,645),Vector2(1395,556),
 	Vector2(336,862),Vector2(698,862),Vector2(1064,862),Vector2(1428,862)]
 var upper_lip: Sprite2D
+var shop_grip = false
 var arrival_frame = -1
 var offers_fetch = false
 var arrival_offset = 0.0
@@ -718,7 +719,7 @@ func _animate(delta: float) -> void:
 	if dressed_walk != outfit_equipped():
 		prepare_walk_frames()
 	if location_portrait and arrival_frame>=0 and not Game.resting and not Game.reduce_motion and Game.breed=="Shiba Inu":
-		sprite.flip_h=false
+		sprite.flip_h=shop_grip
 		show_contact_frame(arrival_frame,pose_height())
 		sprite.position.x=arrival_offset/maxf(.01,scale.x)
 		return
@@ -1167,7 +1168,7 @@ func contact_point(frame: int, sheet_point: Vector2) -> Vector2:
 
 func update_upper_lip() -> void:
 	var playing=action_item.visible and action_item_kind=="Play" and action_item.texture==Goods.picture("Toy")
-	upper_lip.visible=is_contact_pose() and contact_frame>=6 and (returning_ball or fetch_mouth_down or carrying_toy or playing)
+	upper_lip.visible=is_contact_pose() and contact_frame>=6 and (returning_ball or fetch_mouth_down or carrying_toy or playing or shop_grip)
 	if not upper_lip.visible: return
 	# Layer the upper lip over the ball, in the same pose and outfit as the body.
 	var bite: Vector2=GRIPS[contact_frame]

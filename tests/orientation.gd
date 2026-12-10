@@ -126,7 +126,7 @@ func run():
 				dog._process(0)
 				var bounds=dog.sprite.get_global_transform()*dog.sprite.get_rect()
 				check(bounds.size.x>100 and bounds.size.y>100,"Location dog remains visible in portrait")
-				check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(bounds),"Location dog fits the portrait stage")
+				check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(bounds),"Location dog fits the portrait stage: "+page+" "+str(dimensions)+" "+str(bounds))
 				var greeting=main.world_host.get_node_or_null("LocationGreeting")
 				if greeting:
 					var speaker=greeting.get_child(0)
@@ -145,7 +145,10 @@ func run():
 						if page in ["Harbor","Park"]:
 							check(speaker.size.y<=dimensions.y*({"Harbor":.335,"Park":.36}[page])+1,"Crouching residents keep a seated figure's scale")
 						check(absf(speaker.get_rect().end.y-BeachStyle.resident_floor(page,dimensions))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
-						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
+						if page=="Puppy Club":
+							check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),"Nora greets above the group")
+						else:
+							check(is_equal_approx(bubble.position.x-speaker.get_rect().end.x,12.0) and not bubble.get_rect().intersects(speaker.get_rect()),page+" speech sits beside the resident")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
 						check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")

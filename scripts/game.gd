@@ -236,6 +236,8 @@ func buy_item(kind: String) -> String:
 		return "A few more coins first. Finish a Walk or Fetch to earn some."
 	coins -= PRICES[kind]
 	items[kind] = items.get(kind, 0) + 1
+	if Goods.ITEMS[kind].category=="Toys":
+		life.shop_toy=kind
 	get_node("/root/Sound").feedback("purchase")
 	remember("Picked up " + Goods.ITEMS[kind].name.to_lower() + (" at Leah's clinic." if Goods.ITEMS[kind].get("vet_only", false) else " at June's shop."))
 	changed.emit()

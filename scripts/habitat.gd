@@ -50,11 +50,15 @@ func _ready() -> void:
 	background = TextureRect.new()
 	if location=="Beach" and location_presentation: beach_scene_name="Beach Arrival"
 	var portrait = size.y>size.x
+	var portrait_room=portrait and not cinematic and (location=="Home" or location in Art.ROOM_PORTRAITS and (location_presentation or indoor_page))
 	if not beach_scene_name.is_empty():
 		background.texture = BeachStyle.PORTRAIT_BACKGROUND if portrait else BeachStyle.BACKGROUND
 	else:
-		background.texture = Art.background(location,portrait and not cinematic and (location=="Home" or location_presentation or indoor_page))
-	Daylight.apply_to(background, "Beach Arrival" if not beach_scene_name.is_empty() else location)
+		background.texture = Art.background(location,portrait_room)
+	var backdrop_name = location
+	if not beach_scene_name.is_empty(): backdrop_name="Beach Portrait" if portrait else "Beach Arrival"
+	elif portrait_room: backdrop_name=location+" Portrait"
+	Daylight.apply_to(background,backdrop_name)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -68,7 +72,7 @@ func _ready() -> void:
 	if location in Art.ROOM_PORTRAITS and (location_presentation or indoor_page):
 		preload("res://scripts/room_keepsake.gd").mount(background,location,scene_page==location)
 	var ambience = AmbientLife.new()
-	ambience.location = "Beach Arrival" if location == "Beach" and location_presentation else location
+	ambience.location = backdrop_name
 	background.add_child(ambience)
 	if location == "Home":
 		add_home_decor()
@@ -252,7 +256,7 @@ func _resize_world() -> void:
 					var safe=UI.safe_insets(24)
 					var stage=BeachStyle.stage_width(size,safe)
 					var club=location=="Puppy Club"
-					puppy.position=Vector2(safe.left+stage*(.57 if club else .79),size.y*(.937 if club else .822))
+					puppy.position=Vector2(safe.left+stage*(.57 if club else .758),BeachStyle.resident_floor(location,size)+size.y*(.093 if club else .022))
 					puppy.screen_width_limit=stage*(.42 if club else .445)
 					puppy.portrait_height=BeachStyle.dog_height_beside_adult(BeachStyle.standing_height(size,safe),Game.growth_fraction())
 					puppy.portrait_width=puppy.portrait_height*puppy.widest_travel_ratio
