@@ -148,11 +148,13 @@ func run():
  main.show_page("Home")
  var puppy = main.habitat.puppy
  check(puppy.begin_toy_visit(), "A dog can approach its placed toy")
+ var carried = false
  for frame in 2400:
   puppy._process(1.0/60)
+  carried = carried or puppy.carrying_toy
   if puppy.pending_decor_action == "":
    break
- check(puppy.pending_decor_action == "" and not puppy.carrying_toy and puppy.reaction_kind == "Play", "Toy sharing completes its safe return")
+ check(carried and puppy.pending_decor_action == "" and not puppy.carrying_toy and puppy.expression_kind == "Greet", "The dog delivers the toy and greets the player")
  puppy.react_to_care("Stay")
  check(puppy.reaction_kind == "Stay", "Stay has its own command reaction")
  puppy.reaction_time = 0
