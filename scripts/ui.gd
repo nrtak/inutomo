@@ -119,9 +119,33 @@ static func column(gap: int = 12) -> VBoxContainer:
 	v.add_theme_constant_override("separation", gap)
 	return v
 
+class ConversationPanel extends PanelContainer:
+	var actor: Control
+	var tail: Polygon2D
+	var scroll: ScrollContainer
+	var content: VBoxContainer
+
+	func arrange() -> void:
+		var parent := get_parent() as Control
+		if not is_inside_tree() or not parent or parent.is_queued_for_deletion(): return
+		var safe = UI.safe_insets(24)
+		var width = minf(570,parent.size.x-safe.left-safe.right)
+		var top = safe.top+78
+		var x = safe.left
+		var head = Vector2(x+width*.5,parent.size.y*.53)
+		if is_instance_valid(actor):
+			var bounds = actor.get_global_rect()
+			head = parent.get_global_transform().affine_inverse()*(bounds.position+Vector2(bounds.size.x*.5,0))
+			x = clampf(head.x-width*.35,safe.left,maxf(safe.left,parent.size.x-safe.right-width))
+		var max_body = maxf(82,minf(parent.size.y*.38,head.y-top-110))
+		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,max_body)
+		size = Vector2(width,get_combined_minimum_size().y)
+		position = Vector2(x,maxf(top,head.y-size.y-12) if is_instance_valid(actor) else top)
+		tail.position = Vector2(clampf(head.x-x,20,width-20),size.y)
+
 # Keep dialogue on the current floor. An off-screen speaker is identified in the header.
 static func conversation_body(parent: Control, character_name: String, close_button: Button = null, actor: Control = null) -> VBoxContainer:
-	var panel = card()
+	var panel = ConversationPanel.new()
 	panel.name = "ConversationText"
 	var paper = speech_style(Color("fffdf6"), 32)
 	panel.add_theme_stylebox_override("panel",paper)
@@ -153,31 +177,15 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	var content = column(6)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
-	var arrange = func():
-		var safe = safe_insets(24)
-		var width = minf(570,parent.size.x-safe.left-safe.right)
-		var top = safe.top+78
-		var x = safe.left
-		var head = Vector2(x+width*.5,parent.size.y*.53)
-		if is_instance_valid(actor):
-			var bounds = actor.get_global_rect()
-			head = parent.get_global_transform().affine_inverse()*(bounds.position+Vector2(bounds.size.x*.5,0))
-			x = clampf(head.x-width*.35,safe.left,maxf(safe.left,parent.size.x-safe.right-width))
-		var max_body = maxf(82,minf(parent.size.y*.38,head.y-top-110))
-		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,max_body)
-		panel.size = Vector2(width,panel.get_combined_minimum_size().y)
-		panel.position = Vector2(x,maxf(top,head.y-panel.size.y-12) if is_instance_valid(actor) else top)
-		tail.position = Vector2(clampf(head.x-x,20,width-20),panel.size.y)
-	parent.resized.connect(arrange)
-	if is_instance_valid(actor):
-		actor.item_rect_changed.connect(arrange,CONNECT_DEFERRED)
-		panel.tree_exiting.connect(func():
-			if is_instance_valid(actor) and actor.item_rect_changed.is_connected(arrange):
-				actor.item_rect_changed.disconnect(arrange)
-		,CONNECT_ONE_SHOT)
-	content.minimum_size_changed.connect(func(): arrange.call_deferred())
-	panel.resized.connect(func(): arrange.call_deferred())
-	arrange.call_deferred()
+	panel.actor = actor
+	panel.tail = tail
+	panel.scroll = scroll
+	panel.content = content
+	parent.resized.connect(panel.arrange,CONNECT_DEFERRED)
+	if is_instance_valid(actor): actor.item_rect_changed.connect(panel.arrange,CONNECT_DEFERRED)
+	content.minimum_size_changed.connect(panel.arrange,CONNECT_DEFERRED)
+	panel.resized.connect(panel.arrange,CONNECT_DEFERRED)
+	panel.arrange.call_deferred()
 	return content
 
 static func layer_clinic_tool(station: TextureRect) -> void:
