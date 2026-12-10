@@ -96,6 +96,10 @@ func run():
 		view.size=dimensions
 		await settle()
 		var basket=main.world_host.get_node("LocationGreeting/ReturnedBasket")
+		if dimensions.y>dimensions.x:
+			var dog=main.habitat.puppy.sprite
+			var dog_rect=dog.get_global_transform()*dog.get_rect()
+			check(basket.get_global_rect().end.y<dog_rect.position.y,"The returned basket stays up on the shop shelf above the dog")
 		var tap=InputEventMouseButton.new()
 		tap.button_index=MOUSE_BUTTON_LEFT
 		tap.position=basket.get_global_rect().get_center()
@@ -129,7 +133,7 @@ func run():
 	invitation._process(6.1)
 	var visitor=invitation.door_guest
 	check(is_instance_valid(visitor) and visitor.visible and game.life.surprises.buddy=="Momo" and not invitation.visible,"A first returning visitor appears in the scene without an invitation panel")
-	check(is_instance_valid(main.habitat.playmate) and not main.habitat.playmate.visible and not main.habitat.playmate_name.visible and not main.habitat.playmate_shadow.visible,"Momo already visiting after the picnic appears only once at the door")
+	check(is_instance_valid(main.habitat.playmate) and not main.habitat.playmate.visible and not main.habitat.playmate_name.visible,"Momo already visiting after the picnic appears only once at the door")
 	main.open_navigation()
 	invitation._process(0)
 	check(not visitor.visible and main.habitat.playmate.visible,"Leaving the doorway interaction restores the usual Home playmate")
@@ -262,7 +266,7 @@ func run():
 		check(basket_view.recovered_item.visible and basket_view.recovered_item.size.x>=140,"The basket remains recognizable after resuming")
 		basket_view.choices.get_child(0).pressed.emit()
 		await settle()
-		var portrait=main.resident_overlay.get_node("ConversationCharacter").get_child(0)
+		var portrait=main.world_host.get_node("LocationGreeting").get_child(0)
 		check(portrait.texture==Art.june_with_basket(),"June holds the basket in her kneeling handoff pose")
 		var close=main.resident_overlay.find_children("*","Button",true,false)[0]
 		check(close.text=="Back to "+origin,"June's farewell names the next place")

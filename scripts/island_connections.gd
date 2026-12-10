@@ -19,11 +19,46 @@ const MYSTERY = [
 	{"place":"Puppy Club", "person":"Nora", "title":"A place above the door", "button":"Bring the star home", "hint":"That's our welcome star! You and your dog followed every little clue. Let's put it back where everyone can see it.", "icon":"heart", "spot":-1},
 ]
 
+const FAVORITE_LINES={
+	"Beach":"I thought I’d see you two by the water today.",
+	"Shop":"I know those paws. Back to browse with me, %s?",
+	"Park":"Straight to our throwing spot again, %s?",
+	"Puppy Club":"Your friends saved your usual place on the rug, %s.",
+	"Vet Clinic":"Right to your usual spot by the table, %s. I’m glad to see you.",
+	"Harbor":"You two always find your way back to my pier.",
+	"Lighthouse":"Here for another look at the boats, %s?",
+	"Keeper’s Cottage":"You remembered the way to my door, %s."
+}
+const OUTING_WINDOW=8
+
+static func record_outing(game: Node, place: String) -> void:
+	if place not in FAVORITE_LINES: return
+	var outings: Array=game.life.connections.outings
+	outings.append(place)
+	if outings.size()>OUTING_WINDOW: outings.pop_front()
+
+static func favorite_place(game: Node) -> String:
+	var counts={}
+	for place in game.life.connections.get("outings",[]):
+		counts[place]=counts.get(place,0)+1
+	var favorite=""
+	var highest=2
+	for place in counts:
+		if counts[place]>highest:
+			highest=counts[place]
+			favorite=place
+		elif counts[place]==highest: favorite=""
+	return favorite
+
 static func fresh() -> Dictionary:
-	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "mystery_origin":"Home", "memory_breed":"", "memory_name":"", "arrivals":{}, "recent_greetings":{}}
+	return {"shared":0, "offer_day":"", "offers":0, "invitation":"", "recall_day":"", "last_recall":"", "joined":0, "mystery":0, "mystery_origin":"Home", "memory_breed":"", "memory_name":"", "arrivals":{}, "outings":[], "recent_greetings":{}}
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
+	var outings=data.get("outings",[])
+	if not outings is Array or outings.size()>OUTING_WINDOW: return false
+	for place in outings:
+		if not place is String or place not in FAVORITE_LINES: return false
 	var recent = data.get("recent_greetings",{})
 	if not recent is Dictionary: return false
 	for person in recent:

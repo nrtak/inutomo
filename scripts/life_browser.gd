@@ -577,7 +577,11 @@ func open_club_story(kind: String) -> void:
 func events() -> void:
 	IslandLife.refresh_day(Game)
 	content.add_child(UI.label("Island gatherings",30,UI.TEAL))
-	content.add_child(UI.label("Earn 15 coins per gathering. You can stop and come back.",22))
+	if IslandFestivals.fairground_open(Game):
+		tile("Visit the Fairground",preload("res://assets/manga/ui/club.svg"),host.request_page.bind("Fairground"),Color("fff0bd"))
+	else:
+		var remaining=2-IslandFestivals.gatherings_shared(Game)
+		content.add_child(UI.label("Join two different gatherings to open the Fairground." if remaining==2 else "One more different gathering opens the Fairground!",22))
 	var featured=IslandFestivals.featured()
 	var order=IslandFestivals.EVENTS.keys()
 	order.erase(featured)

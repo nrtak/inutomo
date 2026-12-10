@@ -37,7 +37,11 @@ func run():
 				game.life.welcome_day.started=true
 				game.life.delivery.recipient="Ben"
 				game.life.connections.mystery=1
+			if advanced:
+				game.life.festivals.Picnic.visits=1
+				game.life.festivals.Run.visits=1
 			for place in main.LOCATION_PAGES:
+				if place=="Fairground" and not advanced: continue
 				if place=="Lighthouse Room" and not advanced: continue
 				main.show_page(place)
 				await settle()
@@ -160,7 +164,37 @@ func run():
 		check(breed==IslandAdventure.BUDDIES[str(visitor.name)].breed and breed!=game.breed,"Club friends keep their own breeds")
 		var friend_rect=visitor.get_global_transform()*visitor.get_rect()
 		check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(friend_rect),"Both friends fit the club floor")
-		check(friend_rect.size.y>=room.puppy.pose_height()*.63,"Club playmates share the player's scale even when bowing")
+		check(friend_rect.size.y>=room.puppy.pose_height()*.63,"%s stays proportional while greeting: %.1f vs player %.1f" % [visitor.name,friend_rect.size.y,room.puppy.pose_height()])
+	# Sample the actual club presentation through a lap, including both air and ground contact.
+	game.set_process(true)
+	game.resting=false
+	game.needs.Energy=90
+	visitors.set_process(false)
+	visitors.clock=0
+	var frames_seen=[{},{}]
+	var airborne=[false,false]
+	var depths=[{},{}]
+	var shiba_joined=false
+	for tick in 200:
+		visitors._process(.05)
+		shiba_joined=shiba_joined or room.puppy.expression_kind=="Club hop"
+		for i in visitors.dogs.size():
+			var buddy=visitors.dogs[i]
+			depths[i][buddy.z_index]=true
+			if buddy.region_enabled: frames_seen[i][buddy.region_rect]=true
+			if buddy.get_rect().end.y*buddy.scale.y < -4: airborne[i]=true
+			var box=buddy.get_global_transform()*buddy.get_rect()
+			check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(box),"Club lap stays on screen")
+	for i in visitors.dogs.size():
+		check(frames_seen[i].size()>=4 and airborne[i] and depths[i].size()==2,"Each club friend strides, jumps and passes on both sides of Nora")
+	check(shiba_joined,"The visiting dog takes a turn between dashes")
+	game.set_reduce_motion(true,false)
+	visitors._process(.1)
+	var calm=visitors.dogs[0].position
+	visitors._process(3.0)
+	check(visitors.dogs[0].position==calm and not visitors.dogs[0].region_enabled,"Reduce Motion holds a grounded club pose")
+	game.set_reduce_motion(false,false)
+	game.set_process(false)
 	game.items.Toy=1
 	game.life.toy="Toy"
 	game.needs.Energy=90

@@ -26,6 +26,8 @@ var rolling = false
 var halfway_roll = false
 var outing_variant = 0
 var sweet_zone: ColorRect
+var return_spot: Vector2=WalkArea.SPAWNS.Park
+var trainer: Sprite2D
 var companion: Sprite2D
 var companion_name = ""
 var companion_stride = 0.0
@@ -53,6 +55,34 @@ func _ready() -> void:
 	elif outing_variant==2:
 		var buddy=IslandAdventure.companion(Game)
 		if int(Game.life.adventure.buddies.get(buddy,{}).get("visits",0))>0: companion_name=buddy
+	if return_place=="Park" and companion_name.is_empty():
+		var toward_player=Vector2(295,32) if habitat.size.y>habitat.size.x else Vector2(106,0)
+		return_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),WalkArea.SPAWNS.Park+toward_player)
+		habitat.puppy.position=return_spot
+		habitat.puppy.target=return_spot
+		trainer=Sprite2D.new()
+		trainer.name="BenAtReturn"
+		trainer.texture=Art.floor_work_frames("Ben")[0]
+		trainer.material=UI.art_cutout()
+		trainer.add_to_group("island_lighting")
+		var ink=trainer.texture.get_size()
+		trainer.offset=Vector2(0,-ink.y*.5)
+		var place_trainer=func():
+			var portrait=habitat.size.y>habitat.size.x
+			if portrait:
+				# Use the same floor at handoff. Leave room for the ball and Ben's outstretched hand.
+				var camera_scale=habitat.size.x/1280.0
+				var dog_height=habitat.puppy.travel_height()
+				var height=minf(dog_height/lerpf(.50,.56,Game.growth_fraction()),habitat.size.y*.48/camera_scale)
+				trainer.scale=Vector2.ONE*minf(height/ink.y,850.0/ink.x)
+				trainer.position=Vector2(28+ink.x*trainer.scale.x*.5,return_spot.y-55)
+			else:
+				trainer.scale=Vector2.ONE*minf(310.0/ink.y,245.0/ink.x)
+				trainer.position=WalkArea.SPAWNS.Park+Vector2(-260,-38)
+		habitat.resized.connect(place_trainer)
+		place_trainer.call()
+		habitat.world.add_child(trainer)
+		habitat.world.move_child(trainer,habitat.puppy.get_index())
 	if not companion_name.is_empty():
 		companion=Sprite2D.new()
 		companion.texture=Art.dog_pose(IslandAdventure.BUDDIES[companion_name].breed)
@@ -117,7 +147,7 @@ func _process(delta: float) -> void:
 			habitat.ball.rotation = 0 if Game.reduce_motion else flight*TAU
 			if arrived and flight>=1:
 				dog.sprite.flip_h = landing.x<dog.position.x
-				dog.pickup_frame=5
+				dog.pickup_frame=4
 				dog.fetch_mouth_down = true
 				leg = "pickup"
 				leg_clock = 0
@@ -128,10 +158,16 @@ func _process(delta: float) -> void:
 					status.text="Lovely catch! Coming back to you."
 				else: Sound.play_effect("play",-27)
 		"pickup":
-			dog.pickup_frame=5 if leg_clock<0.10 else (6 if leg_clock<0.30 else 7)
-			var grip = float(leg_clock>=0.24) if Game.reduce_motion else smoothstep(0.12,0.36,leg_clock)
-			habitat.ball.position = landing.lerp(dog.fetch_muzzle(),grip)
-			if leg_clock>=0.4: start_run(WalkArea.SPAWNS.Park,true)
+			dog.pickup_frame=4 if leg_clock<.25 else (5 if leg_clock<.44 else (6 if leg_clock<.72 else 7))
+			if Game.breed=="Shiba Inu":
+				dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
+				var bite=dog.contact_point(6,PuppyActor.GRIPS[6])
+				var roll=smoothstep(0,.25,leg_clock)
+				habitat.ball.position=landing.lerp(bite,roll) if leg_clock<.44 else dog.fetch_muzzle()
+				habitat.ball.rotation=0 if Game.reduce_motion else roll*PI
+			else:
+				habitat.ball.position=landing.lerp(dog.fetch_muzzle(),smoothstep(.25,.60,leg_clock))
+			if leg_clock>=.88: start_run(return_spot,true)
 		"return":
 			habitat.ball.position = dog.fetch_muzzle()
 			if arrived:
@@ -141,13 +177,17 @@ func _process(delta: float) -> void:
 				dog.fetch_mouth_down = true
 				leg = "drop" if halfway_roll else "handoff"
 				leg_clock = 0
-				drop_spot = WalkArea.SPAWNS.Park if halfway_roll else dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
+				drop_spot = return_spot if halfway_roll else dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
 				if leg=="handoff":
+					if is_instance_valid(trainer):
+						dog.sprite.flip_h=true
+						drop_spot=trainer.position+Vector2(trainer.texture.get_width()*trainer.scale.x*.31,6)
 					dog.pickup_frame=7
 					status.text=Game.puppy_name+" is holding the ball for you."
+					if is_instance_valid(trainer): status.text="Ben holds out a hand. Tap to drop the ball by his shoes."
 					throw_button.disabled=false
-					UI.button_caption(throw_button,"Take the ball")
-					throw_button.tooltip_text="Take the ball"
+					UI.button_caption(throw_button,"Drop the ball" if is_instance_valid(trainer) else "Take the ball")
+					throw_button.tooltip_text=throw_button.text
 		"handoff":
 			habitat.ball.position=dog.fetch_muzzle()
 		"drop":
@@ -177,7 +217,9 @@ func target_center() -> float:
 func update_companion(delta: float) -> void:
 	if not is_instance_valid(companion): return
 	var breed: String=IslandAdventure.BUDDIES[companion_name].breed
-	var offset=Vector2(180 if habitat.puppy.motion_velocity.x<0 else -180,-65)
+	var companion_height=habitat.puppy.pose_height()*.74
+	var spacing=clampf(companion_height*.9,150,340)
+	var offset=Vector2(spacing if habitat.puppy.motion_velocity.x<0 else -spacing,-companion_height*.42)
 	var obstacles=habitat.puppy.active_barriers()
 	var goal=WalkArea.destination(habitat.puppy.walk_area,obstacles,habitat.puppy.position+offset)
 	if companion_goal.distance_to(goal)>12 or companion_route.is_empty():
@@ -205,12 +247,12 @@ func update_companion(delta: float) -> void:
 		companion.region_enabled=true
 		companion.region_rect=Rect2(box[0],box[1],box[2],box[3])
 		companion.offset=Vector2((box[2]*.5-data.anchors[frame])*(-1 if companion.flip_h else 1),-box[3]*.5)
-		companion.scale=Vector2.ONE*(150.0/data.height)
+		companion.scale=Vector2.ONE*(companion_height/data.height)
 	else:
 		companion.texture=Art.dog_pose(breed)
 		companion.region_enabled=false
 		companion.offset=Vector2(0,-companion.texture.get_height()*.5)
-		companion.scale=Vector2.ONE*(150.0/companion.texture.get_height())
+		companion.scale=Vector2.ONE*(companion_height/companion.texture.get_height())
 
 func start_run(finish: Vector2, returning: bool = false) -> void:
 	halfway_roll=returning and not rolling and outing_variant==2 and rounds==1
@@ -260,12 +302,15 @@ func _throw() -> void:
 	progress.text = "Bringing back throw %d of 3" % rounds
 	status.text = Game.personalize("Great throw! Go, Mochi!" if good else "A little wobbly, but Mochi is on it!")
 	if rolling: status.text=Game.personalize("Mochi chases your roll!")
-	launch = habitat.ball.position if habitat.ball.visible else habitat.puppy.position+Vector2(0,-85)
+	launch = habitat.ball.position if habitat.ball.visible else habitat.world.to_local(habitat.get_global_transform()*(habitat.size*Vector2(.16,.80)))
 	habitat.size_fetch_ball()
 	habitat.ball.visible = true
 	var pattern = posmod(int(Game.active_outing.get("variant",0))+rounds,3)
-	landing = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(620+bar.value*1.4,[520.0,610.0,550.0][pattern]))
+	landing = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+120+bar.value*1.4,[520.0,610.0,550.0][pattern]))
 	pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.pose_height()*0.35,0))
+	if Game.breed=="Shiba Inu":
+		var paw_offset=PuppyActor.contact_offset(4,PuppyActor.PAW_TIP)
+		landing=pickup_spot+paw_offset*habitat.puppy.travel_height()/PuppyActor.CONTACT_GROUND_HEIGHT
 	habitat.ball.position = landing if Game.reduce_motion else launch
 	start_run(pickup_spot)
 
@@ -278,8 +323,11 @@ func finish_throw() -> void:
 	habitat.puppy.fetch_running = false
 	habitat.puppy.fetch_mouth_down = false
 	habitat.puppy.returning_ball = false
-	habitat.puppy.target = WalkArea.SPAWNS.Park
+	habitat.puppy.target = return_spot
 	busy = false
+	if is_instance_valid(trainer):
+		habitat.puppy.attention_time=0
+		habitat.puppy.begin_expression("Watch Ben",1.2)
 	throw_button.disabled = false
 	if rounds >= 3:
 		finish_fetch()

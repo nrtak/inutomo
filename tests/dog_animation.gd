@@ -78,7 +78,7 @@ func check_quiet_shiba(game) -> void:
 	check(dog.sprite.region_rect!=down and dog.position==origin and dog.sprite.position==Vector2.ZERO,"The resting yawn changes the face at the same ground point")
 	dog.react_to_care("Play")
 	dog._process(1.0)
-	check(dog.quiet_remaining==0 and dog.sprite.region_rect==dog.QUIET_FRAMES[2] and dog.sprite.position.y==0,"Play interrupts lying down and rises on planted hind paws")
+	check(dog.quiet_remaining==0 and dog.contact_frame==6 and dog.upper_lip.visible and dog.action_item.position.distance_to(dog.transform.affine_inverse()*dog.fetch_muzzle())<1,"Play interrupts lying down and grips the ball at the lip")
 	dog.home_interactions=true
 	dog.react_to_care("Care")
 	dog._process(.12)
@@ -106,6 +106,19 @@ func check_quiet_shiba(game) -> void:
 		dog.set_walk_pose()
 		steps[dog.sprite.region_rect.position.x]=true
 	check(steps.size()==4 and dog.sprite.texture==dog.meal_steps,"The final approach advances through four frames by ground distance")
+	var bowl=dog.bowl_bounds()
+	var walking_scale=dog.sprite.scale
+	for side in [-1,1]:
+		dog.feeding_spot=bowl.get_center()+Vector2(side*180,0)
+		dog.position=dog.meal_approach()
+		dog.reaction_duration=3.2
+		dog.reaction_time=2.1
+		dog.show_meal_reaction()
+		var lip=dog.position+Vector2(-side*121,-71)*dog.sprite.scale
+		check(dog.sprite.scale.is_equal_approx(walking_scale) and dog.sprite.flip_h==(side==1),"Approaching and eating share the same scale on either side")
+		check(absf(lip.x-bowl.get_center().x)<bowl.size.x*.5 and absf(lip.y-(bowl.get_center().y-bowl.size.y*.57))<1,"The lowered mouth reaches the food on either side")
+	dog.feeding_spot=Vector2(INF,INF)
+	dog.reaction_time=0
 	dog.pending_decor_action=""
 	dog.home_interactions=false
 	var offered: Array=[]
@@ -189,17 +202,27 @@ func run():
 		game.items.CoralBandana = 0
 		dog.react_to_care("Feed")
 		dog._process(0.15)
-		check(dog.reaction_kind=="Feed" and dog.sprite.position==Vector2.ZERO and dog.sprite.texture==MomentArt.dog(breed,"Greet"),breed+" perks up with paws on the floor")
-		var anticipation = dog.sprite.texture
-		dog._process(0.8)
-		check(dog.sprite.texture!=anticipation and dog.sprite.texture==MomentArt.dog(breed,"Sniff"),breed+" lowers its head to eat")
-		check(dog.visible_size.y*dog.base_scale<=dog.awake_height(),"Head-down eating never enlarges the dog")
-		for elapsed in [1.175,1.7,2.225,2.95]:
-			dog.reaction_time=dog.reaction_duration-elapsed
-			dog.show_meal_reaction()
-			if elapsed==2.95: check(dog.sprite.texture==MomentArt.dog(breed,"Tilt"),"The dog looks back up after eating")
-			elif elapsed==1.7: check(is_equal_approx(dog.sprite.scale.y,dog.base_scale),"The dog lifts its muzzle between bites")
-			else: check(dog.sprite.scale.y<dog.base_scale*.97 and dog.sprite.position.y==0,"Each bite dips toward the bowl with grounded paws")
+		if breed=="Shiba Inu":
+			var feeding_scale=dog.sprite.scale
+			var pricked_ears=dog.sprite.region_rect
+			dog._process(.8)
+			check(dog.sprite.texture==dog.meal_steps and dog.sprite.region_rect!=pricked_ears,"The Shiba lowers its head using the matching feeding artwork")
+			for elapsed in [1.175,1.7,2.225,2.95,3.15]:
+				dog.reaction_time=dog.reaction_duration-elapsed
+				dog.show_meal_reaction()
+				check(dog.sprite.scale.is_equal_approx(feeding_scale) and dog.sprite.position==Vector2.ZERO,"The Shiba keeps its body scale and foot registration throughout the meal")
+		else:
+			check(dog.reaction_kind=="Feed" and dog.sprite.position==Vector2.ZERO and dog.sprite.texture==MomentArt.dog(breed,"Greet"),breed+" perks up with paws on the floor")
+			var anticipation = dog.sprite.texture
+			dog._process(0.8)
+			check(dog.sprite.texture!=anticipation and dog.sprite.texture==MomentArt.dog(breed,"Sniff"),breed+" lowers its head to eat")
+			check(dog.visible_size.y*dog.base_scale<=dog.awake_height(),"Head-down eating never enlarges the dog")
+			for elapsed in [1.175,1.7,2.225,2.95]:
+				dog.reaction_time=dog.reaction_duration-elapsed
+				dog.show_meal_reaction()
+				if elapsed==2.95: check(dog.sprite.texture==MomentArt.dog(breed,"Tilt"),"The dog looks back up after eating")
+				elif elapsed==1.7: check(is_equal_approx(dog.sprite.scale.y,dog.base_scale),"The dog lifts its muzzle between bites")
+				else: check(dog.sprite.scale.y<dog.base_scale*.97 and dog.sprite.position.y==0,"Each bite dips toward the bowl with grounded paws")
 		game.set_reduce_motion(true,false)
 		dog._process(0.1)
 		check(dog.sprite.position==Vector2.ZERO and dog.sprite.rotation==0,"Reduce Motion keeps eating still")
@@ -236,7 +259,7 @@ func run():
 		check(dog.sprite.flip_h and dog.sprite.rotation<0 and dog.sprite.material==dog.pet_material and dog.pet_material.get_shader_parameter("blink")>0.99,"Petting gives a slow blink and leans toward the player's hand")
 		dog.react_to_care("Play")
 		dog._process(0.12)
-		check(dog.sprite.texture==MomentArt.dog(breed,"Stretch") and dog.sprite.position==Vector2.ZERO,"Play starts with a planted, front-paws-down bow")
+		check((dog.is_contact_pose() and dog.contact_frame==4 if breed=="Shiba Inu" else dog.sprite.texture==MomentArt.dog(breed,"Stretch")) and dog.sprite.position==Vector2.ZERO,"Play starts with a grounded reach toward the toy")
 		dog.reaction_time=0
 		dog.begin_expression("Greet",1)
 		dog._process(0.4)
@@ -245,7 +268,9 @@ func run():
 		dog.reaction_time=dog.reaction_duration-1.0
 		dog._process(1.0/60)
 		var rendered_height=dog.sprite.get_rect().size.y*dog.sprite.scale.y
-		check(rendered_height<=dog.visible_size.y*dog.base_scale+.01 and rendered_height<previous_height,"Lowering the muzzle lowers the head without enlarging the drawing")
+		if breed=="Shiba Inu":
+			check(dog.sprite.texture==dog.meal_steps and dog.sprite.scale.is_equal_approx(Vector2.ONE*dog.meal_scale()),"The registered Shiba frames lower the muzzle within a fixed canvas")
+		else: check(rendered_height<=dog.visible_size.y*dog.base_scale+.01 and rendered_height<previous_height,"Lowering the muzzle lowers the head without enlarging the drawing")
 		game.resting = true
 		dog.expression_time = 0
 		dog.welcome_player(7200)
@@ -302,6 +327,7 @@ func run():
 	main.stage_overlay.next_button.pressed.emit()
 	main.close_growth_moment()
 	game.set_process(false)
+	game.breed="Shiba Inu"
 	main.start_activity("Fetch")
 	await process_frame
 	var fetch = main.body.get_child(0)
@@ -327,6 +353,7 @@ func run():
 			legs[fetch.leg]=true
 			if fetch.leg=="handoff":
 				fetch._process(3)
+				check(fetch.habitat.ball.position.distance_to(dog.fetch_muzzle())<1 and dog.upper_lip.visible,"The returned ball sits under the Shiba’s upper lip until released")
 				check(fetch.leg=="handoff" and not fetch.throw_button.disabled,"The dog waits with the ball until the player takes it")
 				var tap=InputEventMouseButton.new()
 				tap.button_index=MOUSE_BUTTON_LEFT
@@ -335,10 +362,12 @@ func run():
 				check(fetch.take_ball_at_muzzle(tap),"Tapping the ball begins the handoff")
 				legs[fetch.leg]=true
 			if fetch.leg=="pickup": check(dog.fetch_mouth_down and dog.position.distance_to(fetch.pickup_spot)<2,"The dog lowers its muzzle on reaching the ball")
-			if fetch.leg=="drop": check(dog.position.distance_to(WalkArea.SPAWNS.Park)<2 and fetch.throw_button.disabled,"The next throw waits for the handoff")
+			if fetch.leg=="drop": check(dog.position.distance_to(fetch.return_spot)<2 and fetch.throw_button.disabled,"The next throw waits for the handoff")
 			check(WalkArea.walkable(dog.walk_area,dog.active_barriers(),dog.position),"Fetch follows safe ground")
 		check(views.size()>1,"Fetch uses several viewing angles within a run")
-		check(dog.position.distance_to(WalkArea.SPAWNS.Park)<2,"The dog returns to the player before a throw ends")
+		check(dog.position.distance_to(fetch.return_spot)<2,"The dog returns to the player before a throw ends")
+		if is_instance_valid(fetch.trainer):
+			check(fetch.drop_spot.distance_to(fetch.trainer.position)<fetch.trainer.texture.get_width()*fetch.trainer.scale.x*.35 and dog.expression_kind=="Watch Ben","The Shiba drops the ball beside Ben and looks back up")
 		check(legs.has("pickup") and legs.has("return") and legs.has("drop"),"Every throw has a pickup, carry, and handoff")
 		check(not fetch.busy and main.habitat.ball.visible and main.habitat.ball.position.is_equal_approx(fetch.drop_spot) and not dog.fetch_running,"The dropped ball rests at the player's feet")
 	check(fetch.complete and fetch.rounds==3,"Varied Fetch still completes and saves all three throws")

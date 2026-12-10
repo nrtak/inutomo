@@ -134,8 +134,14 @@ func run() -> void:
 			check(frames[0] == Art.resident_frames(source,false,edge[1])[0],person+" wears one outfit throughout the season")
 			outfits[frames[0].atlas] = true
 			var wardrobe = Art.season(edge[0])
+			if person in Art.STANDING_RESIDENTS:
+				for close_up in Art.resident_frames(source,true,edge[0]):
+					check(close_up.atlas.resource_path.ends_with(person+"_close_"+wardrobe+".webp") and close_up.region.size.y>=600 and Rect2(Vector2.ZERO,close_up.atlas.get_size()).encloses(close_up.region),"Conversations have a sharp, correctly framed portrait in every season")
 			if person == "leah":
 				check(Art.clinic_texture(false,edge[1]).get_size()==Art.CLINIC_CHECK.get_size(),"The exam table stays registered")
+			elif person=="nora":
+				var standing=Art.floor_work_frames("Nora",edge[1])
+				check(standing==[Art.standing_frame("nora","full",edge[0]),Art.standing_frame("nora","full",edge[0],true)],"Nora stands and waves in her matching seasonal outfit")
 			elif person in Art.STANDING_RESIDENTS:
 				check(Art.floor_work_frames(person.capitalize(),edge[1])[0].atlas==frames[0].atlas,"Arrivals and conversation use the same seasonal character art")
 			elif wardrobe != "summer":
@@ -307,7 +313,7 @@ func run() -> void:
 		var portrait = {"Kai": Art.KAI, "Nora": Art.NORA, "Ben": Art.BEN, "June": Art.JUNE, "Leah": Art.LEAH, "Owen": Art.OWEN, "Ren": Art.REN}[person]
 		for asking in [false, true]:
 			friend_browser.friend_conversation(person, portrait, asking)
-			check(is_instance_valid(main.resident_overlay) and not main.hud.visible, "Friend greetings and favors use the large portrait for " + person)
+			check(is_instance_valid(main.resident_overlay) and main.hud.visible and main.habitat.puppy.visible, "Friend greetings and favors keep the scene for " + person)
 			for button in main.resident_overlay.find_children("*", "Button", true, false):
 				if button.text == "Close":
 					button.pressed.emit()

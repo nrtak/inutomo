@@ -17,7 +17,6 @@ var discovery: Sprite2D
 var ball: Sprite2D
 var home_toy: Sprite2D
 var playmate: Sprite2D
-var playmate_shadow: Sprite2D
 var playmate_height: float = 170.0
 var visiting_buddy = ""
 var surprise_guest_key = ""
@@ -124,6 +123,28 @@ func _ready() -> void:
 		visiting_buddy = "Momo"
 		show_playmate()
 
+var clinic_service := false
+var patient_was_processing := true
+
+func set_clinic_service(grooming: bool) -> void:
+	clinic_service=true
+	patient_was_processing=puppy.is_processing()
+	puppy.set_process(false)
+	clinic_station.texture=Art.clinic_texture(grooming)
+	UI.layer_clinic_tool(clinic_station)
+	_resize_world()
+
+func end_clinic_service() -> void:
+	clinic_service=false
+	clinic_station.texture=Art.clinic_standing()
+	clinic_station.material=null
+	var tool=clinic_station.get_child(0)
+	clinic_station.remove_child(tool)
+	tool.queue_free()
+	puppy.sprite.flip_h=false
+	puppy.set_process(patient_was_processing)
+	_resize_world()
+
 func use_scenery(texture: Texture2D, scene_name: String) -> void:
 	custom_scenery = true
 	beach_scene_name = scene_name if texture.resource_path=="res://assets/manga/backgrounds/beach_arrival.png" else ""
@@ -208,7 +229,8 @@ func _resize_world() -> void:
 			var station = BeachStyle.clinic_station_rect(size,UI.safe_insets(24))
 			clinic_station.position = station.position
 			clinic_station.size = station.size
-			puppy.place_at_clinic(station,Game.resting,Art.CLINIC_FLOOR)
+			puppy.place_at_clinic(station,Game.resting and not clinic_service,Art.CLINIC_PAWS if clinic_service else Art.CLINIC_FLOOR)
+			puppy.sprite.flip_h=clinic_service
 			return
 		if size.y>size.x and location_presentation:
 			world.scale=Vector2.ONE
@@ -224,18 +246,20 @@ func _resize_world() -> void:
 				puppy.scale=Vector2.ONE
 				puppy.portrait_width=minf(428,size.x*.63)*PuppyActor.SCENE_ZOOM
 				puppy.portrait_height=418.0*PuppyActor.SCENE_ZOOM
-				var beside_resident=location in ["Shop","Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
+				var beside_resident=location in ["Fairground","Shop","Park","Harbor","Lighthouse","Lighthouse Room","Keeper’s Cottage","Beach"]
 				puppy.position=size*Vector2(.37,.82)
-				if location=="Puppy Club":
-					puppy.position=Vector2(size.x*.38,size.y-UI.safe_insets(20).bottom-12)
-					puppy.portrait_height=minf(puppy.portrait_height,size.y*.21)
-				if beside_resident:
-					puppy.position=size*Vector2(.60 if location=="Harbor" else (.57 if location=="Beach" else .52),.925)
-					puppy.position.y=minf(puppy.position.y,size.y-UI.safe_insets(20).bottom-8)
-					var resident_feet=BeachStyle.resident_floor(location,size)
-					var foreground_height=size.y*lerpf(.194,.231,Game.growth_fraction())
-					puppy.portrait_height=minf(puppy.portrait_height,minf(foreground_height,puppy.position.y-resident_feet-12))
+				if beside_resident or location=="Puppy Club":
+					var safe=UI.safe_insets(24)
+					var stage=BeachStyle.stage_width(size,safe)
+					var club=location=="Puppy Club"
+					puppy.position=Vector2(safe.left+stage*(.57 if club else .79),size.y*(.937 if club else .822))
+					puppy.screen_width_limit=stage*(.42 if club else .445)
+					puppy.portrait_height=BeachStyle.dog_height_beside_adult(BeachStyle.standing_height(size,safe),Game.growth_fraction())
+					puppy.portrait_width=puppy.portrait_height*puppy.widest_travel_ratio
 				if scene_page=="Life:Beach Activities":
+					puppy.screen_width_limit=INF
+					puppy.portrait_width=minf(428,size.x*.63)*PuppyActor.SCENE_ZOOM
+					puppy.portrait_height=418.0*PuppyActor.SCENE_ZOOM
 					puppy.position=size*Vector2(.45,.55)
 					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.50),size*Vector2(.71,.50),size*Vector2(.71,.57),size*Vector2(.28,.57)])
 					if sand_fetch:
@@ -291,8 +315,8 @@ func _resize_world() -> void:
 					puppy.activity_height*=1280.0/960.0
 					puppy.screen_width_limit=616.0
 					if scene_page=="Fetch":
-						puppy.activity_height = lerpf(625,660,Game.growth_fraction())
-						puppy.screen_width_limit = 780
+						puppy.activity_height = lerpf(625,695,Game.growth_fraction())
+						puppy.screen_width_limit = 842
 						# Leave space for a full stride and a ball held at the muzzle.
 						var inset = puppy.screen_width_limit*.5+44
 						var lane = PackedVector2Array([Vector2(inset,0),Vector2(1280-inset,0),Vector2(1280-inset,720),Vector2(inset,720)])
@@ -322,7 +346,7 @@ func _resize_world() -> void:
 			var visible_floor = PackedVector2Array([Vector2(0,0),Vector2(1280,0),Vector2(1280,floor_bottom),Vector2(0,floor_bottom)])
 			if size.y>size.x:
 				# Use one body reference for every facing direction and leave room for growth.
-				puppy.screen_width_limit=size.x*.56*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
+				puppy.screen_width_limit=size.x*.60*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
 				var half=puppy.screen_width_limit*0.5+8
 				var left=(-world.position.x)/factor
 				var right=(size.x-world.position.x)/factor
@@ -345,7 +369,11 @@ func _resize_world() -> void:
 				for point in puppy.walk_area: puppy.bounds = puppy.bounds.expand(point)
 			if is_instance_valid(home_toy):
 				place_home_toy(puppy.toy_spot if puppy.toy_spot.is_finite() else home_toy.position)
-			if puppy.expression_time>0:
+			if puppy.reaction_time>0 and puppy.reaction_kind=="Play" and not Game.resting:
+				puppy.show_social_reaction()
+				puppy.update_action_item(0)
+				puppy.update_upper_lip()
+			elif puppy.expression_time>0:
 				puppy.show_expression()
 			elif puppy.move_speed>0:
 				puppy.set_walk_pose()
@@ -454,10 +482,6 @@ func show_playmate() -> void:
 	if is_instance_valid(playmate):
 		update_playmate()
 		return
-	playmate_shadow = Sprite2D.new()
-	playmate_shadow.texture = preload("res://assets/manga/puppies/shadow.svg")
-	playmate_shadow.scale = Vector2(1.05, 0.65) * (playmate_height / 170.0)
-	world.add_child(playmate_shadow)
 	playmate = Sprite2D.new()
 	playmate.texture = Art.dog_pose("Puppy")
 	var style = ShaderMaterial.new()
@@ -472,7 +496,6 @@ func show_playmate() -> void:
 	playmate_name = UI.label("",19,UI.INK)
 	world.add_child(playmate_name)
 	update_playmate()
-	playmate_shadow.position = playmate.position + Vector2(0, -4)
 
 func companion_name() -> String:
 	return visiting_buddy if not visiting_buddy.is_empty() else IslandAdventure.companion(Game)
@@ -610,7 +633,7 @@ func _exit_tree() -> void:
 
 func size_fetch_ball() -> void:
 	var short_side = minf(size.x,size.y)/world.scale.x
-	var diameter = clampf(puppy.pose_height()*.17,short_side*.063,short_side*.078)
+	var diameter = clampf(puppy.pose_height()*.145,short_side*.063,short_side*.084)
 	ball.scale = Vector2.ONE * (diameter/ball.texture.get_width())
 
 func roll_sand_ball() -> void:
@@ -667,10 +690,9 @@ func _process(delta: float) -> void:
 					visiting_buddy="Momo"
 					update_playmate(true)
 				else:
-					for node in [playmate,playmate_shadow,playmate_name]:
+					for node in [playmate,playmate_name]:
 						if is_instance_valid(node): node.queue_free()
 					playmate=null
-					playmate_shadow=null
 					playmate_name=null
 					visiting_buddy=""
 		fit_surprise_guest()
@@ -684,12 +706,12 @@ func _process(delta: float) -> void:
 			update_welcome_picnic()
 		else:
 			update_shared_game()
-	if is_instance_valid(playmate_shadow):
-		playmate_shadow.position = playmate.position + Vector2(0, -4)
+	if is_instance_valid(playmate) and is_instance_valid(playmate_name):
 		var height = playmate.region_rect.size.y if playmate.region_enabled else playmate.texture.get_height()
 		playmate_name.position = playmate.position + Vector2(-55, -height * playmate.scale.y - 32)
 	if is_instance_valid(home_toy) and is_instance_valid(puppy):
-		home_toy.visible = not cinematic and not puppy.carrying_toy
+		var playing_with_toy = puppy.action_item.visible and puppy.action_item_kind=="Play" and puppy.action_item.texture==home_toy.texture
+		home_toy.visible = not cinematic and not puppy.carrying_toy and not playing_with_toy
 
 func fit_surprise_guest() -> void:
 	if not is_instance_valid(playmate) or not is_instance_valid(puppy) or puppy.controlled or shared_clock>=0 or Game.life.surprises.kind!="Visit" or not Game.life.surprises.accepted: return

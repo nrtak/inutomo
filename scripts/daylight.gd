@@ -19,7 +19,7 @@ var location_materials: Dictionary = {}
 var current_weather = ""
 var weather_clock = 0.0
 var weather_transition: Tween
-const SKY_HEIGHTS = {"Island Portrait":0.14,"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
+const SKY_HEIGHTS = {"Fairground":.29,"Island Portrait":0.14,"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
 const MOTION = {
  "Vet Clinic Portrait":[Vector4(.77,.218,.19,.032)],
  "Puppy Club Portrait":[Vector4(.70,.269,.24,.035)],

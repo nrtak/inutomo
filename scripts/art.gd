@@ -98,7 +98,7 @@ static func walk_values(field: String) -> Dictionary:
 	return result
 
 const REN = preload("res://assets/manga/characters/ren_anime_0.tres")
-const BACKGROUNDS = {"Lighthouse Room":"res://assets/manga/backgrounds/lighthouse_room_anime.png","Harbor": "res://assets/manga/backgrounds/harbor_anime.png", "Keeper’s Cottage": "res://assets/manga/backgrounds/cottage_anime.png","Home": "res://assets/manga/backgrounds/home_anime.png", "Park": "res://assets/manga/backgrounds/park_anime.png", "Beach": "res://assets/manga/backgrounds/beach_anime.png",
+const BACKGROUNDS = {"Fairground":"res://assets/manga/backgrounds/fairground.webp","Lighthouse Room":"res://assets/manga/backgrounds/lighthouse_room_anime.png","Harbor": "res://assets/manga/backgrounds/harbor_anime.png", "Keeper’s Cottage": "res://assets/manga/backgrounds/cottage_anime.png","Home": "res://assets/manga/backgrounds/home_anime.png", "Park": "res://assets/manga/backgrounds/park_anime.png", "Beach": "res://assets/manga/backgrounds/beach_anime.png",
 	"Puppy Club": "res://assets/manga/backgrounds/club_anime.png",
 	"Shop": "res://assets/manga/backgrounds/shop_anime.png",
 	"Vet Clinic": "res://assets/manga/backgrounds/vet_anime.png",
@@ -147,9 +147,18 @@ static func standing_frame(person: String, framing: String="full", date: String=
 	var key = pose+"/"+outfit+"/"+framing
 	if resident_cache.has(key): return resident_cache[key]
 	var frame = AtlasTexture.new()
-	frame.atlas = load("res://assets/manga/characters/standing/"+pose+"_"+outfit+".webp")
-	var height = {"full":1.0,"portrait":.66,"torso":.40}[framing]
-	frame.region = Rect2(Vector2.ZERO,frame.atlas.get_size()*Vector2(1,height))
+	if framing=="torso":
+		frame.atlas = load("res://assets/manga/characters/standing/"+person+"_close_"+outfit+".webp")
+		var cell = frame.atlas.get_size()
+		if person=="nora": cell.x *= .5
+		frame.region = Rect2(Vector2(cell.x if pose=="nora_wave" else 0.0,0),cell)
+		# These solo plates include extra clear space around both shoulders.
+		# Use the common clear margin across all four outfits to keep the framing steady.
+		if person!="nora": frame.region=frame.region.grow_side(SIDE_LEFT,-50).grow_side(SIDE_RIGHT,-45)
+	else:
+		frame.atlas = load("res://assets/manga/characters/standing/"+pose+"_"+outfit+".webp")
+		var height = {"full":1.0,"portrait":.66}[framing]
+		frame.region = Rect2(Vector2.ZERO,frame.atlas.get_size()*Vector2(1,height))
 	frame.filter_clip = true
 	resident_cache[key] = frame
 	return frame

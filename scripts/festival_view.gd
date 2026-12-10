@@ -64,6 +64,8 @@ func _ready() -> void:
 		host.habitat.use_scenery(BeachStyle.BACKGROUND,"Beach Arrival")
 		dog.walk_area=WalkArea.AREAS.Park
 		dog.barriers.clear()
+	if host.event_origin=="Fairground" and event_id in ["Run","Picnic","Tricks"]:
+		host.habitat.use_scenery(Art.background("Fairground"),"Fairground")
 	dog.position=WalkArea.destination(dog.walk_area,dog.active_barriers(),Vector2(640,600))
 	dog.target=dog.position
 	if event_id=="Picnic":
@@ -132,7 +134,6 @@ func _ready() -> void:
 			buddy.material=UI.art_cutout()
 			buddy.set_meta("breed",breed)
 			buddy.offset.y=-buddy.texture.get_height()*0.5
-			buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
 			host.habitat.world.add_child(buddy)
 			buddies.append(buddy)
 	if event_id in ["Shells","Lanterns","Tidy"]:
@@ -205,7 +206,7 @@ func refresh() -> void:
 		buddy.texture=Art.dog_pose(buddy.get_meta("breed"))
 		buddy.region_enabled=false
 		buddy.offset=Vector2(0,-buddy.texture.get_height()*.5)
-		buddy.scale=Vector2.ONE*(145.0/buddy.texture.get_height())
+		buddy.scale=Vector2.ONE*(buddy_height()/buddy.texture.get_height())
 	for i in picnic_props.size(): picnic_props[i].visible=picked(i)
 	for i in collected_toys.size(): collected_toys[i].visible=picked(i)
 	arrange.call_deferred()
@@ -215,6 +216,11 @@ func race_friend(i: int, progress: float) -> Vector2:
 	if size.y>size.x:
 		return Vector2(lerpf(320.0+i*295,690.0+i*265,progress),275+i*20)
 	return Vector2(390+430*progress,535+i*80)
+
+func buddy_height() -> float:
+	var dog=host.habitat.puppy
+	# Racers occupy the far lane. Picnic guests share the player's ground plane.
+	return dog.pose_height()*dog.scale.y*(.72 if event_id=="Run" else .87)
 
 func prop_point(index: int) -> Vector2:
 	var points=[Vector2(420,610),Vector2(640,625),Vector2(860,600)]
@@ -227,7 +233,9 @@ func arrange() -> void:
 	var portrait=size.y>size.x
 	var dog=host.habitat.puppy
 	dog.scale=Vector2.ONE*(PuppyActor.SCENE_ZOOM*minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
-	dog.screen_width_limit=size.x*.42*PuppyActor.SCENE_ZOOM/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
+	# Three dogs share the front of the picnic and trick stages.
+	var width_share=.29 if event_id in ["Picnic","Tricks"] else .42*PuppyActor.SCENE_ZOOM
+	dog.screen_width_limit=size.x*width_share/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
 	var width=minf(580,size.x-safe.left-safe.right) if portrait else minf(480,(size.x-safe.left-safe.right-28)*.5)
 	speaker_card.size=Vector2(width,speaker_card.get_combined_minimum_size().y)
 	speaker_card.position=Vector2(safe.left,safe.top+92)
@@ -242,8 +250,8 @@ func arrange() -> void:
 		targets[i].position=(point-Vector2(48,36)).clamp(Vector2(safe.left,lower),Vector2(size.x-safe.right-96,maxf(lower,upper)))
 	for i in buddies.size():
 		if phase!="racing": buddies[i].position=Vector2(340+i*600,600) if event_id!="Run" else race_friend(i,0.0)
-		var height=buddies[i].region_rect.size.y if buddies[i].region_enabled else buddies[i].texture.get_height()
-		buddies[i].scale=Vector2.ONE*(145.0/height)*(1.73 if portrait else 1.0)
+		var height=Art.WALK_HEIGHTS[buddies[i].get_meta("breed")] if buddies[i].region_enabled else buddies[i].texture.get_height()
+		buddies[i].scale=Vector2.ONE*(buddy_height()/height)
 	if is_instance_valid(toy_basket):
 		var width_px=minf(size.x*.19,130)
 		toy_basket.size=Vector2(width_px,width_px*.85)
@@ -371,7 +379,7 @@ func _process(delta: float) -> void:
 			buddies[i].region_enabled=true
 			buddies[i].region_rect=Rect2(box[0],box[1],box[2],box[3])
 			buddies[i].offset=Vector2(box[2]*0.5-data.anchors[frame],-box[3]*0.5)
-			buddies[i].scale=Vector2.ONE*(145.0/data.height)*(1.73 if size.y>size.x else 1.0)
+			buddies[i].scale=Vector2.ONE*(buddy_height()/data.height)
 		if host.habitat.puppy.position.distance_to(race_finish)<3:
 			if player_finish==0: player_finish=elapsed
 			if elapsed>=3.8: finish_step()

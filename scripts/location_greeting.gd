@@ -53,15 +53,8 @@ func _ready() -> void:
   contour.default_color = BeachStyle.INK
   contour.antialiased = true
   tail.add_child(contour)
- var shadow = TextureRect.new()
- shadow.texture = preload("res://assets/manga/puppies/shadow.svg")
- shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
- shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
- shadow.show_behind_parent = true
- add_child(shadow)
  var arrange = func():
   var edges = UI.safe_insets(24)
-  shadow.visible=scene_style!="Vet Clinic" and size.y>size.x
   if scene_style=="Vet Clinic":
    portrait.hide()
    var station=BeachStyle.clinic_station_rect(size,edges)
@@ -72,9 +65,9 @@ func _ready() -> void:
    tail.rotation=0
    tail.position=Vector2(width*.30,bubble.size.y-2)
    return
-  if size.y>size.x:
+  if size.y>size.x or scene_style=="Puppy Club":
    var art_size=portrait.texture.get_size()
-   var scene_width=size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-20
+   var scene_width=BeachStyle.stage_width(size,edges)
    var top=edges.top+88
    var width=minf(330,scene_width)
    bubble.custom_minimum_size.x=width
@@ -82,14 +75,16 @@ func _ready() -> void:
    var floor_y=BeachStyle.resident_floor(scene_style,size)
    var available=maxf(1,floor_y-top-bubble.size.y-18)
    # A kneeling resident's head should be comparable to a standing neighbor's.
-   var pose_height=size.y*{"Owen":.335,"Ben":.36}.get(character_name,.56)
-   portrait.size=art_size*minf(scene_width/art_size.x,minf(pose_height,available)/art_size.y)
+   var pose_height=BeachStyle.standing_height(size,edges)*{"Owen":.78,"Ben":.70}.get(character_name,1.0)
+   if character_name in ["Owen","Ben"]: pose_height=minf(pose_height,size.y*(.335 if character_name=="Owen" else .36))
+   var resident_width=scene_width*(.58 if character_name=="Owen" else BeachStyle.RESIDENT_WIDTH_SHARE)
+   portrait.size=art_size*minf(resident_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
-   shadow.size=Vector2(portrait.size.x*1.1,portrait.size.x*.20)
-   shadow.position=Vector2(portrait.position.x-portrait.size.x*.05,floor_y-shadow.size.y*.62)
+   if scene_style=="Puppy Club":
+    portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
    bubble.position=Vector2(edges.left,portrait.position.y-bubble.size.y-14)
    tail.rotation=0
-   tail.position=Vector2(portrait.size.x*.60,bubble.size.y-2)
+   tail.position=Vector2(clampf(portrait.position.x-edges.left+portrait.size.x*.55,24,width-38),bubble.size.y-2)
    return
   tail.rotation=0
   # Keep the line length comfortable inside the wider paper margins.

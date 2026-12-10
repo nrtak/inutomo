@@ -97,7 +97,10 @@ func run() -> void:
 			check(not portrait.visible and main.habitat.clinic_station.visible,"Leah and her patient share the visible exam station")
 		else:
 			check(portrait.get_global_rect().position.x >= UI.safe_insets(24).left and portrait.get_global_rect().end.x <= main.size.x * 0.46, "Arrival keeps the upper body and gestures inside the character area")
-			check(portrait.get_global_rect().end.y >= main.size.y - 1, "Portrait reaches the screen edge without a floating cut")
+			if place=="Puppy Club":
+				check(absf(portrait.get_global_rect().end.y-BeachStyle.resident_floor(place,main.size))<1,"Full-length Nora stands on the club rug")
+			else:
+				check(portrait.get_global_rect().end.y >= main.size.y - 1, "Portrait reaches the screen edge without a floating cut")
 		check(portrait is ResidentPortrait and not portrait.frames.is_empty(),"Each arrival has registered resident artwork")
 		for frame in portrait.frames: check(frame.get_size()==portrait.frames[0].get_size(),"Arrival poses keep consistent framing for full arms")
 		check(bubble.size.y < main.size.y * 0.35, "Arrival bubble hugs its short text: "+place+str(bubble.size))
@@ -131,17 +134,13 @@ func run() -> void:
 		check(hub.talk_button.text=="Talk to "+resident,"The location introduces its own resident")
 		hub.talk_button.pressed.emit()
 		check(is_instance_valid(main.resident_overlay), resident + " opens a resident dialogue")
-		check(main.resident_overlay.find_children("ConversationCharacter", "Control", true, false).size() == 1, "Residents use a large borderless portrait stage")
-		check(main.resident_overlay.find_children("ConversationText", "PanelContainer", true, false).size() == 1 and not main.hud.visible, "Each conversation has one text panel and hides the HUD")
+		check(not main.resident_overlay.has_node("ConversationCharacter"), "A resident speaks in place")
+		check(main.resident_overlay.has_node("ConversationText") and main.hud.visible and main.habitat.puppy.is_visible_in_tree(), "Speech keeps the puppy and the island on screen")
 		await process_frame
 		await process_frame
-		var portrait_stage = main.resident_overlay.find_children("ConversationCharacter", "Control", true, false)[0]
-		var portrait = portrait_stage.get_child(0)
-		check(main.get_viewport_rect().grow(.1).encloses(portrait.get_global_rect()), resident + " portrait fits entirely within the screen")
-		check(portrait.position.y >= -1 and portrait.position.x >= -1, resident + " artwork fits inside its stage")
 		check(main.resident_overlay.find_children("SpeechTail", "Polygon2D", true, false).size() == 1, resident + " has a manga speech-bubble tail")
 		var speech_panel = main.resident_overlay.find_children("ConversationText", "PanelContainer", true, false)[0]
-		check(speech_panel.get_global_rect().position.y < main.get_viewport_rect().size.y * 0.25, resident + " speech bubble sits near the top")
+		check(main.get_viewport_rect().grow(1).encloses(speech_panel.get_global_rect()), resident + " speech bubble fits inside the screen")
 		for button in main.resident_overlay.find_children("*", "Button", true, false):
 			if button.text == "Close":
 				button.pressed.emit()

@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 		if host.page=="Home" and is_instance_valid(host.habitat.playmate):
 			var show_playmate=not at_door or host.habitat.visiting_buddy!=Game.life.surprises.buddy
 			if host.habitat.playmate.visible!=show_playmate:
-				for part in [host.habitat.playmate,host.habitat.playmate_shadow,host.habitat.playmate_name]:
+				for part in [host.habitat.playmate,host.habitat.playmate_name]:
 					part.visible=show_playmate
 	if at_door:
 		visible=false

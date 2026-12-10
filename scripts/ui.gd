@@ -21,6 +21,13 @@ static func art_cutout() -> ShaderMaterial:
 		cutout_material.shader = preload("res://scripts/sleep_cutout.gdshader")
 	return cutout_material
 
+static var portrait_material: ShaderMaterial
+static func resident_cutout() -> ShaderMaterial:
+	if portrait_material == null:
+		portrait_material = art_cutout().duplicate()
+		portrait_material.set_shader_parameter("resident_ink",true)
+	return portrait_material
+
 static func resident_icon(texture: Texture2D) -> Texture2D:
 	var frame = Art.resident_frames(texture)[0] as AtlasTexture
 	var icon = AtlasTexture.new()
@@ -112,135 +119,65 @@ static func column(gap: int = 12) -> VBoxContainer:
 	v.add_theme_constant_override("separation", gap)
 	return v
 
-# Torso portraits at the screen edge, with a speech bubble above and beside them.
-static func conversation_body(parent: Control, texture: Texture2D, character_name: String, close_button: Button = null, room: String = "", illustration: Texture2D = null, at_work: bool = false) -> VBoxContainer:
-	var safe = safe_insets(24)
-	var interior: TextureRect
-	if room in Art.ROOM_PORTRAITS and illustration == null and (not at_work or character_name=="June"):
-		interior = TextureRect.new()
-		interior.name = "ConversationInterior"
-		interior.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		interior.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		interior.texture = Art.background(room,true)
-		parent.add_child(interior)
-		preload("res://scripts/room_keepsake.gd").mount(interior,room,false)
-		parent.get_node("/root/Daylight").apply_to(interior, room+" Portrait")
-	var stage = Control.new()
-	stage.name = "ConversationCharacter"
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	stage.offset_left = safe.left
-	stage.offset_right = -safe.right
-	stage.offset_top = safe.top
-	stage.offset_bottom = 0
-	stage.clip_contents = true
-	parent.add_child(stage)
-	var portrait = ResidentPortrait.new()
-	var illustration_path = illustration.resource_path if illustration else ""
-	var grooming = illustration_path == Art.CLINIC_GROOM_PATH
-	var clinic_visit = grooming or illustration_path == Art.CLINIC_CHECK_PATH
-	if at_work:
-		portrait.configure_work(character_name,false)
-	elif illustration:
-		portrait.texture = Art.clinic_texture(grooming) if clinic_visit else illustration
-	else:
-		portrait.configure(texture)
-	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(portrait)
-	var patient
-	if clinic_visit:
-		patient=load("res://scripts/puppy.gd").new()
-		patient.name="ClinicPatient"
-		stage.add_child(patient)
-		patient.set_process(false)
-		patient.set_pose(false)
-		patient.sprite.flip_h=true
-		layer_clinic_tool(portrait)
+# Keep dialogue on the current floor. An off-screen speaker is identified in the header.
+static func conversation_body(parent: Control, character_name: String, close_button: Button = null, actor: Control = null) -> VBoxContainer:
 	var panel = card()
 	panel.name = "ConversationText"
-	var bubble_style = speech_style(Color("fffdf6"), 38)
-	panel.add_theme_stylebox_override("panel", bubble_style)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var paper = speech_style(Color("fffdf6"), 32)
+	panel.add_theme_stylebox_override("panel",paper)
+	parent.add_child(panel)
 	var tail = Polygon2D.new()
 	tail.name = "SpeechTail"
-	tail.polygon = PackedVector2Array([Vector2(0, -3), Vector2(-24, 26), Vector2(44, -3)])
-	tail.color = bubble_style.bg_color
-	var outline = Line2D.new()
-	outline.points = tail.polygon
-	outline.width = bubble_style.border_width_bottom
-	outline.default_color = bubble_style.border_color
-	outline.antialiased = true
-	tail.add_child(outline)
+	tail.polygon = PackedVector2Array([Vector2(-13,-2),Vector2(-8,14),Vector2(18,-2)])
+	tail.color = paper.bg_color
+	tail.visible = is_instance_valid(actor)
 	panel.add_child(tail)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_right = -safe.right - 56
-	panel.offset_top = safe.top + 20
-	parent.add_child(panel)
-	var content = column(8)
-	panel.add_child(content)
-	var speaker = label(character_name, 29, Color("306863"))
-	if close_button:
-		var heading = HBoxContainer.new()
-		speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		heading.add_child(speaker)
-		heading.add_child(close_button)
-		content.add_child(heading)
-	else:
-		content.add_child(speaker)
+	var col = column(6)
+	panel.add_child(col)
+	var heading = HBoxContainer.new()
+	col.add_child(heading)
+	if not is_instance_valid(actor):
+		var face = TextureRect.new()
+		face.texture = Art.speaker_face(character_name)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.custom_minimum_size = Vector2(54,54)
+		heading.add_child(face)
+	var speaker = label(character_name,26,Color("306863"))
+	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(speaker)
+	if close_button: heading.add_child(close_button)
+	var scroll = ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
+	var content = column(6)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
 	var arrange = func():
-		var edges=safe_insets(24)
-		for key in safe: safe[key]=edges[key]
-		stage.offset_left=safe.left
-		stage.offset_right=-safe.right
-		stage.offset_top=safe.top
-		var image_size = Vector2(portrait.texture.get_size())
-		var baseline = stage.size.y - (safe.bottom + 16 if illustration else 0)
-		if interior:
-			interior.visible = stage.size.y>stage.size.x
-			if interior.visible:
-				var source = interior.texture.get_size()
-				var zoom = maxf(parent.size.x/source.x,parent.size.y/source.y)
-				interior.size = source*zoom
-				interior.position = (parent.size-interior.size)*.5
-		if stage.size.y>stage.size.x:
-			var width=minf(stage.size.x,690)
-			panel.offset_right=-safe.right-(stage.size.x-width)*.5
-			panel.offset_left=panel.offset_right-width
-			var height=panel.get_combined_minimum_size().y
-			var factor=minf(stage.size.x/image_size.x,maxf(1,baseline-height-24)/image_size.y)
-			if patient:
-				var available = maxf(1,baseline-height-52)
-				portrait.size=image_size*minf(stage.size.x/image_size.x,available/image_size.y)
-				portrait.position=Vector2((stage.size.x-portrait.size.x)*.5,baseline-portrait.size.y)
-				patient.place_at_clinic(portrait.get_rect(),false,Art.CLINIC_PAWS)
-				panel.offset_bottom=stage.position.y+portrait.position.y-16
-				panel.offset_top=panel.offset_bottom-height
-				tail.position=Vector2(width*.34,panel.size.y)
-				return
-			portrait.size=image_size*factor
-			portrait.position=Vector2((stage.size.x-portrait.size.x)*0.5,baseline-portrait.size.y)
-			panel.offset_bottom=stage.position.y+portrait.position.y-12
-			panel.offset_top=panel.offset_bottom-height
-			tail.position=Vector2(width*.52,panel.size.y)
-			return
-		var factor = minf(stage.size.x * 0.50 / image_size.x, maxf(1,stage.size.y - 84) / image_size.y)
-		portrait.size = image_size * factor
-		portrait.position = Vector2((stage.size.x * 0.50 - portrait.size.x) * 0.5, baseline - portrait.size.y)
-		if patient:
-			patient.place_at_clinic(portrait.get_rect(),false,Art.CLINIC_PAWS)
-		var bubble_width = minf(500, stage.size.x * 0.47)
-		panel.offset_top = safe.top + 20
-		panel.offset_right = -safe.right - 56
-		panel.offset_left = -safe.right - bubble_width - 56
-		panel.offset_bottom = safe.top + 20 + panel.get_combined_minimum_size().y
-		tail.position = Vector2(40, panel.size.y)
-	stage.resized.connect(arrange)
-	portrait.pose_changed.connect(func(): arrange.call_deferred())
-	panel.minimum_size_changed.connect(arrange)
-	panel.resized.connect(arrange)
-	content.resized.connect(arrange)
+		var safe = safe_insets(24)
+		var width = minf(570,parent.size.x-safe.left-safe.right)
+		var top = safe.top+78
+		var x = safe.left
+		var head = Vector2(x+width*.5,parent.size.y*.53)
+		if is_instance_valid(actor):
+			var bounds = actor.get_global_rect()
+			head = parent.get_global_transform().affine_inverse()*(bounds.position+Vector2(bounds.size.x*.5,0))
+			x = clampf(head.x-width*.35,safe.left,maxf(safe.left,parent.size.x-safe.right-width))
+		var max_body = maxf(82,minf(parent.size.y*.38,head.y-top-110))
+		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,max_body)
+		panel.size = Vector2(width,panel.get_combined_minimum_size().y)
+		panel.position = Vector2(x,maxf(top,head.y-panel.size.y-12) if is_instance_valid(actor) else top)
+		tail.position = Vector2(clampf(head.x-x,20,width-20),panel.size.y)
+	parent.resized.connect(arrange)
+	if is_instance_valid(actor):
+		actor.item_rect_changed.connect(arrange,CONNECT_DEFERRED)
+		panel.tree_exiting.connect(func():
+			if is_instance_valid(actor) and actor.item_rect_changed.is_connected(arrange):
+				actor.item_rect_changed.disconnect(arrange)
+		,CONNECT_ONE_SHOT)
+	content.minimum_size_changed.connect(func(): arrange.call_deferred())
+	panel.resized.connect(func(): arrange.call_deferred())
+	arrange.call_deferred()
 	return content
 
 static func layer_clinic_tool(station: TextureRect) -> void:
@@ -274,7 +211,7 @@ static func icon_button(text: String, texture: Texture2D, action: Callable, colo
 	picture.texture = texture
 	if not speaker.is_empty(): picture.speak(speaker)
 	if picture.texture is AtlasTexture:
-		picture.material = art_cutout()
+		picture.material = resident_cutout() if not speaker.is_empty() else art_cutout()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE

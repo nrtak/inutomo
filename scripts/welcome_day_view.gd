@@ -65,10 +65,13 @@ func _ready() -> void:
 	Game.changed.connect(refresh_deferred)
 	host.habitat.welcome_ball_rolled.connect(finish_ball_game)
 	host.habitat.visiting_buddy = "Momo"
-	host.habitat.playmate_height = 205
+	var tall=host.size.y>host.size.x
+	var adult_height=BeachStyle.story_adult_height(host.size,host.habitat.world.scale.y)
+	host.habitat.playmate_height = adult_height*.33 if tall else 205.0
 	host.habitat.show_playmate()
 	var dog = host.habitat.puppy
-	dog.scale = Vector2.ONE * (210.0*(PuppyActor.SCENE_ZOOM if host.size.y>host.size.x else 1.0)/dog.awake_height())
+	var dog_height=BeachStyle.dog_height_beside_adult(adult_height,Game.growth_fraction()) if tall else 210.0
+	dog.scale = Vector2.ONE * (dog_height/dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.puppy.wake_briefly()
 	refresh()
@@ -201,9 +204,11 @@ func arrange() -> void:
 		speech.custom_minimum_size.x=width-32
 		speech_panel.size=Vector2(width,speech_panel.get_combined_minimum_size().y)
 		tail.position=Vector2(14,speech_panel.size.y-2)
-		var portrait_height=260.0
+		var world=host.habitat.world
+		var portrait_height=BeachStyle.story_adult_height(size,world.scale.y)*world.scale.y
 		portrait.size=Vector2(portrait_height*portrait.texture.get_width()/portrait.texture.get_height(),portrait_height)
-		portrait.position=Vector2(safe.left,size.y*0.78-portrait_height)
+		var feet=world.position+Vector2(350,578)*world.scale
+		portrait.position=Vector2(maxf(safe.left,feet.x-portrait.size.x*.5),feet.y-portrait_height)
 		return
 	var width = clampf(size.x * 0.29, 295, 370)
 	actions_panel.position = Vector2(size.x - safe.right - width, safe.top + 100)

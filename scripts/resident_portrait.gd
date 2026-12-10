@@ -21,6 +21,7 @@ var hit_image: Image
 var nod_material: ShaderMaterial
 var nod_clock = 0.0
 var neck_height = .55
+var nod_angle = .023
 
 func _enter_tree() -> void:
  add_to_group("island_lighting")
@@ -29,7 +30,7 @@ func _enter_tree() -> void:
 func _ready() -> void:
  set_process(frames.size()>1 and not hold_still)
  set_physics_process(false)
- if not frames.is_empty() and material==UI.art_cutout() and not get_node("/root/Game").reduce_motion:
+ if not frames.is_empty() and material==UI.resident_cutout() and not get_node("/root/Game").reduce_motion:
   nod_material = ShaderMaterial.new()
   nod_material.shader = preload("res://scripts/resident_nod.gdshader")
   material = nod_material
@@ -53,12 +54,12 @@ func _physics_process(delta: float) -> void:
  if not is_visible_in_tree() or game.paused_at>0: return
  nod_clock+=delta
  if game.reduce_motion or nod_clock>=1.0:
-  material=UI.art_cutout()
+  material=UI.resident_cutout()
   nod_material=null
   set_physics_process(false)
   return
  var ease=sin(PI*nod_clock)
- nod_material.set_shader_parameter("angle",.023*ease*ease)
+ nod_material.set_shader_parameter("angle",nod_angle*ease*ease)
 
 func configure(source: Texture2D) -> void:
  working = false
@@ -68,7 +69,7 @@ func configure(source: Texture2D) -> void:
  greeting_pending = source in [Art.NORA,Art.NORA_CORAL]
  frame_index = frames.size()-1 if greeting_pending else 0
  texture = frames[frame_index]
- material = UI.art_cutout()
+ material = UI.resident_cutout()
  expand_mode = TextureRect.EXPAND_IGNORE_SIZE
  stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -78,6 +79,7 @@ func configure(source: Texture2D) -> void:
 
 func configure_work(person: String, on_location: bool) -> void:
  neck_height = .24 if on_location else .38
+ nod_angle = -.055 if on_location and person=="June" else .023
  frames = Art.floor_work_frames(person) if on_location else Art.work_frames(person)
  working = true
  hold_still=frames.size()==1
@@ -85,7 +87,7 @@ func configure_work(person: String, on_location: bool) -> void:
  work_rest_frame = 0
  greeting_pending = on_location and person=="Nora"
  show_frame(frames.size()-1 if greeting_pending else 0)
- material = UI.art_cutout()
+ material = UI.resident_cutout()
  elapsed = 0
  next_change = GESTURE_SECONDS
  if greeting_pending:

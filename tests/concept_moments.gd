@@ -15,6 +15,8 @@ func simulate(view: Control, dog: Node) -> void:
 	for frame in 1800:
 		dog._process(1.0/60)
 		view._process(1.0/60)
+		if view.kind=="Home" and view.phase=="returning":
+			check(view.prop.visible and view.prop.position.distance_to(dog.fetch_muzzle())<1,"The home ball follows the muzzle throughout the return")
 		if view.phase in ["ready","done"]: break
 
 func check_shoreline(game: Node, main: Control) -> void:
@@ -232,6 +234,27 @@ func run() -> void:
 		recovery_button.pressed.emit()
 		check(main.page == "Home","The recovery action returns directly to Home")
 	game.needs.Energy = 95
+	var tall_view=SubViewport.new()
+	tall_view.size=Vector2i(720,1558)
+	root.add_child(tall_view)
+	var tall_game=load("res://scenes/main.tscn").instantiate()
+	tall_view.add_child(tall_game)
+	for kind in ["Beach","Cottage","Lighthouse"]:
+		tall_game.show_page("Moment:"+kind)
+		await process_frame
+		await process_frame
+		var group=tall_game.world_host.get_node("IslandMomentView")
+		var dog=tall_game.habitat.puppy
+		var pet_height=dog.pose_height()*dog.scale.y
+		for resident in group.residents:
+			var adult_height=resident.texture.get_height()*resident.scale.y
+			check(pet_height/adult_height>=.25 and pet_height/adult_height<=.42,kind+" keeps the dog below a standing adult's waist")
+			if kind=="Lighthouse":
+				check(resident.get_index()<dog.get_index() and resident.get_index()<tall_game.habitat.playmate.get_index(),"Both foreground dogs remain visible in front of the lighthouse residents")
+		if kind in ["Beach","Lighthouse"]:
+			check(tall_game.habitat.playmate_height/pet_height>.72 and tall_game.habitat.playmate_height/pet_height<1.3,kind+" keeps both dogs at companion scale")
+	tall_view.queue_free()
+	await process_frame
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720)]:
 		var viewport = SubViewport.new()
 		viewport.size = dimensions

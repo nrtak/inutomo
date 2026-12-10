@@ -13,6 +13,7 @@ const ENTRIES = {
 	"first_trick":{"title":"Learning as a team","text":"Our first fully learned trick with Ben.","icon":"training_treat"},
 	"first_friend":{"title":"A familiar friendly face","text":"Our first island neighbor welcomed us.","icon":"heart"},
 	"first_find":{"title":"A little island treasure","text":"Our dog found something special to bring home.","icon":"shell"},
+	"fair_pennant":{"title":"Our place at the fair","text":"We signed the welcome pennant with a paw print.","icon":"welcome_ribbon"},
 	"first_festival":{"title":"Part of the island","text":"Our first celebration with the neighbors.","icon":"club"},
 	"festival_tour":{"title":"An island full of friends","text":"We joined every island gathering.","icon":"island"}
 }

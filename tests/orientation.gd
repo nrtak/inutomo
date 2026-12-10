@@ -110,7 +110,7 @@ func run():
 			in_view(row,dimensions,"Each menu row is fully on screen")
 		main.close_navigation()
 		for flag in IslandStory.FLAGS: game.life.story[flag]=true
-		for page in ["Island","Beach","Park","Puppy Club","Shop","Vet Clinic","Harbor","Keeper’s Cottage","Lighthouse Room","Journal","Bag","Life:Events"]:
+		for page in ["Island","Beach","Park","Puppy Club","Shop","Vet Clinic","Harbor","Keeper’s Cottage","Lighthouse","Lighthouse Room","Journal","Bag","Life:Events"]:
 			main.show_page(page)
 			main.arrange_screen()
 			await settle()
@@ -140,9 +140,11 @@ func run():
 						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_FLOOR)<1,"The clinic dog waits beside the standing vet")
 						check(not bounds.intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The patient clears the clinic controls")
 					elif grounded:
+						if page!="Puppy Club":
+							check(absf(dog.global_position.y-speaker.get_global_rect().end.y)<=dimensions.y*.06 and bounds.get_center().x>speaker.get_global_rect().get_center().x,page+" dog stands beside the resident on the same floor")
 						if page in ["Harbor","Park"]:
 							check(speaker.size.y<=dimensions.y*({"Harbor":.335,"Park":.36}[page])+1,"Crouching residents keep a seated figure's scale")
-						check(absf(speaker.get_rect().end.y-dimensions.y*{"Puppy Club":.59,"Harbor":.665}.get(page,.70))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
+						check(absf(speaker.get_rect().end.y-BeachStyle.resident_floor(page,dimensions))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
 						check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),page+" speech sits just above the resident")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
@@ -155,17 +157,10 @@ func run():
 					main.body.get_child(0).talk_to_june()
 					await settle()
 					var talk=main.resident_overlay
-					check(not dog.is_visible_in_tree(),"The location dog does not peek out behind the speaking portrait")
-					var portrait=talk.get_node("ConversationCharacter").get_child(0)
-					var room_view=talk.get_node("ConversationInterior")
-					check(room_view.get_global_rect().grow(.1).encloses(Rect2(Vector2.ZERO,Vector2(dimensions))),"The room fills the frame during dialogue at "+str(dimensions)+": "+str(room_view.get_global_rect()))
-					check(absf(portrait.get_global_rect().end.y-dimensions.y)<1,"The speaker fills the close-up to the bottom edge")
+					check(dog.is_visible_in_tree() and greeting.visible,"The dog and June stay in the shop during speech")
 					var bubble=talk.get_node("ConversationText")
-					var gap=portrait.global_position.y-bubble.get_global_rect().end.y
-					check(portrait.size.x>=dimensions.x*.83,"June fills the conversation view")
-					check(gap>=0 and gap<24,"June's dialogue stays just above her head on a tall screen")
-					var content=bubble.get_child(1).get_global_rect()
-					check(content.position.x-bubble.global_position.x>=28 and content.position.y-bubble.global_position.y>=18,"The text has space inside the rounded dialogue border")
+					check(not talk.has_node("ConversationCharacter") and not talk.has_node("ConversationInterior"),"Speaking keeps one room and one June")
+					check(not bubble.get_global_rect().intersects(bounds),"Shop dialogue leaves the dog visible")
 					in_view(bubble,dimensions,"Shop dialogue fits inside the safe area")
 					var close_button=bubble.find_children("*","Button",true,false)[0]
 					close_button.pressed.emit()
@@ -285,6 +280,12 @@ func run():
 	await settle()
 	var shiba = main.habitat.puppy
 	check(shiba.travel_height()*main.habitat.world.scale.y>=view.size.x*.44,"The player's Shiba stays large on the portrait Fetch field")
+	var coach=main.body.get_child(0).trainer
+	check(is_instance_valid(coach),"Ben joins the park handoff")
+	if is_instance_valid(coach):
+		var crouch_height=coach.get_rect().size.y*coach.scale.y
+		var height_ratio=shiba.travel_height()/crouch_height
+		check(height_ratio>=.40 and height_ratio<=.65,"Ben and the Shiba keep their relative size at the handoff")
 	main.show_page("Island")
 	await settle()
 	var map=main.world_host.get_child(0)

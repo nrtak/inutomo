@@ -33,7 +33,7 @@ var island_button: Button
 var leave_overlay: Control
 var outing_pause: Dictionary = {}
 var current_place = "Home"
-const LOCATION_PAGES = ["Park", "Beach", "Puppy Club", "Shop", "Vet Clinic", "Harbor", "Keeper’s Cottage", "Lighthouse", "Lighthouse Room"]
+const LOCATION_PAGES = ["Fairground", "Park", "Beach", "Puppy Club", "Shop", "Vet Clinic", "Harbor", "Keeper’s Cottage", "Lighthouse", "Lighthouse Room"]
 var pending_beach_mode = ""
 var resident_overlay: Control
 var pending_location_refresh = ""
@@ -809,6 +809,10 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 		return
 	if dest=="Mystery" and Game.life.connections.mystery not in [1,2,3]:
 		dest = "Puppy Club"
+	if dest=="Plans:Fairground": dest="Fairground"
+	if dest=="Fairground" and not IslandFestivals.fairground_open(Game):
+		show_feedback("Join two different neighbor festivals to open the Fairground.")
+		return
 	if dest == "Lighthouse Room" and not IslandAdventure.tower_open(Game):
 		show_feedback("Help Ren finish the cottage restoration first.")
 		return
@@ -847,9 +851,11 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 	event_finished = false
 	if dest!=favor_return_place and dest not in ["Fetch","Walk"]:
 		favor_return_place = ""
+	if dest!=page and (page in ["Home","Island"] or page in LOCATION_PAGES) and dest in IslandConnections.FAVORITE_LINES:
+		IslandConnections.record_outing(Game,dest)
 	page = dest
 	if dest in Art.BACKGROUNDS:
-		current_place = "Lighthouse" if dest == "Lighthouse Room" else dest
+		current_place = {"Lighthouse Room":"Lighthouse","Fairground":"Puppy Club"}.get(dest,dest)
 	clear_body()
 	update_navigation()
 	if dest=="Mystery":
@@ -945,7 +951,7 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 		"Island": island()
 		"Journal": journal_page()
 		"My Dogs": dogs_page()
-		"Puppy Club", "Shop", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Park", "Beach", "Harbor", "Keeper’s Cottage": location_page(dest,defer_picnic)
+		"Fairground", "Puppy Club", "Shop", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Park", "Beach", "Harbor", "Keeper’s Cottage": location_page(dest,defer_picnic)
 		"Bag": goods_page(false)
 		"Shop Goods": goods_page(true)
 		"Vet Supplies": goods_page(true, true)
@@ -969,8 +975,8 @@ func back_target() -> String:
 		return "Life:Friends"
 	if page=="Surprise": return IslandSurprises.place(Game)
 	if page.begins_with("Plans:"): return page.get_slice(":",1)
-	if page=="Life:Club Plans": return "Puppy Club"
-	if page.begins_with("Festival:"): return "Life:Events"
+	if page in ["Life:Club Plans","Fairground"]: return "Puppy Club"
+	if page.begins_with("Festival:"): return "Fairground" if festival_list_origin=="Fairground" else "Life:Events"
 	if page=="Tug": return "Home"
 	if page=="Mystery": return current_place
 	if page.begins_with("Moment:"): return IslandMoments.PLACES.get(page.get_slice(":",1),"Home")
@@ -1000,11 +1006,11 @@ func go_back() -> void:
 	if page.begins_with("Plans:"):
 		request_page(page.get_slice(":",1))
 		return
-	if page=="Life:Club Plans":
+	if page in ["Life:Club Plans","Fairground"]:
 		request_page("Puppy Club")
 		return
 	if page.begins_with("Festival:"):
-		request_page("Life:Events")
+		request_page(back_target())
 		return
 	if page=="Tug":
 		request_page("Home")
@@ -1244,11 +1250,7 @@ func show_intro() -> void:
 	intro_overlay = Control.new()
 	intro_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(intro_overlay)
-	var shade = ColorRect.new()
-	shade.color = Color(0.1, 0.18, 0.22, 0.18)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	intro_overlay.add_child(shade)
-	var col = UI.conversation_body(intro_overlay, Art.NORA, "Nora")
+	var col = UI.conversation_body(intro_overlay,"Nora")
 	intro_progress = UI.label("", 21, UI.TEAL)
 	col.add_child(intro_progress)
 	intro_text = UI.hint_label("", 27)
@@ -1318,10 +1320,11 @@ func show_location_hub(location: String) -> void:
 	if location=="Puppy Club":
 		habitat.background.z_index=-2
 		var neighbors=load("res://scripts/club_neighbors.gd").new()
+		neighbors.host = self
 		neighbors.player = habitat.puppy
 		world_host.add_child(neighbors)
 
-func show_resident(texture: Texture2D, character_name: String, role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false, picnic_invitation: bool = false) -> void:
+func show_resident(_texture: Texture2D, character_name: String, _role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false, picnic_invitation: bool = false) -> void:
 	if is_instance_valid(resident_overlay):
 		return
 	if is_instance_valid(notice_overlay):
@@ -1329,24 +1332,27 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	IslandLife.talk(Game, character_name)
 	var was_processing = Game.is_processing()
 	if page=="Life:Playdate": pause_outing_for_dialog()
-	var hud_was_visible = hud.visible
-	var foreground: Array = [world_host.get_node_or_null("LocationGreeting"),world_host.get_node_or_null("ClubNeighbors")]
-	if is_instance_valid(habitat):
-		foreground.append_array([habitat.puppy,habitat.playmate,habitat.playmate_name,habitat.playmate_shadow,habitat.clinic_station])
-	var hidden_characters: Array[WeakRef] = []
-	for character in foreground:
-		if is_instance_valid(character) and character.visible:
-			hidden_characters.append(weakref(character))
-			character.hide()
-	hud.visible = false
+	var greeting = world_host.get_node_or_null("LocationGreeting")
+	var actor: Control
+	var original_art: Texture2D
+	var actor_processing := false
+	var clinic_action = illustration and illustration.resource_path in [Art.CLINIC_CHECK_PATH,Art.CLINIC_GROOM_PATH] and is_instance_valid(habitat.clinic_station)
+	if is_instance_valid(greeting):
+		greeting.get_child(1).modulate.a=0.0
+		if greeting.character_name==character_name:
+			actor = habitat.clinic_station if character_name=="Leah" else greeting.get_child(0)
+	if is_instance_valid(actor) and not clinic_action and (illustration or at_work):
+		original_art=actor.texture
+		actor_processing=actor.is_processing()
+		actor.set_process(false)
+		actor.texture=illustration if illustration else Art.work_frames(character_name)[1]
+	if clinic_action:
+		actor=habitat.clinic_station
+		habitat.set_clinic_service(illustration.resource_path==Art.CLINIC_GROOM_PATH)
 	Game.set_process(false)
 	resident_overlay = Control.new()
 	resident_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(resident_overlay)
-	var shade = ColorRect.new()
-	shade.color = Color(0.1, 0.18, 0.22, 0.18)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	resident_overlay.add_child(shade)
 	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
 		var sequence=resident_overlay.get_node_or_null("ClinicVisit")
 		if is_instance_valid(sequence) and sequence.is_processing():
@@ -1354,10 +1360,11 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 			return
 		resident_overlay.queue_free()
 		resident_overlay = null
-		for ref in hidden_characters:
-			var character = ref.get_ref()
-			if is_instance_valid(character): character.show()
-		hud.visible = hud_was_visible
+		if clinic_action and is_instance_valid(habitat.clinic_station):
+			habitat.end_clinic_service()
+		elif original_art and is_instance_valid(actor):
+			actor.texture=original_art
+			actor.set_process(actor_processing)
 		Game.set_process(was_processing)
 		if page=="Life:Playdate": resume_outing_after_dialog()
 		if not return_to.is_empty():
@@ -1372,10 +1379,7 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 	close_button.custom_minimum_size = Vector2(108, 64)
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close_button.add_theme_font_size_override("font_size",22)
-	var room = ""
-	if is_instance_valid(habitat) and (habitat.indoor_page or habitat.location_presentation):
-		room = habitat.location
-	var content = UI.conversation_body(resident_overlay, texture, character_name, close_button, room, illustration, at_work)
+	var content = UI.conversation_body(resident_overlay,character_name,close_button,actor)
 	var result=UI.hint_label(text,25)
 	content.add_child(result)
 	if picnic_invitation:
@@ -1396,9 +1400,11 @@ func show_resident(texture: Texture2D, character_name: String, role: String, tex
 				,Color("c8eddd"))
 				choose.custom_minimum_size.y = 56
 				choices.add_child(choose)
-	if illustration and illustration.resource_path in [Art.CLINIC_CHECK_PATH,Art.CLINIC_GROOM_PATH] and not Game.reduce_motion:
+	if clinic_action and not Game.reduce_motion:
 		var visit=preload("res://scripts/clinic_visit.gd").new()
 		visit.grooming=illustration.resource_path==Art.CLINIC_GROOM_PATH
+		visit.station=habitat.clinic_station
+		visit.patient=habitat.puppy
 		visit.result=result
 		visit.close_button=close_button
 		resident_overlay.add_child(visit)

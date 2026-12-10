@@ -36,6 +36,19 @@ func run():
 	check(not IslandFestivals.valid({"Tidy":{"picked":7,"step":1}}),"Saved toys must match the completed count")
 	check(IslandFestivals.valid({"Tidy":{"picked":4,"step":1}}),"Players may pick the last toy first")
 	check(not IslandMemories.valid({"unknown":"2026-11-17"}),"Unknown memories cannot enter the save")
+	check(not IslandFestivals.fairground_open(game),"The fairground is a discovery for new players")
+	game.life.festivals.Picnic.visits=4
+	check(not IslandFestivals.fairground_open(game),"Repeats of the same gathering do not open the gate")
+	game.life.festivals.Run.visits=1
+	check(IslandFestivals.fairground_open(game),"Past participation in two different festivals counts immediately")
+	game.life.festivals=IslandFestivals.fresh()
+	for i in 3: IslandConnections.record_outing(game,"Beach")
+	check(IslandConnections.favorite_place(game)=="Beach","Three recent trips establish a favorite")
+	for i in 3: IslandConnections.record_outing(game,"Shop")
+	check(IslandConnections.favorite_place(game)=="","A tied preference has no special greeting")
+	for i in 5: IslandConnections.record_outing(game,"Shop")
+	check(IslandConnections.favorite_place(game)=="Shop" and game.life.connections.outings.size()==8,"A new routine gradually replaces earlier preferences")
+	check(IslandConnections.valid(game.life.connections) and IslandConnections.normalized({}).outings.is_empty(),"New and existing saves accept place memories")
 	var rotation={}
 	for day in ["2026-11-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06"]: rotation[IslandFestivals.featured(day)]=true
 	check(rotation.size()==IslandFestivals.EVENTS.size(),"The featured gathering rotates through every event")
@@ -72,6 +85,21 @@ func run():
 	var main=load("res://scenes/main.tscn").instantiate()
 	view.add_child(main)
 	await settle()
+	main.show_page("Fairground")
+	await settle()
+	check(main.page=="Fairground" and main.back_target()=="Puppy Club","Experienced players can enter the new meadow from the club")
+	main.body.get_child(0).hang_pennant()
+	await settle()
+	check(game.life.memories.has("fair_pennant") and main.habitat.background.has_node("SignedPawPrint"),"Signing the pennant leaves a visible permanent pawprint")
+	game.save_game()
+	game.load_game()
+	check(game.life.memories.has("fair_pennant") and IslandConnections.favorite_place(game)=="Shop","The pennant and favorite survive a reload")
+	var fair_id=IslandFestivals.featured()
+	game.life.festivals[fair_id]=IslandFestivals.fresh()[fair_id]
+	main.show_page("Festival:"+fair_id)
+	await settle()
+	check(game.life.festivals[fair_id].origin=="Fairground" and main.back_target()=="Fairground","Fairground gatherings retain their entry point")
+	main.show_page("Home")
 	for dimensions in [Vector2i(1152,648),Vector2i(720,1558)]:
 		view.size=dimensions
 		UI.safe_override={"left":20 if dimensions.y>dimensions.x else 105,"right":20 if dimensions.y>dimensions.x else 105,"top":60 if dimensions.y>dimensions.x else 20,"bottom":45 if dimensions.y>dimensions.x else 25}

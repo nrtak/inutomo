@@ -87,11 +87,11 @@ func run():
   var expected=action=="checkup" or game.coins>=12
   main.body.get_child(0).call(action)
   await process_frame
-  var patient=main.resident_overlay.get_node_or_null("ConversationCharacter/ClinicPatient")
-  check(is_instance_valid(patient)==expected,"Only completed clinic actions stage the dog beside Leah")
-  check(not main.habitat.clinic_station.visible,"The arrival exam station clears during a conversation")
+  var patient=main.habitat.puppy
+  check(main.habitat.clinic_service==expected,"Only completed clinic actions stage the dog beside Leah")
+  check(main.habitat.clinic_station.visible and patient.visible,"Leah and the dog stay in the clinic")
   if expected:
-   var station=patient.get_parent().get_child(0)
+   var station=main.habitat.clinic_station
    check(station.texture==Art.clinic_texture(action=="groom"),"The selected service uses its seasonal checkup or brush pose")
    check(patient.position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"Checkup and grooming keep the patient's paws on the table")
    var visit=main.resident_overlay.get_node("ClinicVisit")

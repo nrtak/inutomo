@@ -71,7 +71,7 @@ func run():
   main.close_photo_mode()
   check(greeting.visible,"Leaving photo mode restores Kai")
   main.show_resident(Art.KAI,"Kai","Beach lifeguard","Welcome!")
-  check(not greeting.visible,"A conversation never shows two copies of Kai")
+  check(greeting.visible and not main.resident_overlay.has_node("ConversationCharacter"),"Kai speaks from the beach")
   close_conversation(main.resident_overlay)
   check(greeting.visible,"Closing a conversation restores the location resident")
   game.breed = "Puppy"

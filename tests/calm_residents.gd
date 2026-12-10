@@ -77,7 +77,10 @@ func run():
   for pose in portrait.frames:
    check(pose.get_size()==portrait.frames[0].get_size(),"All conversation poses keep their framing")
   var full_frame = Art.resident_frames(source)[0]
-  check(portrait.frames[0].get_height() < full_frame.get_height()*0.78,"Every resident and outfit uses the larger torso framing")
+  if "/standing/" in full_frame.atlas.resource_path:
+   check(portrait.frames[0].atlas!=full_frame.atlas and portrait.frames[0].get_height()>=600,"Standing residents use dedicated close-up artwork in dialogue")
+  else:
+   check(portrait.frames[0].get_height() < full_frame.get_height()*0.78,"Every other resident uses the larger torso framing")
   if is_nora:
    check(portrait.frame_index==1 and portrait.texture==portrait.frames[1],"Nora starts with her smiling hello wave")
   if is_nora: portrait._process(4)

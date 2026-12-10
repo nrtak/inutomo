@@ -39,7 +39,7 @@ func _ready() -> void:
 	var person=IslandSurprises.OWNERS[state.buddy] if state.kind=="Visit" else IslandSurprises.REQUESTS[state.kind].person
 	var portrait=preload("res://scripts/speaker_face.gd").new()
 	portrait.speak(person)
-	portrait.material=UI.art_cutout()
+	portrait.material=UI.resident_cutout()
 	portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size=Vector2(118,114)

@@ -96,7 +96,7 @@ func run() -> void:
 	check(is_instance_valid(main.stage_overlay), "New stages open a growth celebration")
 	check(not game.is_processing(), "Growth moment pauses needs")
 	var event=main.stage_overlay
-	check(event.words.text.contains(game.puppy_name) and event.has_node("ConversationCharacter"),"Nora introduces the player's dog before the reveal")
+	check(event.words.text.contains(game.puppy_name) and event.has_node("ConversationText") and main.habitat.puppy.visible,"Nora introduces the player's dog before the reveal")
 	event.next_button.pressed.emit()
 	check(event.sparkles.visible and event.words.text.contains("young puppy"),"The reveal shows the earned stage and celebration artwork")
 	event.next_button.pressed.emit()

@@ -16,8 +16,6 @@ func _ready() -> void:
 	for state in ["normal","hover","pressed","focus"]: add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	accessibility_name="Show result"
 	pressed.connect(reveal)
-	patient=get_parent().get_node("ConversationCharacter/ClinicPatient")
-	station=patient.get_parent().get_child(0)
 	result.self_modulate.a=0
 	caption=UI.label("Just a gentle brush…" if grooming else "Let’s listen for a moment…",25)
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE

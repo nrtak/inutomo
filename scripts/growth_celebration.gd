@@ -10,14 +10,7 @@ var dressed: bool
 func _ready() -> void:
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var backdrop=TextureRect.new()
-	backdrop.texture=Art.HOME
-	Daylight.apply_to(backdrop,"Home")
-	backdrop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	backdrop.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(backdrop)
-	var content=UI.conversation_body(self,Art.NORA,"Nora")
+	var content=UI.conversation_body(self,"Nora")
 	words=UI.label("",25)
 	content.add_child(words)
 	portrait=TextureRect.new()

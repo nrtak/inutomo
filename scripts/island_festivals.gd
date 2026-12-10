@@ -9,6 +9,23 @@ const EVENTS = {
 	"Tricks":{"name":"Neighbor Trick Showcase","place":"Park","host":"Ben","neighbors":["Ben","Kai"],"icon":"training_treat","intro":"Sit, paw, then a bow! Little tries get the biggest cheers.","steps":["A patient little sit","Offer a friendly paw","Finish with a cheerful bow"]},
 	"Tidy":{"name":"Clubhouse Tidy-Up","place":"Puppy Club","host":"Nora","neighbors":["Nora","Ben"],"icon":"club","intro":"Help me put the toys away before the next playdate. Tap each toy and your dog will find it.","steps":["Collect the ball","Find the rope toy","Gather the plush toy"]}
 }
+const FAIR_STALLS={
+	"June":["June’s ribbon stall","Hold these two up to the light. See how the blue one turns green? That’s the ribbon I’d pick for the arch."],
+	"Ren":["Ren’s lantern bench","I put a little bell under this lamp. Even with their eyes closed, the pups can find the way back."],
+	"Leah":["Leah’s water stop","I set the little bowls in the shade. Your pup can reach this one without even stretching."],
+	"Kai":["Kai’s shell table","Hold this shell to your ear. Hear that little rush? It always makes me want to run down to the water."],
+	"Owen":["Owen’s knot corner","One loop, then another. Give the loose end a tug! That should keep the flags up in a sea breeze."],
+	"Ben":["Ben’s practice ring","I left the last hoop on the grass. Walking through counts, too. The cheering is the best part."],
+	"Nora":["Nora’s picnic table","There’s a space by my blanket. Milo’s been saving it for a friend with four paws."]
+}
+
+static func fair_guest(date: String = "") -> String:
+	if date.is_empty(): date=IslandLife.today()
+	var hosts=FAIR_STALLS.keys()
+	var slot=posmod(int(Time.get_unix_time_from_datetime_string(date)/86400),hosts.size())
+	var lead=EVENTS[featured(date)].host
+	return hosts[(slot+1)%hosts.size()] if hosts[slot]==lead else hosts[slot]
+
 const PORTRAITS = {"Ben":Art.BEN,"Nora":Art.NORA,"Kai":Art.KAI,"June":Art.JUNE,"Leah":Art.LEAH,"Owen":Art.OWEN,"Ren":Art.REN}
 
 static func fresh() -> Dictionary:
@@ -48,6 +65,16 @@ static func featured(date: String = "") -> String:
 	var day = int(Time.get_unix_time_from_datetime_string(date)/86400)
 	return EVENTS.keys()[posmod(day,EVENTS.size())]
 
+# Count different gatherings so repeating a single game never advances the gate.
+static func gatherings_shared(game: Node) -> int:
+	var count=0
+	for entry in game.life.festivals.values():
+		if entry.visits>0: count+=1
+	return count
+
+static func fairground_open(game: Node) -> bool:
+	return gatherings_shared(game)>=2
+
 static func begin(game: Node, id: String, origin: String = "Home") -> Dictionary:
 	if id not in EVENTS: return {}
 	var entry: Dictionary = game.life.festivals[id]
@@ -79,6 +106,7 @@ static func advance(game: Node, id: String, expected: int, success: bool = true,
 	var text = ["Lovely teamwork!","Everyone is cheering you on!","What a lovely day together!"][expected]
 	if entry.step==3:
 		entry.claimed=IslandLife.today() if IslandLife.today()>=entry.started else entry.started
+		var already_open=fairground_open(game)
 		entry.visits=mini(100000,entry.visits+1)
 		entry.best=maxi(entry.best,entry.score)
 		var earned = mini(15,1000000-game.coins)
@@ -95,6 +123,9 @@ static func advance(game: Node, id: String, expected: int, success: bool = true,
 		for person in EVENTS[id].neighbors: IslandLife.talk(game,person)
 		game.remember("Shared the "+EVENTS[id].name+" with "+", ".join(EVENTS[id].neighbors)+".")
 		text="Everyone thanks you for joining! "+IslandLife.coin_reward_text(earned)+(" Happiness +%d." % happiness_gained if happiness_gained>0 else " A happy memory is saved.")
+		if not already_open and fairground_open(game):
+			text+=" Nora opened the Fairground gate at Puppy Club!"
+			game.remember("Nora opened the Fairground gate at Puppy Club.")
 	game.changed.emit()
 	game.save_game()
 	return {"ok":true,"text":text,"done":entry.step==3}

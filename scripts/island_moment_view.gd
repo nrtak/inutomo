@@ -19,6 +19,9 @@ var last_block = ""
 var residents: Array[Sprite2D] = []
 var recall_cues: Array[Texture2D] = []
 var return_point = Vector2(610,610)
+var pickup_clock=0.0
+var ball_on_floor=Vector2.ZERO
+var approach_left=false
 var nudge_clock=0.0
 var nudge_finished=false
 var uncover_on_arrival=false
@@ -47,9 +50,13 @@ func _ready() -> void:
 	dog.decision = 3600
 	var portrait=host.size.y>host.size.x
 	var zoom = PuppyActor.SCENE_ZOOM * (1.25 if kind=="Home" else 1.0)
-	dog.scale = Vector2.ONE * ((270.0*zoom if portrait else 210.0) / dog.awake_height())
-	dog.illustrated_width = (365.0*zoom if portrait else 300.0) / dog.scale.x
-	dog.illustrated_height = (295.0*zoom if portrait else 250.0) / dog.scale.y
+	var adult_height=BeachStyle.story_adult_height(host.size,habitat.world.scale.y)
+	var dog_height=270.0*zoom if portrait else 210.0
+	if portrait and kind!="Home":
+		dog_height=BeachStyle.dog_height_beside_adult(adult_height,Game.growth_fraction())
+	dog.scale = Vector2.ONE * (dog_height / dog.awake_height())
+	dog.illustrated_width = dog_height*1.4 / dog.scale.x
+	dog.illustrated_height = dog_height*1.12 / dog.scale.y
 	dog.reaction_above_head = true
 	if kind == "Home":
 		dog.walk_area = PackedVector2Array([Vector2(430,570),Vector2(850,570),Vector2(920,635),Vector2(430,655)])
@@ -58,7 +65,7 @@ func _ready() -> void:
 		for item in habitat.decor_sprites.values(): item.visible = false
 	if kind in ["Beach", "Lighthouse"]:
 		habitat.visiting_buddy = "Momo"
-		habitat.playmate_height = 200
+		habitat.playmate_height = adult_height*.33 if portrait else 200.0
 		habitat.show_playmate()
 		habitat.playmate.position = Vector2(850,630) if kind == "Beach" else Vector2(780,640)
 		habitat.playmate_name.visible = false
@@ -93,15 +100,11 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 		recall_cues=Art.work_frames("Ben")
 		art=recall_cues[1]
 	if host.size.y>host.size.x:
-		height=minf(height*1.25,410.0*art.get_height()/art.get_width())
+		var adult_height=BeachStyle.story_adult_height(host.size,host.habitat.world.scale.y)
+		height=minf(adult_height*(.63 if person=="Ben" else 1.0),410.0*art.get_height()/art.get_width())
 		var half=height*.5*art.get_width()/art.get_height()
 		feet.x=clampf(feet.x,190+half,1090-half)
-		feet.y=450 if kind=="Lighthouse" else 488
-	var shadow = Sprite2D.new()
-	shadow.texture = preload("res://assets/manga/puppies/shadow.svg")
-	shadow.scale = Vector2(1.75,0.8)
-	shadow.position = feet + Vector2(0,-4)
-	host.habitat.world.add_child(shadow)
+		feet.y=578
 	var actor = Sprite2D.new()
 	actor.add_to_group("resident_art")
 	actor.texture = art
@@ -111,6 +114,8 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 	actor.position = feet
 	actor.flip_h = flipped
 	host.habitat.world.add_child(actor)
+	if kind=="Lighthouse":
+		host.habitat.world.move_child(actor,host.habitat.puppy.get_index())
 	residents.append(actor)
 
 func build_ui() -> void:
@@ -237,7 +242,13 @@ func begin() -> void:
 		return
 	phase = "outbound"
 	match kind:
-		"Home": waypoints = [WalkArea.nearest(dog.walk_area,prop.position)]
+		"Home":
+			approach_left=prop.position.x<dog.position.x
+			var offset=PuppyActor.contact_offset(4,PuppyActor.PAW_TIP)*dog.travel_height()/PuppyActor.CONTACT_GROUND_HEIGHT*dog.scale
+			if approach_left: offset.x=-offset.x
+			var pickup=WalkArea.nearest(dog.walk_area,prop.position-offset)
+			ball_on_floor=prop.position
+			waypoints=[pickup]
 		"Recall":
 			waypoints = [Vector2(850,595),Vector2(850,515),Vector2(760,515),Vector2(650,525),Vector2(530,515)]
 			# A familiar path with a patient pause on alternate practices.
@@ -258,7 +269,6 @@ func finish() -> void:
 	host.habitat.puppy.decision = 3600
 	if kind == "Home":
 		host.habitat.puppy.illustrated_pose = "Bow"
-		prop.position = home_ball_point()
 		prop.visible = true
 	refresh()
 	speech.set_hint(result.text if Game.save_error.is_empty() else Game.save_error)
@@ -266,7 +276,9 @@ func finish() -> void:
 func restart() -> void:
 	phase = "waiting"
 	uncover_on_arrival=false
-	if kind == "Home": host.habitat.puppy.illustrated_pose = "Bow"
+	if kind == "Home":
+		host.habitat.puppy.illustrated_pose = "Bow"
+		prop.position=home_ball_point()
 	if kind == "Recall":
 		host.habitat.puppy.position = Vector2(880,630)
 		host.habitat.puppy.target = host.habitat.puppy.position
@@ -325,18 +337,52 @@ func _process(delta: float) -> void:
 			prop.position=return_point+Vector2(64,5)+Vector2(46,14)*roll
 			prop.rotation=roll*.85 if not Game.reduce_motion else 0.0
 			nudge_finished=progress>=1
-	if not Game.can_explore() and phase in ["outbound","returning","ready"]:
+	if not Game.can_explore() and phase in ["outbound","pickup","returning","release","ready"]:
 		phase = "waiting"
 		waypoints.clear()
+		dog.returning_ball=false
+		dog.fetch_mouth_down=false
+		if kind=="Home":
+			prop.position=home_ball_point()
+			dog.illustrated_pose="Bow"
 		dog.target = dog.position
 		prop.visible = kind in ["Home","Lighthouse"]
 		refresh()
+	if kind=="Home" and phase=="pickup":
+		pickup_clock+=delta
+		dog.pickup_frame=4 if pickup_clock<.25 else (6 if pickup_clock<.64 else 7)
+		if Game.breed=="Shiba Inu": dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
+		var bite=dog.contact_point(6,PuppyActor.GRIPS[6]) if Game.breed=="Shiba Inu" else dog.fetch_muzzle()
+		prop.position=ball_on_floor.lerp(bite,smoothstep(0,.36,pickup_clock)) if pickup_clock<.36 else dog.fetch_muzzle()
+		prop.rotation=0 if Game.reduce_motion else PI*smoothstep(0,.36,pickup_clock)
+		if pickup_clock>=.8:
+			dog.fetch_mouth_down=false
+			dog.returning_ball=true
+			dog.target=return_point
+			phase="returning"
+	if kind=="Home" and phase=="returning": prop.position=dog.fetch_muzzle()
+	if kind=="Home" and phase=="release":
+		pickup_clock+=delta
+		var floor_point=Vector2(ball_on_floor.x,dog.position.y-prop.texture.get_height()*prop.scale.y*.45)
+		prop.position=ball_on_floor.lerp(floor_point,smoothstep(0,.30,pickup_clock))
+		if pickup_clock>=.35:
+			dog.fetch_mouth_down=false
+			finish()
 	if phase in ["outbound","returning"] and dog.position.distance_to(dog.target)<2:
 		if not waypoints.is_empty(): dog.target = waypoints.pop_front()
 		elif kind == "Home" and phase == "outbound":
-			phase = "returning"
-			prop.visible = false
-			dog.target = return_point
+			phase="pickup"
+			pickup_clock=0
+			dog.fetch_mouth_down=true
+			dog.pickup_frame=4
+			dog.sprite.flip_h=approach_left
+		elif kind=="Home":
+			phase="release"
+			ball_on_floor=prop.position
+			pickup_clock=0
+			dog.returning_ball=false
+			dog.fetch_mouth_down=true
+			dog.pickup_frame=7
 		elif kind in ["Beach","Cottage"]:
 			phase = "ready"
 			dog.illustrated_pose = "Sniff"
