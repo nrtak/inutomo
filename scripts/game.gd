@@ -341,7 +341,7 @@ func clinic_checkup() -> String:
 		if needs[key] < needs[lowest]:
 			lowest = key
 	var advice = {"Hunger": "A meal at Home would feel lovely.", "Happiness": "A little Play, Fetch or a Walk would brighten the day.", "Energy": "A cozy Rest at Home is a good next step.", "Cleanliness": "Try Care at Home, or a gentle grooming here."}[lowest]
-	return personalize("Let's check on Mochi!\n\nFullness: %d    Happiness: %d\nEnergy: %d    Cleanliness: %d\n\n" % [needs.Hunger, needs.Happiness, needs.Energy, needs.Cleanliness]) + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)
+	return personalize("Let's check on Mochi! ") + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)
 
 func need_label(key: String) -> String:
 	return "Fullness" if key == "Hunger" else key

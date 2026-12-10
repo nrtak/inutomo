@@ -35,6 +35,7 @@ var outing_pause: Dictionary = {}
 var current_place = "Home"
 const LOCATION_PAGES = ["Fairground", "Park", "Beach", "Puppy Club", "Shop", "Vet Clinic", "Harbor", "Keeper’s Cottage", "Lighthouse", "Lighthouse Room"]
 var pending_beach_mode = ""
+var release_resident: Callable
 var resident_overlay: Control
 var pending_location_refresh = ""
 var stage_overlay: Control
@@ -857,6 +858,9 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 			return
 		get_tree().change_scene_to_file("res://scenes/start_menu.tscn")
 		return
+	if release_resident.is_valid():
+		release_resident.call()
+		pending_location_refresh=""
 	if dest not in ["Shop","Shop Goods","Plans:Shop"]:
 		shop_toy_seen_this_visit=false
 	var leaving_festival = page.begins_with("Festival:") and dest=="Life:Events"
@@ -1305,6 +1309,7 @@ func advance_intro() -> void:
 		return
 	Game.intro_seen = true
 	Game.save_game()
+	intro_overlay.hide()
 	intro_overlay.queue_free()
 	intro_overlay = null
 	hud.visible = true
@@ -1349,14 +1354,15 @@ func show_location_hub(location: String) -> void:
 	hub.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(hub)
 	if location=="Puppy Club":
-		habitat.background.z_index=-2
+		habitat.background.z_index=-3
 		var neighbors=load("res://scripts/club_neighbors.gd").new()
 		neighbors.host = self
+		neighbors.habitat = habitat
 		neighbors.player = habitat.puppy
 		world_host.add_child(neighbors)
 
 func show_resident(_texture: Texture2D, character_name: String, _role: String, text: String, illustration: Texture2D = null, return_to: String = "", at_work: bool = false, picnic_invitation: bool = false) -> void:
-	if is_instance_valid(resident_overlay):
+	if has_open_overlay():
 		return
 	if is_instance_valid(notice_overlay):
 		notice_overlay.visible = false
@@ -1384,20 +1390,32 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 	resident_overlay = Control.new()
 	resident_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(resident_overlay)
-	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
-		var sequence=resident_overlay.get_node_or_null("ClinicVisit")
-		if is_instance_valid(sequence) and sequence.is_processing():
-			sequence.reveal()
-			return
-		resident_overlay.queue_free()
+	var dialogue=resident_overlay
+	var hub=body.get_child(0) if body.get_child_count()>0 and body.get_child(0) is LocationHub else null
+	var scene_floor=habitat if hub and is_instance_valid(actor) else null
+	if hub: hub.hide()
+	if is_instance_valid(scene_floor): scene_floor.set_conversation_framing(true)
+	release_resident=func():
+		dialogue.hide()
+		dialogue.queue_free()
 		resident_overlay = null
-		if clinic_action and is_instance_valid(habitat.clinic_station):
+		if is_instance_valid(scene_floor): scene_floor.set_conversation_framing(false)
+		if is_instance_valid(hub): hub.show()
+		if clinic_action and is_instance_valid(habitat) and is_instance_valid(habitat.clinic_station):
 			habitat.end_clinic_service()
 		elif original_art and is_instance_valid(actor):
 			actor.texture=original_art
 			actor.set_process(actor_processing)
 		Game.set_process(was_processing)
 		if page=="Life:Playdate": resume_outing_after_dialog()
+		release_resident=Callable()
+	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
+		if resident_overlay!=dialogue or dialogue.is_queued_for_deletion(): return
+		var sequence=dialogue.get_node_or_null("ClinicVisit")
+		if is_instance_valid(sequence) and sequence.is_processing():
+			sequence.reveal()
+			return
+		release_resident.call()
 		if not return_to.is_empty():
 			pending_location_refresh = ""
 			show_page(return_to,picnic_invitation)
@@ -1410,24 +1428,33 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 	close_button.custom_minimum_size = Vector2(108, 64)
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close_button.add_theme_font_size_override("font_size",22)
-	var content = UI.conversation_body(resident_overlay,character_name,close_button,actor)
-	var result=UI.hint_label(text,25)
-	content.add_child(result)
+	dialogue.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			dialogue.accept_event()
+			if not event.pressed and not event.canceled: close_button.pressed.emit()
+	)
+	var content = UI.conversation_body(dialogue,character_name,close_button,actor)
+	var speech=preload("res://scripts/speech_pages.gd").new()
+	content.add_child(speech)
+	speech.say(text)
+	var readings: PanelContainer
+	if illustration==Art.CLINIC_CHECK and not PuppyHealth.unwell(Game):
+		readings=UI.checkup_card(dialogue,actor,Game.puppy_name,Game.needs)
 	if picnic_invitation:
 		var state: Dictionary = Game.life.surprises
 		if state.picnic_shared:
-			result.set_hint(text+" Milo still remembers our picnic at the "+state.picnic_place+"!")
+			speech.say(text+" Milo still remembers our picnic at the "+state.picnic_place+"!")
 		elif state.picnic_place != "":
-			result.set_hint(text+" Milo and I will meet you at the "+state.picnic_place+".")
+			speech.say(text+" Milo and I will meet you at the "+state.picnic_place+".")
 		else:
-			result.set_hint(text+" Where shall we take Milo for a picnic?")
+			speech.say(text+" Where shall we take Milo for a picnic?")
 			var choices = HBoxContainer.new()
 			content.add_child(choices)
 			for place in IslandSurprises.PICNIC_PLACES:
 				var choose = UI.button(place,func():
 					if IslandSurprises.plan_picnic(Game,place):
 						choices.hide()
-						result.set_hint("It's a date! Look for our blanket at the "+place+".")
+						speech.say("It's a date! Look for our blanket at the "+place+".")
 				,Color("c8eddd"))
 				choose.custom_minimum_size.y = 56
 				choices.add_child(choose)
@@ -1436,7 +1463,9 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 		visit.grooming=illustration.resource_path==Art.CLINIC_GROOM_PATH
 		visit.station=habitat.clinic_station
 		visit.patient=habitat.puppy
-		visit.result=result
+		visit.result=speech.words
+		visit.readings=readings
+		visit.pager=speech.paging
 		visit.close_button=close_button
 		resident_overlay.add_child(visit)
 
@@ -1541,11 +1570,12 @@ func request_page(dest: String) -> void:
 func close_leave_prompt() -> void:
 	resume_outing_after_dialog()
 	if is_instance_valid(leave_overlay):
+		leave_overlay.hide()
 		leave_overlay.queue_free()
 	leave_overlay = null
 
 func open_navigation() -> void:
-	if is_instance_valid(navigation_overlay):
+	if has_open_overlay():
 		return
 	pause_outing_for_dialog()
 	navigation_overlay = Control.new()
@@ -1646,6 +1676,7 @@ func open_navigation() -> void:
 func close_navigation() -> void:
 	resume_outing_after_dialog()
 	if is_instance_valid(navigation_overlay):
+		navigation_overlay.hide()
 		navigation_overlay.queue_free()
 	navigation_overlay = null
 
@@ -1679,7 +1710,7 @@ func home_action(kind: String) -> void:
 		Game.action(kind)
 
 func open_photo_mode() -> void:
-	if is_instance_valid(photo_overlay):
+	if has_open_overlay():
 		return
 	if not page.begins_with("Moment:") and page not in ["Home", "Shop", "Park", "Beach", "Puppy Club", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Harbor", "Keeper’s Cottage"]:
 		show_page("Home")
@@ -1728,7 +1759,7 @@ func open_photo_mode() -> void:
 		caption.add_theme_constant_override("shadow_offset_y",1)
 		photo_stamp.add_child(caption)
 	photo_overlay = Control.new()
-	photo_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	photo_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	photo_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(photo_overlay)
 	var row = HBoxContainer.new()
@@ -1762,6 +1793,7 @@ func close_photo_mode() -> void:
 		photo_stamp.queue_free()
 	photo_stamp = null
 	if is_instance_valid(photo_overlay):
+		photo_overlay.hide()
 		photo_overlay.queue_free()
 	photo_overlay = null
 	if photo_greeting != null and is_instance_valid(photo_greeting.get_ref()):
@@ -1808,7 +1840,7 @@ func capture_photo() -> void:
 	show_feedback("Photo saved to your island album." if result == OK else "Photo could not be saved. Please try again.")
 
 func show_need_tip(key: String) -> void:
-	if is_instance_valid(tip_overlay):
+	if has_open_overlay():
 		return
 	pause_outing_for_dialog()
 	var tips = {"Hunger": "Feed a fresh meal at Home. Treats add a little extra.", "Happiness": "Play, pet your puppy, or enjoy a Walk or Fetch together.", "Energy": "Choose Rest for a cozy nap. Wake when you're ready.", "Cleanliness": "Choose Care at Home, or use shampoo from your Bag."}
@@ -1832,6 +1864,7 @@ func show_need_tip(key: String) -> void:
 	content.add_child(UI.hint_label(tips[key], 27))
 	content.add_child(UI.label("Fuller bars mean your puppy feels better.", 23))
 	content.add_child(UI.button("Got it", func():
+		tip_overlay.hide()
 		tip_overlay.queue_free()
 		tip_overlay = null
 		resume_outing_after_dialog()

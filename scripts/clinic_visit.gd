@@ -6,6 +6,8 @@ var close_button: Button
 var patient: PuppyActor
 var station: TextureRect
 var caption: Label
+var readings: PanelContainer
+var pager: Control
 var elapsed=0.0
 var fur: ShaderMaterial
 var original_material: Material
@@ -17,6 +19,8 @@ func _ready() -> void:
 	accessibility_name="Show result"
 	pressed.connect(reveal)
 	result.self_modulate.a=0
+	if readings: readings.hide()
+	if pager: pager.modulate.a=0
 	caption=UI.label("Just a gentle brush…" if grooming else "Let’s listen for a moment…",25)
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	result.add_child(caption)
@@ -55,4 +59,6 @@ func reveal() -> void:
 	if grooming: move_brush(0)
 	caption.hide()
 	result.self_modulate.a=1
+	if readings: readings.show()
+	if pager: pager.modulate.a=1
 	close_button.text="Close"

@@ -67,11 +67,11 @@ func run():
  await create_timer(0.12).timeout
  # SceneTree timers can fire before this frame applies the button tween.
  await process_frame
- check(button.scale.x < 1,"Touch feedback gives a small press animation")
+ check(button.self_modulate.v < 1 and button.scale==Vector2.ONE,"Touch feedback gives a small press animation")
  button.button_up.emit()
  await create_timer(0.12).timeout
  await process_frame
- check(is_equal_approx(button.scale.x,1),"Releasing restores the button without changing layout")
+ check(is_equal_approx(button.self_modulate.v,1) and button.scale==Vector2.ONE,"Releasing restores the button without changing layout")
  check(PuppySteps.COINS.reduce(func(total,value):return total+value,0)<=20,"Daily step rewards stay supplemental to normal play")
  check(Goods.ITEMS.PuppyMeal.price<=10 and Goods.ITEMS.Treat.price<=10,"A normal outing can cover a basic meal or treat")
  main.show_page("Home")

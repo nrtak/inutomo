@@ -93,7 +93,17 @@ func run():
   if expected:
    var station=main.habitat.clinic_station
    check(station.texture==Art.clinic_texture(action=="groom"),"The selected service uses its seasonal checkup or brush pose")
-   check(patient.position.distance_to(station.position+station.size*Art.CLINIC_PAWS)<1,"Checkup and grooming keep the patient's paws on the table")
+   var pad=station.position+station.size*Art.CLINIC_PAWS
+   check(absf(patient.position.y-pad.y)<1,"Checkup and grooming keep the patient's paws at table height")
+   if action=="checkup":
+    var coat=patient.sprite.get_global_transform()*patient.sprite.get_rect()
+    var offset=station.get_child(0).material.get_shader_parameter("chest_offset")
+    var diaphragm=station.global_position+station.size*(Art.STETHOSCOPE_CENTER+offset)
+    var on_dog=(diaphragm-coat.position)/coat.size
+    check(Rect2(.20,.54,.11,.11).has_point(on_dog),"Leah listens on the pale front chest below the chin")
+    check(patient.sprite.flip_h and station.material.get_shader_parameter("chest_offset")==offset,"The foreground hand and tubing meet the left-facing patient")
+   else:
+    check(patient.position.distance_to(pad)<1,"Grooming uses the brush alignment")
    var visit=main.resident_overlay.get_node("ClinicVisit")
    check(visit.result.self_modulate.a==0,"Leah begins the service before displaying the result")
    visit._process(.62)

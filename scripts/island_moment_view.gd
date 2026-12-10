@@ -5,6 +5,7 @@ var kind = "Home"
 var phase = "waiting"
 var waypoints: Array[Vector2] = []
 var bubble: PanelContainer
+var tail: Polygon2D
 var speech: CommandHint
 var panel: PanelContainer
 var content: VBoxContainer
@@ -127,7 +128,7 @@ func build_ui() -> void:
 	words.add_child(UI.label({"Home":Game.puppy_name,"Recall":"Ben","Beach":"Kai","Cottage":"Ren","Lighthouse":"Nora & Ren"}[kind],23,Color("237d82")))
 	speech = UI.hint_label("",21)
 	words.add_child(speech)
-	var tail = Polygon2D.new()
+	tail = Polygon2D.new()
 	tail.polygon = PackedVector2Array([Vector2(12,0),Vector2(-4,18),Vector2(40,0)])
 	tail.color = Color("fff6e5")
 	bubble.add_child(tail)
@@ -422,6 +423,7 @@ func arrange() -> void:
 		bubble.custom_minimum_size.x=width
 		speech.custom_minimum_size.x=width-40
 		bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+		if tail: UI.clear_event_faces(bubble,residents,panel,tail)
 		return
 	var width = clampf(size.x*0.28,290,350)
 	var controls_left = kind in ["Cottage","Lighthouse"]

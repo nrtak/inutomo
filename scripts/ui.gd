@@ -123,32 +123,69 @@ static func column(gap: int = 12) -> VBoxContainer:
 class ConversationPanel extends PanelContainer:
 	var actor: Control
 	var tail: Polygon2D
-	var scroll: ScrollContainer
 	var content: VBoxContainer
+
+	# The clinic plate includes the exam table. Its centre is well to Leah's right.
+	func speaker_face(bounds: Rect2) -> Rect2:
+		var clinic=actor.name=="ExamStation"
+		var standing=clinic and actor.texture is AtlasTexture
+		var left=(.08 if standing else .14) if clinic else .27
+		var right=(.40 if standing else .55) if clinic else .74
+		return Rect2(bounds.position+bounds.size*Vector2(left,0),bounds.size*Vector2(right-left,.24))
+
+	func aim_tail(base: Vector2, normal: Vector2, mouth: Vector2) -> void:
+		var towards=mouth-(position+base)
+		var tip=towards.normalized()*clampf(towards.length()-9,6,52)
+		var along=Vector2(-normal.y,normal.x)
+		tail.position=base
+		tail.polygon=PackedVector2Array([-along*14-normal*2,tip,along*10-normal*2])
+		tail.get_child(0).points=tail.polygon
 
 	func arrange() -> void:
 		var parent := get_parent() as Control
 		if not is_inside_tree() or not parent or parent.is_queued_for_deletion(): return
-		var safe = UI.safe_insets(24)
-		var width = minf(570,parent.size.x-safe.left-safe.right)
-		var top = safe.top+78
-		var x = safe.left
-		var head = Vector2(x+width*.5,parent.size.y*.53)
-		if is_instance_valid(actor):
-			var bounds = actor.get_global_rect()
-			head = parent.get_global_transform().affine_inverse()*(bounds.position+Vector2(bounds.size.x*.5,0))
-			x = clampf(head.x-width*.35,safe.left,maxf(safe.left,parent.size.x-safe.right-width))
-		var max_body = maxf(82,minf(parent.size.y*.38,head.y-top-110))
-		scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,max_body)
-		size = Vector2(width,get_combined_minimum_size().y)
-		position = Vector2(x,maxf(top,head.y-size.y-12) if is_instance_valid(actor) else top)
-		tail.position = Vector2(clampf(head.x-x,20,width-20),size.y)
+		var safe=UI.safe_insets(24)
+		var room=Rect2(Vector2(safe.left,safe.top),parent.size-Vector2(safe.left+safe.right,safe.top+safe.bottom))
+		var width=minf(570,room.size.x)
+		var header_bottom=room.position.y+78
+		if not is_instance_valid(actor):
+			size=Vector2(width,get_combined_minimum_size().y)
+			position=Vector2(room.position.x,clampf(header_bottom,room.position.y,maxf(room.position.y,room.end.y-size.y)))
+			return
+		var bounds: Rect2=parent.get_global_transform().affine_inverse()*actor.get_global_rect()
+		var face=speaker_face(bounds)
+		var mouth=face.position+face.size*Vector2(.55,.78)
+		var right_space=room.end.x-face.end.x-14
+		var left_space=face.position.x-room.position.x-14
+		var beside=maxf(left_space,right_space)>=245 and face.position.y-header_bottom<320
+		if beside: width=minf(width,maxf(left_space,right_space))
+		size=Vector2(width,get_combined_minimum_size().y)
+		if beside and size.x<=maxf(left_space,right_space)+1:
+			var right=right_space>=left_space
+			position.x=face.end.x+14 if right else face.position.x-size.x-14
+			# Lift the card above hands, dogs and exam-table props. Its lower edge
+			# can sit just above the mouth when the speaker is near the top.
+			position.y=clampf(mouth.y-size.y-12,minf(header_bottom,maxf(room.position.y,room.end.y-size.y)),maxf(room.position.y,room.end.y-size.y))
+			var edge=Vector2(0 if right else size.x,clampf(mouth.y-position.y-12,24,size.y-24))
+			aim_tail(edge,Vector2.LEFT if right else Vector2.RIGHT,mouth)
+			return
+		position.x=clampf(mouth.x-size.x*.4,room.position.x,maxf(room.position.x,room.end.x-size.x))
+		var above=face.position.y-size.y-16>=room.position.y
+		position.y=face.position.y-size.y-16 if above else clampf(face.end.y+16,room.position.y,maxf(room.position.y,room.end.y-size.y))
+		var edge=Vector2(clampf(mouth.x-position.x+18,24,size.x-24),size.y if above else 0)
+		aim_tail(edge,Vector2.DOWN if above else Vector2.UP,mouth)
 
 # Keep dialogue on the current floor. An off-screen speaker is identified in the header.
 static func conversation_body(parent: Control, character_name: String, close_button: Button = null, actor: Control = null) -> VBoxContainer:
 	var panel = ConversationPanel.new()
 	panel.name = "ConversationText"
+	panel.mouse_filter=Control.MOUSE_FILTER_STOP
+	panel.z_index=12
 	var paper = speech_style(Color("fffdf6"), 32)
+	paper.content_margin_left=18
+	paper.content_margin_right=18
+	paper.content_margin_top=12
+	paper.content_margin_bottom=12
 	panel.add_theme_stylebox_override("panel",paper)
 	parent.add_child(panel)
 	var tail = Polygon2D.new()
@@ -157,6 +194,11 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	tail.color = paper.bg_color
 	tail.visible = is_instance_valid(actor)
 	panel.add_child(tail)
+	var rim=Line2D.new()
+	rim.width=paper.border_width_left
+	rim.default_color=paper.border_color
+	rim.antialiased=true
+	tail.add_child(rim)
 	var col = column(6)
 	panel.add_child(col)
 	var heading = HBoxContainer.new()
@@ -172,15 +214,12 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(speaker)
 	if close_button: heading.add_child(close_button)
-	var scroll = ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	col.add_child(scroll)
 	var content = column(6)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(content)
+	col.add_child(content)
 	panel.actor = actor
 	panel.tail = tail
-	panel.scroll = scroll
+	panel.set_meta("screen_layout_manual",true)
 	panel.content = content
 	parent.resized.connect(panel.arrange,CONNECT_DEFERRED)
 	if is_instance_valid(actor): actor.item_rect_changed.connect(panel.arrange,CONNECT_DEFERRED)
@@ -188,6 +227,88 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	panel.resized.connect(panel.arrange,CONNECT_DEFERRED)
 	panel.arrange.call_deferred()
 	return content
+
+class CheckupCard extends PanelContainer:
+	var station: Control
+	var readings: GridContainer
+
+	func arrange() -> void:
+		if not is_inside_tree() or not is_instance_valid(station): return
+		var dialogue=get_parent() as Control
+		var safe=UI.safe_insets(24)
+		var width=minf(460,dialogue.size.x-safe.left-safe.right)
+		readings.columns=1 if width<390 else 2
+		size=Vector2(width,get_combined_minimum_size().y)
+		var table: Rect2=dialogue.get_global_transform().affine_inverse()*station.get_global_rect()
+		position.x=clampf(table.get_center().x-size.x*.5,safe.left,maxf(safe.left,dialogue.size.x-safe.right-size.x))
+		position.y=clampf(table.end.y+12,safe.top,maxf(safe.top,dialogue.size.y-safe.bottom-size.y))
+
+static func checkup_card(dialogue: Control, station: Control, puppy_name: String, needs: Dictionary) -> PanelContainer:
+	var chart=CheckupCard.new()
+	chart.name="CheckupCard"
+	chart.z_index=10
+	chart.station=station
+	chart.add_theme_stylebox_override("panel",style(Color("fff6e5"),24))
+	dialogue.add_child(chart)
+	var column_box=column(6)
+	chart.add_child(column_box)
+	var title=label(puppy_name+"’s checkup",23,TEAL_INK)
+	column_box.add_child(title)
+	chart.readings=care_readings(needs)
+	column_box.add_child(chart.readings)
+	dialogue.resized.connect(chart.arrange,CONNECT_DEFERRED)
+	if is_instance_valid(station): station.item_rect_changed.connect(chart.arrange,CONNECT_DEFERRED)
+	chart.minimum_size_changed.connect(chart.arrange,CONNECT_DEFERRED)
+	chart.arrange.call_deferred()
+	return chart
+
+static func care_readings(needs: Dictionary) -> GridContainer:
+	var grid=GridContainer.new()
+	grid.name="CareReadings"
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",18)
+	grid.add_theme_constant_override("v_separation",8)
+	for key in ["Hunger","Happiness","Energy","Cleanliness"]:
+		var row=HBoxContainer.new()
+		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		grid.add_child(row)
+		var icon=TextureRect.new()
+		icon.texture=care_icon(key)
+		icon.custom_minimum_size=Vector2(28,28)
+		icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var title=label("Fullness" if key=="Hunger" else key,21)
+		title.autowrap_mode=TextServer.AUTOWRAP_OFF
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(title)
+		var number=label(str(int(needs[key])),22,TEAL_INK)
+		number.autowrap_mode=TextServer.AUTOWRAP_OFF
+		row.add_child(number)
+	return grid
+
+static func clear_event_faces(bubble: Control, actors: Array, actions: Control, tail: Polygon2D) -> void:
+	if actors.is_empty(): return
+	var local=bubble.get_parent().get_global_transform().affine_inverse()
+	var faces:=Rect2()
+	for actor in actors:
+		var face: Rect2=local*actor.get_global_transform()*actor.get_rect() if actor is Sprite2D else local*actor.get_global_rect()
+		face.size.y*=.30
+		faces=faces.merge(face) if faces.has_area() else face
+	tail.rotation=0
+	tail.position.y=bubble.size.y-2
+	if not faces.intersects(bubble.get_rect()): return
+	var safe=safe_insets(20)
+	var bottom=bubble.get_parent().size.y-safe.bottom
+	for y in [faces.position.y-bubble.size.y-16,faces.end.y+16,bottom-bubble.size.y]:
+		var candidate=Rect2(Vector2(bubble.position.x,y),bubble.size)
+		if y<safe.top or candidate.end.y>bottom or candidate.intersects(faces) or candidate.intersects(actions.get_rect()): continue
+		bubble.position=candidate.position
+		if y>=faces.end.y:
+			tail.rotation=PI
+			tail.position.y=2
+		return
 
 static func layer_clinic_tool(station: TextureRect) -> void:
 	var sleeve=ShaderMaterial.new()
@@ -366,16 +487,16 @@ static func press_feedback(button: Button, amount: float) -> void:
 		previous.kill()
 	var game=Engine.get_main_loop().root.get_node_or_null("Game")
 	if button.disabled or (game!=null and game.reduce_motion):
-		button.scale=Vector2.ONE
+		button.self_modulate.v=1
 		return
 	var tween = button.create_tween()
 	button.set_meta("press_tween",tween)
-	tween.tween_property(button,"scale",Vector2.ONE*amount,0.09).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(button,"self_modulate:v",1.0 if amount>=1.0 else .90,0.09).set_trans(Tween.TRANS_SINE)
 
 static func reset_press(button: Button) -> void:
 	var previous=button.get_meta("press_tween") as Tween if button.has_meta("press_tween") else null
 	if previous!=null and previous.is_valid(): previous.kill()
-	button.scale=Vector2.ONE
+	button.self_modulate.v=1
 
 static func location_portrait_rect(view: Vector2, image: Vector2, safe: Dictionary) -> Rect2:
 	return BeachStyle.portrait_rect(view,image,safe)

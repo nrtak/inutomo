@@ -209,6 +209,7 @@ func arrange() -> void:
 		portrait.size=Vector2(portrait_height*portrait.texture.get_width()/portrait.texture.get_height(),portrait_height)
 		var feet=world.position+Vector2(350,578)*world.scale
 		portrait.position=Vector2(maxf(safe.left,feet.x-portrait.size.x*.5),feet.y-portrait_height)
+		UI.clear_event_faces(speech_panel,[portrait],actions_panel,tail)
 		return
 	var width = clampf(size.x * 0.29, 295, 370)
 	actions_panel.position = Vector2(size.x - safe.right - width, safe.top + 100)

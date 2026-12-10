@@ -410,6 +410,7 @@ func wear_preview(kind: String) -> void:
 
 func close_details() -> void:
  if is_instance_valid(detail_overlay):
+  detail_overlay.hide()
   detail_overlay.queue_free()
  detail_overlay = null
 

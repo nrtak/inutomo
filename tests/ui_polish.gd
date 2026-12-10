@@ -84,17 +84,17 @@ func run():
 	var action=main.action_buttons.Feed
 	UI.press_feedback(action,.97)
 	await create_timer(.12).timeout
-	check(action.scale.x<1,"An enabled button provides a gentle press response")
+	check(action.self_modulate.v<1 and action.scale==Vector2.ONE,"An enabled button provides a gentle press response")
 	action.mouse_exited.emit()
 	await create_timer(.12).timeout
-	check(action.scale.is_equal_approx(Vector2.ONE),"A canceled press cannot leave a button shrunk")
+	check(is_equal_approx(action.self_modulate.v,1) and action.scale==Vector2.ONE,"A canceled press cannot leave a button shrunk")
 	UI.press_feedback(action,.97)
 	action.hide()
-	check(action.scale.is_equal_approx(Vector2.ONE),"A hidden button resets an interrupted press")
+	check(is_equal_approx(action.self_modulate.v,1) and action.scale==Vector2.ONE,"A hidden button resets an interrupted press")
 	action.show()
 	game.set_reduce_motion(true,false)
 	UI.press_feedback(action,.97)
-	check(action.scale.is_equal_approx(Vector2.ONE),"Reduce Motion disables button scaling")
+	check(is_equal_approx(action.self_modulate.v,1) and action.scale==Vector2.ONE,"Reduce Motion disables button scaling")
 	main.visit("Beach")
 	check(main.arrival_overlay==null,"Reduce Motion skips the arrival wash")
 	game.set_reduce_motion(false,false)

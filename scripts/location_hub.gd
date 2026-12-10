@@ -698,6 +698,7 @@ func show_greeting() -> void:
   return
  var person = people[location]
  var greeting = load("res://scripts/location_greeting.gd").new()
+ greeting.habitat=host.habitat
  greeting.texture = person[0]
  greeting.scene_style = location
  greeting.character_name = person[1]

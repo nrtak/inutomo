@@ -2,11 +2,13 @@ class_name Habitat
 extends Control
 
 signal welcome_ball_rolled
+signal conversation_framing_changed
 
 var location = "Home"
 var scene_page = ""
 var sand_fetch = false
 var location_presentation = false
+var framing_conversation := false
 var indoor_page = false
 var puppy: PuppyActor
 var world: Node2D
@@ -128,10 +130,12 @@ func _ready() -> void:
 		show_playmate()
 
 var clinic_service := false
+var clinic_grooming := false
 var patient_was_processing := true
 
 func set_clinic_service(grooming: bool) -> void:
 	clinic_service=true
+	clinic_grooming=grooming
 	patient_was_processing=puppy.is_processing()
 	puppy.set_process(false)
 	clinic_station.texture=Art.clinic_texture(grooming)
@@ -148,6 +152,20 @@ func end_clinic_service() -> void:
 	puppy.sprite.flip_h=false
 	puppy.set_process(patient_was_processing)
 	_resize_world()
+
+func align_stethoscope(station: Rect2) -> void:
+	# The reflected standing Shiba exposes its cream chest just under the chin.
+	# Keep the paws on the same tabletop and bring the forearm down to the fur.
+	var dog: Rect2=puppy.sprite.transform*puppy.sprite.get_rect()
+	var chest=puppy.position+dog.position+dog.size*Vector2(.25,.595)
+	var instrument=station.position+station.size*Art.STETHOSCOPE_CENTER
+	# The adult has a longer stance. Keep its rear paws on the padded surface.
+	var inset=.045
+	puppy.position.x+=instrument.x-station.size.x*inset-chest.x
+	puppy.target=puppy.position
+	var drop=clampf((chest.y-instrument.y)/station.size.y,-.04,.06)
+	for sleeve in [clinic_station.material,clinic_station.get_child(0).material]:
+		sleeve.set_shader_parameter("chest_offset",Vector2(-inset,drop))
 
 func use_scenery(texture: Texture2D, scene_name: String) -> void:
 	custom_scenery = true
@@ -209,6 +227,19 @@ func add_home_decor() -> void:
 			keepsake.material=UI.art_cutout()
 		world.add_child(keepsake)
 
+func set_conversation_framing(active: bool) -> void:
+	if framing_conversation==active: return
+	framing_conversation=active
+	_resize_world()
+	conversation_framing_changed.emit()
+
+func conversation_drop() -> float:
+	if not framing_conversation or size.y<=size.x: return 0.0
+	# Use part of the space freed by the action dock. Leave room for the puppy
+	# at the front of the floor and for the chart below the exam table.
+	var share=.43 if location=="Puppy Club" else .32
+	return BeachStyle.dock_height(size)*share
+
 func _resize_world() -> void:
 	if size.x<=0 or size.y<=0: return
 	if world:
@@ -231,10 +262,12 @@ func _resize_world() -> void:
 			background.position = Vector2.ZERO
 			background.size = size
 			var station = BeachStyle.clinic_station_rect(size,UI.safe_insets(24))
+			station.position.y+=conversation_drop()
 			clinic_station.position = station.position
 			clinic_station.size = station.size
 			puppy.place_at_clinic(station,Game.resting and not clinic_service,Art.CLINIC_PAWS if clinic_service else Art.CLINIC_FLOOR)
 			puppy.sprite.flip_h=clinic_service
+			if clinic_service and not clinic_grooming: align_stethoscope(station)
 			return
 		if size.y>size.x and location_presentation:
 			world.scale=Vector2.ONE
@@ -257,6 +290,7 @@ func _resize_world() -> void:
 					var stage=BeachStyle.stage_width(size,safe)
 					var club=location=="Puppy Club"
 					puppy.position=Vector2(safe.left+stage*(.57 if club else .758),BeachStyle.resident_floor(location,size)+size.y*(.093 if club else .022))
+					puppy.position.y+=conversation_drop()
 					puppy.screen_width_limit=stage*(.42 if club else .445)
 					puppy.portrait_height=BeachStyle.dog_height_beside_adult(BeachStyle.standing_height(size,safe),Game.growth_fraction())
 					puppy.portrait_width=puppy.portrait_height*puppy.widest_travel_ratio

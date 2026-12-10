@@ -41,6 +41,8 @@ static var CLINIC_GROOM: Texture2D:
 	get: return load(CLINIC_GROOM_PATH)
 # Both station illustrations share the same tabletop in artwork coordinates.
 const CLINIC_PAWS = Vector2(.70,.507)
+# Centre of the silver diaphragm in each seasonal checkup illustration.
+const STETHOSCOPE_CENTER = Vector2(418.0/627.0,346.0/1009.0)
 const CLINIC_FLOOR = Vector2(.70,.98)
 const CLINIC_FRAME_SIZE = Vector2(627,1009)
 

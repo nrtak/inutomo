@@ -5,6 +5,7 @@ var character_name = ""
 var text = ""
 var duration = 6.0
 var scene_style = ""
+var habitat: Habitat
 var talk: Callable
 
 func _ready() -> void:
@@ -13,6 +14,7 @@ func _ready() -> void:
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  var portrait = ResidentPortrait.new()
+ if scene_style=="Puppy Club": portrait.z_index=-1
  if character_name in ["Nora","June","Ben","Owen","Kai","Ren"]:
   portrait.configure_work(character_name,true)
  else:
@@ -86,6 +88,7 @@ func _ready() -> void:
    var resident_width=scene_width*(.56 if beside else BeachStyle.RESIDENT_WIDTH_SHARE)
    portrait.size=art_size*minf(resident_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
+   if is_instance_valid(habitat): portrait.position.y+=habitat.conversation_drop()
    tail.rotation=0
    if beside:
     var left=portrait.get_rect().end.x+12
@@ -114,6 +117,7 @@ func _ready() -> void:
   bubble.size = Vector2(speech_width,bubble.get_combined_minimum_size().y)
   tail.position = Vector2(24,bubble.size.y-2)
  resized.connect(arrange)
+ if is_instance_valid(habitat): habitat.conversation_framing_changed.connect(arrange)
  portrait.pose_changed.connect(func(): arrange.call_deferred())
  content.minimum_size_changed.connect(arrange)
  bubble.resized.connect(func(): arrange.call_deferred())
