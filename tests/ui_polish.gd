@@ -60,7 +60,7 @@ func run():
 			var hub=main.body.get_child(0)
 			check(hub.talk_button.is_visible_in_tree(),"Conversation is discoverable in both orientations: "+location)
 			var bounds=hub.talk_button.get_global_rect()
-			check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(bounds) and (not hub.bottom_dock or not hub.beach_scroll.get_global_rect().intersects(bounds)),"The welcome Talk action fits beside the activity cards: "+location+" "+str(dimensions))
+			check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(bounds) and (not hub.portrait_dock or not hub.beach_scroll.get_global_rect().intersects(bounds)),"The welcome Talk action fits beside the activity cards: "+location+" "+str(dimensions))
 			var style=hub.talk_button.get_theme_stylebox("normal") as StyleBoxFlat
 			check(style.bg_color==Color("e7dff2"),"Talking has its own quiet lavender color")
 			hub.talk_button.pressed.emit()

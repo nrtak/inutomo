@@ -222,6 +222,7 @@ func run() -> void:
 	game.items.SunshineBandana = 0
 	var preview_coins = game.coins
 	shop_preview.show_details("SunshineBandana")
+	check(main.has_open_overlay() and not shop_preview.detail_wear.visible, "An unowned preview offers a purchase and waits for a choice")
 	var accessory_picture = shop_preview.detail_overlay.find_children("*","TextureRect",true,false)[0]
 	check(accessory_picture.texture == Art.dog_pose(game.breed,false,true),"Shop previews display the bandana being offered rather than a bare-neck dog")
 	shop_preview.wear_preview("SunshineBandana")
@@ -230,14 +231,29 @@ func run() -> void:
 	shop_preview.select_category("Accessories")
 	shop_preview.perform("SunshineBandana")
 	check(game.items.SunshineBandana == 1 and game.life.accessory == original_accessory, "Buying an accessory leaves the current outfit unchanged")
-	shop_preview.wear_preview("SunshineBandana")
+	check(shop_preview.detail_wear.visible and not shop_preview.detail_wear.disabled, "Wear becomes available after purchase")
+	shop_preview.detail_wear.pressed.emit()
+	check(shop_preview.detail_wear.disabled and shop_preview.detail_wear.text == "Wearing", "The preview shows the active outfit")
 	check(game.life.accessory == "SunshineBandana", "Wear equips the purchased preview")
-	shop_preview.close_details()
+	main.go_back()
+	check(not is_instance_valid(shop_preview.detail_overlay) and main.body.get_child(0)==shop_preview, "Back closes the preview on the current shelf")
 	await process_frame
 	shop_preview.show_details("PuppyMeal")
 	var meal_picture = shop_preview.detail_overlay.find_children("*","TextureRect",true,false)[0]
 	check(meal_picture.material == UI.art_cutout(),"Item details use the same clean cutout as the shop cards")
 	shop_preview.close_details()
+	game.life.accessory = original_accessory
+	main.show_page("Bag")
+	var bag = main.body.get_child(0)
+	bag.select_category("Accessories")
+	for frame in 5: await process_frame
+	for reading in bag.need_readouts.values():
+		check(reading.size.x >= reading.get_theme_font("font").get_string_size("Cleanliness",HORIZONTAL_ALIGNMENT_LEFT,-1,24).x, "Bag stat labels have room to read horizontally")
+	bag.show_details("SunshineBandana")
+	check(not is_instance_valid(bag.detail_wear) and bag.detail_action.text=="Wear", "The Bag has one equip action")
+	bag.detail_action.pressed.emit()
+	check(game.life.accessory=="SunshineBandana" and main.page=="Bag" and bag.detail_action.disabled, "Equipping from the Bag updates in place")
+	bag.close_details()
 	game.life.accessory = original_accessory
 	game.items.SunshineBandana = 0
 	game.life.delivery = {"recipient":"", "claimed":"", "completed":0}

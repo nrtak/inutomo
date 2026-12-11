@@ -96,15 +96,16 @@ func run():
 				var button_rect: Rect2 = main.action_buttons[action].get_global_rect()
 				check(absf(meter_rect.get_center().x-button_rect.get_center().x)<20,"Care meter aligns with "+action)
 				check(button_rect.position.y>=meter_rect.end.y and button_rect.position.y-meter_rect.end.y<44,"Care meter sits immediately above "+action)
+			check(main.action_dock.get_global_rect().get_center().y<dimensions.y*.5,"Care actions sit in the upper half")
 			var previous: Control
 			for button in main.action_buttons.values():
-				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls form a separated bottom row")
+				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls share an upper row")
 				previous=button
 		main.open_navigation()
 		await settle()
 		in_view(main.navigation_overlay.get_child(1).get_child(0),dimensions,"Navigation menu fits")
 		var menu_grid=main.navigation_overlay.find_children("*","GridContainer",true,false)[0]
-		check(menu_grid.columns==(2 if dimensions.y>dimensions.x else 3),"The portrait menu pairs compact destinations")
+		check(menu_grid.columns==3,"The portrait menu pairs compact destinations")
 		check(menu_grid.get_child(0).text=="Bag" and menu_grid.get_child(1).text=="Journal" and menu_grid.get_child(-1).text=="Take photo","Optional photo control leaves the first destinations in place")
 		for row in menu_grid.get_children():
 			in_view(row,dimensions,"Each menu row is fully on screen")
@@ -145,15 +146,13 @@ func run():
 						if page in ["Harbor","Park"]:
 							check(speaker.size.y<=dimensions.y*({"Harbor":.335,"Park":.36}[page])+1,"Crouching residents keep a seated figure's scale")
 						check(absf(speaker.get_rect().end.y-BeachStyle.resident_floor(page,dimensions))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
-						if page=="Puppy Club":
-							check(is_equal_approx(speaker.position.y-bubble.get_rect().end.y,14.0),"Nora greets above the group")
-						else:
-							check(is_equal_approx(bubble.position.x-speaker.get_rect().end.x,12.0) and not bubble.get_rect().intersects(speaker.get_rect()),page+" speech sits beside the resident")
+						var face=UI.speaker_face(speaker,speaker.get_rect())
+						check(not bubble.get_rect().intersects(face) and bubble.get_rect().grow(10).intersects(face),page+" speech sits immediately beside or above the visible head")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
 						check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")
 						check(speaker.is_visible_in_tree() and gap>=0 and gap<=22,"The arriving resident stands beside the speech bubble")
-					check(not bubble.get_global_rect().intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The greeting clears the activity buttons")
+					check(not bubble.get_global_rect().intersects(main.body.get_child(0).beach_scroll.get_global_rect()),page+" greeting clears the activity buttons on "+str(dimensions))
 					if page in Art.ROOM_PORTRAITS:
 						check(main.habitat.background.texture==Art.background(page,true),page+" uses its portrait interior")
 				if page=="Shop":
@@ -175,9 +174,9 @@ func run():
 	await settle()
 	var short_menu=main.navigation_overlay
 	var scroll=short_menu.find_children("*","ScrollContainer",true,false)[0]
-	check(scroll.get_child(0).columns==1,"Very narrow menus keep labels in one column")
+	check(scroll.get_child(0).columns==2,"Small phones use two icon columns")
 	var last_row=scroll.get_child(0).get_child(-1)
-	check(scroll.get_v_scroll_bar().visible,"Short phones can scroll to the last destination")
+	check(scroll.vertical_scroll_mode!=ScrollContainer.SCROLL_MODE_DISABLED,"Short phones allow scrolling when needed")
 	scroll.ensure_control_visible(last_row)
 	await settle()
 	check(scroll.get_global_rect().grow(2).encloses(last_row.get_global_rect()),"The photo row is reachable by scrolling")

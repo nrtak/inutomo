@@ -161,18 +161,18 @@ static func column(gap: int = 12) -> VBoxContainer:
 	v.add_theme_constant_override("separation", gap)
 	return v
 
+# The exam illustration includes the table, so Leah's face is left of its centre.
+static func speaker_face(actor: Control, bounds: Rect2) -> Rect2:
+	var clinic=actor.name=="ExamStation"
+	var standing=clinic and actor.texture is AtlasTexture
+	var left=(.08 if standing else .14) if clinic else .27
+	var right=(.40 if standing else .55) if clinic else .74
+	return Rect2(bounds.position+bounds.size*Vector2(left,0),bounds.size*Vector2(right-left,.24))
+
 class ConversationPanel extends PanelContainer:
 	var actor: Control
 	var tail: Polygon2D
 	var content: VBoxContainer
-
-	# The clinic plate includes the exam table. Its centre is well to Leah's right.
-	func speaker_face(bounds: Rect2) -> Rect2:
-		var clinic=actor.name=="ExamStation"
-		var standing=clinic and actor.texture is AtlasTexture
-		var left=(.08 if standing else .14) if clinic else .27
-		var right=(.40 if standing else .55) if clinic else .74
-		return Rect2(bounds.position+bounds.size*Vector2(left,0),bounds.size*Vector2(right-left,.24))
 
 	func aim_tail(base: Vector2, normal: Vector2, mouth: Vector2) -> void:
 		var towards=mouth-(position+base)
@@ -194,25 +194,23 @@ class ConversationPanel extends PanelContainer:
 			position=Vector2(room.position.x,clampf(header_bottom,room.position.y,maxf(room.position.y,room.end.y-size.y)))
 			return
 		var bounds: Rect2=parent.get_global_transform().affine_inverse()*actor.get_global_rect()
-		var face=speaker_face(bounds)
+		var face=UI.speaker_face(actor,bounds)
 		var mouth=face.position+face.size*Vector2(.55,.78)
-		var right_space=room.end.x-face.end.x-14
-		var left_space=face.position.x-room.position.x-14
-		var beside=maxf(left_space,right_space)>=245 and face.position.y-header_bottom<320
+		var right_space=room.end.x-face.end.x-8
+		var left_space=face.position.x-room.position.x-8
+		var beside=maxf(left_space,right_space)>=245
 		if beside: width=minf(width,maxf(left_space,right_space))
 		size=Vector2(width,get_combined_minimum_size().y)
 		if beside and size.x<=maxf(left_space,right_space)+1:
 			var right=right_space>=left_space
-			position.x=face.end.x+14 if right else face.position.x-size.x-14
-			# Lift the card above hands, dogs and exam-table props. Its lower edge
-			# can sit just above the mouth when the speaker is near the top.
-			position.y=clampf(mouth.y-size.y-12,minf(header_bottom,maxf(room.position.y,room.end.y-size.y)),maxf(room.position.y,room.end.y-size.y))
-			var edge=Vector2(0 if right else size.x,clampf(mouth.y-position.y-12,24,size.y-24))
+			position.x=face.end.x+8 if right else face.position.x-size.x-8
+			position.y=clampf(mouth.y-size.y+24,minf(header_bottom,maxf(room.position.y,room.end.y-size.y)),maxf(room.position.y,room.end.y-size.y))
+			var edge=Vector2(0 if right else size.x,clampf(mouth.y-position.y,24,size.y-24))
 			aim_tail(edge,Vector2.LEFT if right else Vector2.RIGHT,mouth)
 			return
 		position.x=clampf(mouth.x-size.x*.4,room.position.x,maxf(room.position.x,room.end.x-size.x))
-		var above=face.position.y-size.y-16>=room.position.y
-		position.y=face.position.y-size.y-16 if above else clampf(face.end.y+16,room.position.y,maxf(room.position.y,room.end.y-size.y))
+		var above=face.position.y-size.y-8>=room.position.y
+		position.y=face.position.y-size.y-8 if above else clampf(face.end.y+8,room.position.y,maxf(room.position.y,room.end.y-size.y))
 		var edge=Vector2(clampf(mouth.x-position.x+18,24,size.x-24),size.y if above else 0)
 		aim_tail(edge,Vector2.DOWN if above else Vector2.UP,mouth)
 
@@ -333,16 +331,19 @@ static func clear_event_faces(bubble: Control, actors: Array, actions: Control, 
 	if actors.is_empty(): return
 	var local=bubble.get_parent().get_global_transform().affine_inverse()
 	var faces:=Rect2()
+	var speaker_x:=0.0
 	for actor in actors:
 		var face: Rect2=local*actor.get_global_transform()*actor.get_rect() if actor is Sprite2D else local*actor.get_global_rect()
 		face.size.y*=.30
+		if not faces.has_area(): speaker_x=face.get_center().x
 		faces=faces.merge(face) if faces.has_area() else face
 	tail.rotation=0
+	tail.position.x=clampf(speaker_x-bubble.position.x,28,bubble.size.x-40)
 	tail.position.y=bubble.size.y-2
 	if not faces.intersects(bubble.get_rect()): return
 	var safe=safe_insets(20)
 	var bottom=bubble.get_parent().size.y-safe.bottom
-	for y in [faces.position.y-bubble.size.y-16,faces.end.y+16,bottom-bubble.size.y]:
+	for y in [faces.position.y-bubble.size.y-8,faces.end.y+8,bottom-bubble.size.y]:
 		var candidate=Rect2(Vector2(bubble.position.x,y),bubble.size)
 		if y<safe.top or candidate.end.y>bottom or candidate.intersects(faces) or candidate.intersects(actions.get_rect()): continue
 		bubble.position=candidate.position
@@ -521,6 +522,59 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 	tile.set_meta("caption",caption)
 	tile.set_meta("picture",picture)
 	return tile
+
+# A prominent pictogram and a short caption share the entire touch target.
+static func style_action_tile(button: Button) -> void:
+	var picture: Control=button.get_meta("picture")
+	var caption: Label=button.get_meta("caption")
+	button.custom_minimum_size=Vector2(0,116)
+	button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	picture.offset_left=-31
+	picture.offset_right=31
+	picture.offset_top=5
+	picture.offset_bottom=63
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_top=-57
+	caption.offset_bottom=-4
+	caption.offset_left=4
+	caption.offset_right=-4
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size",20)
+	caption.add_theme_constant_override("line_spacing",0)
+	button.get_child(2).hide()
+
+static func speaker_heading(person: String, portraits: Array) -> HBoxContainer:
+	var row=HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	for texture in portraits:
+		var face=TextureRect.new()
+		face.texture=texture
+		face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.custom_minimum_size=Vector2(54,54)
+		face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.add_child(face)
+	var name_label=label(person,23,TEAL_INK)
+	name_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	name_label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	return row
+
+static func add_event_action(content: VBoxContainer, button: Button) -> void:
+	if content.get_viewport_rect().size.y>content.get_viewport_rect().size.x:
+		var last=content.get_child(-1) if content.get_child_count() else null
+		var group=last as GridContainer
+		if not group:
+			group=GridContainer.new()
+			group.columns=3 if content.get_viewport_rect().size.x>=600 else 2
+			group.add_theme_constant_override("h_separation",8)
+			group.add_theme_constant_override("v_separation",8)
+			content.add_child(group)
+		style_action_tile(button)
+		group.add_child(button)
+	else:
+		content.add_child(button)
 
 static func press_feedback(button: Button, amount: float) -> void:
 	var previous = button.get_meta("press_tween") as Tween if button.has_meta("press_tween") else null

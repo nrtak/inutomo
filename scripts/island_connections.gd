@@ -235,5 +235,5 @@ static func personality_hint(game: Node, kind: String) -> String:
 	if kind=="Home":
 		return {"Playful":"A playful bow! Roll the ball for a happy chase.","Cuddly":"A soft nudge. Roll the ball, then come back close.","Curious":"A curious nose follows the ball. Try a new spot on the rug."}[nature]
 	if kind=="Recall":
-		return {"Playful":"A bouncy learner. Call Come and celebrate the return.","Cuddly":"A gentle learner. Call Come and welcome those paws close.","Curious":"A thoughtful learner. Call Come along the clear path."}[nature]
+		return {"Playful":"Call Come! Look at those eager paws.","Cuddly":"Call Come. A cuddle is waiting.","Curious":"Call Come. Let’s see which path they take."}[nature]
 	return {"Playful":"An eager little explorer! Follow the happy paws.","Cuddly":"A friend makes exploring easier. Follow those little paws together.","Curious":"That curious nose noticed something. Follow the scent."}[nature]

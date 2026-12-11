@@ -5,6 +5,7 @@ var character_name = ""
 var text = ""
 var duration = 6.0
 var scene_style = ""
+var activity_tray: Control
 var habitat: Habitat
 var talk: Callable
 
@@ -60,23 +61,22 @@ func _ready() -> void:
   if scene_style=="Vet Clinic":
    portrait.hide()
    var station=BeachStyle.clinic_station_rect(size,edges)
+   if size.y>size.x:
+    place_portrait_speech(bubble,tail,habitat.clinic_station,station,edges)
+    return
    var width=minf(330,size.x-edges.left-edges.right-BeachStyle.column_width(size,edges)-16)
    bubble.custom_minimum_size.x=maxf(1,width)
    bubble.size=Vector2(bubble.custom_minimum_size.x,bubble.get_combined_minimum_size().y)
    bubble.position=Vector2(clampf(station.position.x,edges.left,maxf(edges.left,station.end.x-width)),maxf(edges.top+82,station.position.y-bubble.size.y-10))
    tail.rotation=0
    tail.position=Vector2(width*.30,bubble.size.y-2)
-   if size.y>size.x:
-    bubble.position=Vector2(size.x-edges.right-width,maxf(edges.top+88,station.position.y))
-    tail.rotation=PI*.5
-    tail.position=Vector2(2,minf(bubble.size.y-40,52))
    return
   if size.y>size.x or scene_style=="Puppy Club":
    var art_size=portrait.texture.get_size()
    var scene_width=BeachStyle.stage_width(size,edges)
    var top=edges.top+88
    var width=minf(330,scene_width)
-   if scene_style=="Puppy Club":
+   if scene_style=="Puppy Club" and size.y<=size.x:
     bubble.custom_minimum_size.x=width
     bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
    var floor_y=BeachStyle.resident_floor(scene_style,size)
@@ -90,17 +90,11 @@ func _ready() -> void:
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
    if is_instance_valid(habitat): portrait.position.y+=habitat.conversation_drop()
    tail.rotation=0
-   if beside:
-    var left=portrait.get_rect().end.x+12
-    width=minf(330,size.x-edges.right-left)
-    bubble.custom_minimum_size.x=width
-    bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-    bubble.position=Vector2(left,maxf(top,portrait.position.y-bubble.size.y*.32))
-    tail.rotation=PI*.5
-    tail.position=Vector2(2,minf(bubble.size.y-40,52))
+   if scene_style=="Puppy Club":
+    portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
+   if size.y>size.x:
+    place_portrait_speech(bubble,tail,portrait,portrait.get_rect(),edges)
    else:
-    if scene_style=="Puppy Club":
-     portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
     bubble.position=Vector2(edges.left,portrait.position.y-bubble.size.y-14)
     tail.position=Vector2(clampf(portrait.position.x-edges.left+portrait.size.x*.55,24,width-38),bubble.size.y-2)
    return
@@ -116,6 +110,7 @@ func _ready() -> void:
   bubble.position = Vector2(maxf(edges.left,speech_left),edges.top+56)
   bubble.size = Vector2(speech_width,bubble.get_combined_minimum_size().y)
   tail.position = Vector2(24,bubble.size.y-2)
+ if is_instance_valid(activity_tray): activity_tray.item_rect_changed.connect(arrange,CONNECT_DEFERRED)
  resized.connect(arrange)
  if is_instance_valid(habitat): habitat.conversation_framing_changed.connect(arrange)
  portrait.pose_changed.connect(func(): arrange.call_deferred())
@@ -126,3 +121,31 @@ func _ready() -> void:
  fade.tween_interval(duration)
  fade.tween_property(bubble,"modulate:a",0.0,0.6)
  fade.tween_callback(func(): bubble.visible = false)
+
+func place_portrait_speech(bubble: PanelContainer,tail: Polygon2D,actor: Control,bounds: Rect2,edges: Dictionary) -> void:
+ if not is_instance_valid(actor): return
+ var face=UI.speaker_face(actor,bounds)
+ var mouth=face.position+face.size*Vector2(.55,.78)
+ var left=face.end.x+8
+ var beside=size.x-edges.right-left>=210
+ var width=minf(330,size.x-edges.right-(left if beside else edges.left))
+ bubble.custom_minimum_size.x=width
+ bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
+ var top=edges.top+78
+ if is_instance_valid(activity_tray) and activity_tray.is_visible_in_tree(): top=maxf(top,activity_tray.get_global_rect().end.y-global_position.y+8)
+ var base: Vector2
+ if beside:
+  bubble.position=Vector2(left,maxf(top,mouth.y-bubble.size.y+24))
+  base=Vector2(1,clampf(mouth.y-bubble.position.y,20,bubble.size.y-20))
+ else:
+  var x=clampf(mouth.x-width*.5,edges.left,maxf(edges.left,size.x-edges.right-width))
+  var above=face.position.y-bubble.size.y-8>=top
+  bubble.position=Vector2(x,face.position.y-bubble.size.y-8 if above else maxf(top,face.end.y+8))
+  base=Vector2(clampf(mouth.x-x,20,width-20),bubble.size.y-1 if above else 1)
+ tail.rotation=0
+ tail.position=base
+ var towards=mouth-bubble.position-base
+ var tip=towards.normalized()*maxf(0,minf(50,towards.length()-8))
+ var tangent=Vector2.DOWN if beside else Vector2.RIGHT
+ tail.polygon=PackedVector2Array([-tangent*12,tip,tangent*12])
+ if tail.get_child_count(): tail.get_child(0).points=tail.polygon

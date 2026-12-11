@@ -44,7 +44,7 @@ func run() -> void:
 		var moment = main.world_host.get_node("IslandMomentView")
 		await process_frame
 		await process_frame
-		var entry = moment.content.get_child(moment.content.get_child_count()-1)
+		var entry = moment.content.find_children("*","Button",true,false).filter(func(b): return b.text=="Which hand?")[0]
 		tap(view,entry)
 		check(is_instance_valid(moment.hand_game),"Home play opens Which hand from its button")
 		if not is_instance_valid(moment.hand_game): continue

@@ -10,8 +10,9 @@ var buy_buttons: Dictionary = {}
 var groom_button: Button
 var health_button: Button
 var primary_actions: Container
-var bottom_dock: bool
+var portrait_dock: bool
 var dock_panel: PanelContainer
+var stage_space: Control
 var unavailable: Label
 var choices: GridContainer
 var beach_scroll: ScrollContainer
@@ -32,7 +33,7 @@ func _ready() -> void:
  set_meta("screen_layout_manual",true)
  mouse_filter = Control.MOUSE_FILTER_IGNORE
  add_theme_constant_override("separation", 8)
- bottom_dock = host.size.y > host.size.x and not plans_mode
+ portrait_dock = host.size.y > host.size.x and not plans_mode
  var scroll = ScrollContainer.new()
  beach_scroll = scroll
  scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -40,14 +41,14 @@ func _ready() -> void:
  beach_content = content
  content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  scroll.add_child(content)
- if bottom_dock:
-  var stage_space = Control.new()
+ if portrait_dock:
+  stage_space = Control.new()
   stage_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
   stage_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-  add_child(stage_space)
   dock_panel = UI.card()
   add_child(dock_panel)
   dock_panel.add_child(scroll)
+  add_child(stage_space)
  else:
   var row = HBoxContainer.new()
   row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,7 +89,7 @@ func _ready() -> void:
   note.content_margin_bottom = 8
   feedback.add_theme_stylebox_override("normal", note)
  content.add_child(feedback)
- primary_actions = GridContainer.new() if bottom_dock else UI.column(10)
+ primary_actions = GridContainer.new() if portrait_dock else UI.column(10)
  content.add_child(primary_actions)
  choices = GridContainer.new()
  choices.columns = 1
@@ -164,7 +165,7 @@ func _ready() -> void:
    wallet.visible = false
    add_primary(("Cozy playdate" if IslandWeather.current()=="Light rain" else "Puppy playdate"), preload("res://assets/manga/ui/heart.svg"), host.show_page.bind("Life:Playdate"))
    add_primary("Meet the dogs", preload("res://assets/manga/ui/club.svg"), host.show_page.bind("Life:Dog Friends"), Color("c2ecf4"))
-   if bottom_dock:
+   if portrait_dock:
     add_choice("Island Welcome Day",preload("res://assets/manga/ui/heart.svg"),host.request_page.bind("Life:Welcome Day"))
     add_choice("Neighbor festivals",preload("res://assets/manga/ui/sunset.svg"),host.request_page.bind("Life:Events"))
     add_choice("Island stories",preload("res://assets/manga/ui/menu_journal.svg"),host.request_page.bind("Life:Stories"))
@@ -212,20 +213,20 @@ func _ready() -> void:
   add_choice("Explore with Ren", preload("res://assets/manga/ui/sea_glass.svg"), host.request_page.bind("Moment:Cottage"), Color("c8eddd"))
  if location == "Lighthouse":
   add_choice("Gather with friends", preload("res://assets/manga/ui/heart.svg"), host.request_page.bind("Moment:Lighthouse"), Color("f9d8e2"))
- if (bottom_dock or location!="Puppy Club") and Game.life.delivery.recipient != "" and IslandLife.delivery_info(Game).place == location:
+ if (portrait_dock or location!="Puppy Club") and Game.life.delivery.recipient != "" and IslandLife.delivery_info(Game).place == location:
   add_choice("Deliver parcel", preload("res://assets/manga/ui/menu_bag.svg"), deliver_parcel, Color("fff0bd"))
- if Game.life.connections.mystery<5 and ((location=="Puppy Club" and bottom_dock) or (location!="Puppy Club" and IslandConnections.mystery_step(Game).place==location)):
+ if Game.life.connections.mystery<5 and ((location=="Puppy Club" and portrait_dock) or (location!="Puppy Club" and IslandConnections.mystery_step(Game).place==location)):
   var mystery = IslandConnections.mystery_step(Game)
   var button = add_choice(mystery.button,load("res://assets/manga/ui/"+mystery.icon+".svg"),mystery_action,Color("fff0bd"))
   button.set_meta("mystery",true)
  var featured_id=IslandFestivals.featured()
  var featured=IslandFestivals.EVENTS[featured_id]
- if location==featured.place and (bottom_dock or location!="Puppy Club"):
+ if location==featured.place and (portrait_dock or location!="Puppy Club"):
   add_choice(featured.name,load("res://assets/manga/ui/"+featured.icon+".svg"),host.request_page.bind("Festival:"+featured_id),Color("fff0bd"))
  if IslandSurprises.ready_at(Game,location):
   var request=IslandSurprises.REQUESTS[Game.life.surprises.kind]
   add_choice("Return "+request.object,load("res://assets/manga/ui/"+request.icon+".svg"),complete_neighbor_request,Color("c8eddd"))
- if bottom_dock: organize_dock()
+ if portrait_dock: organize_dock()
  else: organize_actions()
  feedback.visible = location == "Lighthouse" and not feedback.text.is_empty()
  refresh()
@@ -372,7 +373,7 @@ func open_shell_hunt(from_sand: bool) -> void:
 func organize_dock() -> void:
  var daily_actions={
   "Park":["Scent trail","Training"], "Shop":["Daily picks"],
-  "Vet Clinic":["Grooming"], "Harbor":["Parcels"],
+  "Vet Clinic":["Grooming","Supplies","Health history"], "Harbor":["Parcels"],
   "Keeper’s Cottage":["Explore with Ren"], "Beach":["Go for a walk","Resume Walk"],
   "Lighthouse":["Gather with friends"]
  }
@@ -382,17 +383,17 @@ func organize_dock() -> void:
    button.queue_free()
   elif button.text in daily_actions.get(location,[]):
    button.reparent(primary_actions)
- var titles={"Shop":"Shop shelves","Vet Clinic":"Clinic services","Puppy Club":"Play together","Park":"Play & train","Harbor":"Harbor & deliveries","Keeper’s Cottage":"At the cottage","Fairground":"At the fair","Lighthouse Room":"At the lookout","Lighthouse":"At the lighthouse","Beach":"Beach activities"}
  for grid in [primary_actions,choices]:
   grid.visible=grid.get_child_count()>0
   if not grid.visible: continue
-  grid.columns=2
+  grid.columns=clampi(int((host.size.x-UI.safe_insets().left-UI.safe_insets().right)/150),2,4)
   grid.add_theme_constant_override("h_separation",10)
   grid.add_theme_constant_override("v_separation",8)
-  var extra_title={"Puppy Club":"Events & stories","Vet Clinic":"Supplies & follow-up"}.get(location,"Events & errands")
-  var heading=UI.label(titles.get(location,"Activities") if grid==primary_actions else extra_title,25,UI.TEAL)
-  beach_content.add_child(heading)
-  beach_content.move_child(heading,grid.get_index())
+  var extra_title={"Puppy Club":"Events & stories","Vet Clinic":"Follow-up"}.get(location,"Events & errands")
+  if grid==choices and primary_actions.visible:
+   var heading=UI.label(extra_title,21,UI.TEAL_INK)
+   beach_content.add_child(heading)
+   beach_content.move_child(heading,grid.get_index())
   for button in grid.get_children(): dock_tile(button)
  # The first row stays in one place as symptoms and notices change.
  beach_content.move_child(feedback,primary_actions.get_index()+1)
@@ -400,23 +401,26 @@ func organize_dock() -> void:
 
 func dock_tile(button: Button) -> void:
  button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- button.custom_minimum_size=Vector2(0,82)
- var picture=button.get_meta("picture")
- picture.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
- picture.offset_left=10
- picture.offset_right=55
- picture.offset_top=9
- picture.offset_bottom=-9
- var caption=button.get_meta("caption")
- caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- caption.offset_left=66
- caption.offset_right=-9
- caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
- caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
- caption.add_theme_font_size_override("font_size",24)
- if button==groom_button: caption.text="Groom · 12 coins"
- if button!=talk_button: button.get_child(2).hide()
- button.accessibility_name=caption.text
+ var caption: Label=button.get_meta("caption")
+ if button==talk_button:
+  var picture=button.get_meta("picture")
+  picture.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+  picture.offset_left=10
+  picture.offset_right=55
+  picture.offset_top=9
+  picture.offset_bottom=-9
+  caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  caption.offset_left=66
+  caption.offset_right=-9
+  caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+  caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+  caption.add_theme_font_size_override("font_size",24)
+ else:
+  UI.style_action_tile(button)
+  caption.text={"Style & comfort":"Style & beds","Health history":"Records","Daily parcel":"Parcel"}.get(button.text,button.text)
+  if button==groom_button: caption.text="Groom\n12 coins"
+ button.accessibility_name=button.text if button!=groom_button else "Groom for 12 coins"
+ if button==groom_button: button.tooltip_text=button.accessibility_name
 
 func organize_actions() -> void:
  var all=primary_actions.get_children()+choices.get_children()
@@ -483,8 +487,8 @@ func add_choice(text: String, picture: Texture2D, action: Callable, color: Color
 func arrange_beach() -> void:
  if not is_instance_valid(beach_scroll) or not is_instance_valid(primary_actions):
   return
- if bottom_dock:
-  var budget=BeachStyle.dock_height(host.size)-talk_button.size.y-12 if is_instance_valid(talk_button) else BeachStyle.dock_height(host.size)-76
+ if portrait_dock:
+  var budget=minf(280,host.size.y*.20)
   var margins=dock_panel.get_theme_stylebox("panel").get_minimum_size().y
   var content_height=beach_content.get_combined_minimum_size().y
   var limit=maxf(136,budget-margins)
@@ -574,6 +578,7 @@ func refresh() -> void:
   buy_buttons[kind].disabled = full or Game.coins < Game.PRICES[kind]
  if is_instance_valid(health_button):
   UI.button_caption(health_button, "Free treatment" if PuppyHealth.unwell(Game) and Game.health.diagnosed and not Game.health.treated else "Free checkup")
+  if portrait_dock: health_button.get_meta("caption").text="Treatment" if health_button.text=="Free treatment" else "Checkup"
   var treatment=health_button.text=="Free treatment"
   health_button.get_meta("picture").texture=preload("res://assets/manga/ui/medicine.svg") if treatment else UI.place_icon("Vet Clinic")
   health_button.accessibility_name=health_button.text
@@ -690,6 +695,7 @@ func show_greeting() -> void:
  var person = people[location]
  var greeting = load("res://scripts/location_greeting.gd").new()
  greeting.habitat=host.habitat
+ greeting.activity_tray=dock_panel
  greeting.texture = person[0]
  greeting.scene_style = location
  greeting.character_name = person[1]
@@ -778,13 +784,42 @@ func show_greeting() -> void:
  talk_button=UI.icon_button("Talk to "+person[1],Art.speaker_face(person[1]),greeting.talk,Color("e7dff2"),person[1])
  talk_button.name="ResidentConversation"
  talk_button.tooltip_text="Chat with "+person[1]+" about the island"
- if bottom_dock:
-  add_child(talk_button)
-  move_child(talk_button,dock_panel.get_index())
+ if portrait_dock:
+  stage_space.add_child(talk_button)
   dock_tile(talk_button)
-  talk_button.size_flags_horizontal=Control.SIZE_SHRINK_END
-  talk_button.custom_minimum_size=Vector2(222,78)
+  var caption: Label=talk_button.get_meta("caption")
+  caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+  talk_button.custom_minimum_size=Vector2(maxf(216,caption.get_minimum_size().x+80),66)
+  talk_button.size=talk_button.custom_minimum_size
+  var speech=greeting.get_child(1)
+  speech.item_rect_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
+  speech.visibility_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
+  stage_space.item_rect_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
+  place_talk_button.call_deferred(greeting)
  else: beach_content.add_child(talk_button)
+
+func place_talk_button(greeting: Control) -> void:
+ if not is_instance_valid(greeting) or not is_visible_in_tree() or not is_instance_valid(talk_button): return
+ var actor=host.habitat.clinic_station if location=="Vet Clinic" else greeting.get_child(0)
+ if not is_instance_valid(actor): return
+ var stage=stage_space.get_global_rect()
+ var face=UI.speaker_face(actor,actor.get_global_rect())
+ var bubble=greeting.get_child(1)
+ var speech=bubble.get_global_rect()
+ var dog=host.habitat.puppy.sprite
+ var dog_bounds: Rect2=dog.get_global_transform()*dog.get_rect()
+ var button_size=talk_button.size
+ var closest=Vector2(clampf(face.get_center().x-button_size.x*.5,stage.position.x,maxf(stage.position.x,stage.end.x-button_size.x)),stage.end.y-button_size.y)
+ var best_distance=INF
+ for point in [Vector2(speech.position.x,speech.end.y+6),Vector2(face.end.x+8,face.get_center().y-button_size.y*.5),Vector2(speech.position.x,speech.position.y-button_size.y-6),closest]:
+  var origin=Vector2(clampf(point.x,stage.position.x,maxf(stage.position.x,stage.end.x-button_size.x)),point.y)
+  var candidate=Rect2(origin,button_size)
+  if not stage.encloses(candidate) or (bubble.visible and candidate.intersects(speech)) or candidate.intersects(face) or candidate.intersects(dog_bounds): continue
+  var distance=candidate.get_center().distance_squared_to(face.get_center())
+  if distance<best_distance:
+   best_distance=distance
+   closest=origin
+ talk_button.global_position=closest
 
 func beach_picture(index: int) -> Texture2D:
  return BeachStyle.activity_picture(index)

@@ -38,7 +38,7 @@ func _ready() -> void:
 	add_child(speech_panel)
 	var words = UI.column(4)
 	speech_panel.add_child(words)
-	words.add_child(UI.label("Nora", 23, Color("237d82")))
+	words.add_child(UI.speaker_heading("Nora",[Art.speaker_face("Nora")]) if host.size.y>host.size.x else UI.label("Nora",23,UI.TEAL_INK))
 	speech = UI.hint_label("", 21)
 	words.add_child(speech)
 	tail = Polygon2D.new()
@@ -53,6 +53,7 @@ func _ready() -> void:
 	tail.add_child(outline)
 	actions_panel = UI.card()
 	actions_panel.name = "WelcomeActions"
+	if host.size.y>host.size.x: actions_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	add_child(actions_panel)
 	action_scroll = ScrollContainer.new()
 	action_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -94,12 +95,10 @@ func refresh() -> void:
 	var state: Dictionary = Game.life.welcome_day
 	if state.started: host.event_origin=state.get("origin","Home")
 	host.set_event_finished(state.picnic_step==3)
-	content.add_child(UI.label("Island Welcome Day", 27, UI.TEAL))
+	if size.x>=size.y: content.add_child(UI.label("Island Welcome Day", 27, UI.TEAL))
 	if not state.started:
-		speech.set_hint("Let's help every puppy feel at home. Will you and " + Game.puppy_name + " join our little picnic?")
-		content.add_child(UI.label("A new island memory", 23))
-		content.add_child(UI.label("Meet a friend, practice together, then enjoy a picnic. Your invitation stays open.", 21))
-		add_action("Join Nora's picnic", preload("res://assets/manga/ui/heart.svg"), accept_invitation)
+		speech.set_hint("Will you and " + Game.puppy_name + " join our picnic?")
+		add_action("Join the picnic", preload("res://assets/manga/goods/woven_picnic_basket.webp"), accept_invitation)
 	elif state.picnic_step == 3:
 		speech.set_hint(feedback if not feedback.is_empty() else "Momo has a friend to visit now. There's always a place for you both here.")
 		content.add_child(UI.label("Our picnic memory", 23, UI.TEAL))
@@ -122,7 +121,7 @@ func refresh() -> void:
 			content.add_child(UI.label(reason + ". We'll wait for you.", 21))
 			add_action("Rest at Home", preload("res://assets/manga/ui/rest.svg"), host.request_page.bind("Home"), Color("e1d9f6"))
 	else:
-		speech.set_hint("Meet Ben, June and Kai. Practice, make a friend, then return for our picnic.")
+		speech.set_hint("Let's get ready for the picnic together.")
 		content.add_child(UI.label("Getting ready together", 22))
 		preparation("Practice Come with Ben", "lesson", "training_treat", host.start_welcome_lesson)
 		preparation("Meet Momo at the Club", "momo", "heart", meet_momo)
@@ -138,7 +137,7 @@ func add_action(caption: String, picture: Texture2D, action: Callable, color: Co
 	button.get_meta("caption").add_theme_font_size_override("font_size", 21)
 	button.get_meta("picture").offset_right = 62
 	button.get_meta("caption").offset_left = 72
-	content.add_child(button)
+	UI.add_event_action(content,button)
 	return button
 
 func preparation(caption: String, key: String, icon: String, action: Callable) -> void:
@@ -199,7 +198,7 @@ func arrange() -> void:
 		actions_panel.position=Vector2(safe.left,safe.top+90)
 		actions_panel.size=Vector2(width,minf(550,content.get_combined_minimum_size().y+32))
 		action_scroll.custom_minimum_size.x=width-40
-		speech_panel.position=Vector2(safe.left,actions_panel.position.y+actions_panel.size.y+16)
+		speech_panel.position=Vector2(safe.left,actions_panel.position.y+actions_panel.size.y+8)
 		speech_panel.custom_minimum_size.x=width
 		speech.custom_minimum_size.x=width-32
 		speech_panel.size=Vector2(width,speech_panel.get_combined_minimum_size().y)

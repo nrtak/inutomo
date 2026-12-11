@@ -4,11 +4,11 @@ static var ART: Texture2D:
 	get: return load("res://assets/manga/backgrounds/room_keepsakes.webp")
 # Mount each object on its illustrated wall.
 const ROOMS = {
-	"Shop": [0, Vector2(.42,.21), "room_biscuit_molds"],
-	"Vet Clinic": [1, Vector2(.29,.175), "room_paw_print"],
+	"Shop": [0, Vector2(.45,.30), "room_biscuit_molds"],
+	"Vet Clinic": [1, Vector2(.18,.32), "room_paw_print"],
 	"Puppy Club": [2, Vector2(.23,.34), "room_club_snapshots"],
-	"Keeper’s Cottage": [3, Vector2(.42,.19), "room_knot_sampler"],
-	"Lighthouse Room": [4, Vector2(.40,.23), "room_star_chart"]
+	"Keeper’s Cottage": [3, Vector2(.45,.31), "room_knot_sampler"],
+	"Lighthouse Room": [4, Vector2(.43,.31), "room_star_chart"]
 }
 
 var room: String

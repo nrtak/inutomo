@@ -101,6 +101,12 @@ func run():
  game.needs.Energy=90
  game.changed.emit()
  check(main.daily_button.text=="Feed your puppy","Home names the first unfinished to-do")
+ game.life.check_in.best=7
+ game.life.check_in.earned=[3]
+ game.changed.emit()
+ check(main.daily_button.text=="Collect your gift" and main.daily_button.get_meta("caption").text=="Collect your gift","An available gift takes priority over the upcoming meal")
+ DailyCheckIn.claim(game)
+ check(main.daily_button.text=="Feed your puppy","Claiming the gift restores the unfinished meal")
  game.needs.Hunger=100
  game.changed.emit()
  check(main.daily_button.text=="Enjoy an island outing" and game.life.daily.get("Feed",0)==0,"A full puppy can skip ahead without marking a meal as eaten")
@@ -130,7 +136,7 @@ func run():
  game.life.playdate.claimed=IslandLife.today()
  game.changed.emit()
  check(main.daily_button.text=="All done today","Completing all three tasks clears the queue")
- game.life.check_in.earned=[3]
+ game.life.check_in.earned=[3,7]
  game.changed.emit()
  check(main.daily_heading.text=="Gift ready" and main.daily_button.text=="Collect your gift","Home surfaces an unclaimed gift even after today's tasks")
  DailyCheckIn.claim(game)

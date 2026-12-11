@@ -51,7 +51,7 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 static func resident_floor(place: String, view: Vector2) -> float:
 	if view.y>view.x:
 		var safe=UI.safe_insets(24)
-		return view.y-safe.bottom-dock_height(view)-view.y*(.115 if place=="Puppy Club" else .040)
+		return view.y-safe.bottom-view.y*(.27 if place=="Puppy Club" else .20)
 	return view.y*(.74 if place=="Puppy Club" else .79)
 
 static func dock_height(view: Vector2) -> float:

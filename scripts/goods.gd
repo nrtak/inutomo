@@ -18,9 +18,9 @@ const ITEMS = {
  "CloudBed": {"name": "Cloud bed", "category": "Comfort", "price": 45, "limit": 1, "icon": "bed", "description": "A soft pink bed. Rest recovers Energy faster."},
  "CoolingMat": {"name": "Cooling mat", "category": "Comfort", "price": 35, "limit": 1, "icon": "bed", "description": "A cool blue resting spot. Rest recovers Energy faster."},
  "Blanket": {"name": "Soft blanket", "category": "Comfort", "price": 30, "limit": 1, "icon": "bed", "description": "A folded cream blanket for a cozy resting spot. Rest recovers Energy faster."},
- "CoralBandana": {"name": "Coral bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_coral", "color": Color("ef8b9b"), "description": "A cheerful coral bandana. Preview and wear it in Wardrobe."},
- "SunshineBandana": {"name": "Sunshine bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_sunshine", "color": Color("f5c65b"), "description": "A warm yellow bandana. Preview and wear it in Wardrobe."},
- "LavenderBandana": {"name": "Lavender bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_lavender", "color": Color("b4a1e1"), "description": "A gentle purple bandana. Preview and wear it in Wardrobe."}
+ "CoralBandana": {"name": "Coral bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_coral", "color": Color("ef8b9b"), "description": "A cheerful coral bandana."},
+ "SunshineBandana": {"name": "Sunshine bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_sunshine", "color": Color("f5c65b"), "description": "A warm yellow bandana."},
+ "LavenderBandana": {"name": "Lavender bandana", "category": "Accessories", "price": 18, "limit": 1, "icon": "bandana_lavender", "color": Color("b4a1e1"), "description": "A gentle purple bandana."}
 }
 const CATEGORIES = ["Food", "Toys", "Care", "Comfort", "Accessories"]
 static func featured(date: String = "") -> Array:

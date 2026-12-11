@@ -73,6 +73,14 @@ func run() -> void:
 			await tap(view,Vector2(4,dims.y-5))
 			check(not is_instance_valid(main.resident_overlay) and game.is_processing(),"Tapping outside releases the conversation and game clock")
 			check(speaker.get_global_rect().is_equal_approx(before),place+" restores the arrival framing when the dock returns")
+			if dims.x>=720:
+				var talk=main.body.get_child(0).talk_button
+				var head=UI.speaker_face(speaker,before)
+				check(talk.get_global_rect().grow(130).intersects(head),place+" keeps Talk near the resident")
+				check(not talk.get_global_rect().intersects(head),place+" keeps Talk off the face")
+				await tap(view,talk.get_global_rect().get_center())
+				check(is_instance_valid(main.resident_overlay),place+" opens when the nearby Talk button is tapped")
+				if is_instance_valid(main.resident_overlay): await tap(view,Vector2(4,dims.y-5))
 		for where in ["Life:Welcome Day","Moment:Recall","Moment:Beach","Moment:Cottage","Moment:Lighthouse"]:
 			main.show_page(where)
 			await settle()
@@ -81,6 +89,8 @@ func run() -> void:
 				var head=event.portrait.get_global_rect()
 				head.size.y*=.30
 				check(not event.speech_panel.get_global_rect().intersects(head),"Nora’s Welcome Day instructions clear her face")
+				if dims.y>=1280:
+					check(event.speech_panel.get_global_rect().end.y<dims.y*.46,"The picnic invitation stays in the upper scene")
 			else:
 				for resident in event.residents:
 					var head=resident.get_global_transform()*resident.get_rect()

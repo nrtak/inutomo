@@ -125,7 +125,9 @@ func build_ui() -> void:
 	add_child(bubble)
 	var words = UI.column(4)
 	bubble.add_child(words)
-	words.add_child(UI.label({"Home":Game.puppy_name,"Recall":"Ben","Beach":"Kai","Cottage":"Ren","Lighthouse":"Nora & Ren"}[kind],23,Color("237d82")))
+	var speaker: String={"Home":Game.puppy_name,"Recall":"Ben","Beach":"Kai","Cottage":"Ren","Lighthouse":"Nora & Ren"}[kind]
+	var portraits=[Art.dog_pose(Game.breed)] if kind=="Home" else ([Art.speaker_face("Nora"),Art.speaker_face("Ren")] if kind=="Lighthouse" else [Art.speaker_face(speaker)])
+	words.add_child(UI.speaker_heading(speaker,portraits) if host.size.y>host.size.x else UI.label(speaker,23,UI.TEAL_INK))
 	speech = UI.hint_label("",21)
 	words.add_child(speech)
 	tail = Polygon2D.new()
@@ -134,6 +136,7 @@ func build_ui() -> void:
 	bubble.add_child(tail)
 	bubble.resized.connect(func(): tail.position.y = bubble.size.y-2)
 	panel = UI.card()
+	if host.size.y>host.size.x: panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	add_child(panel)
 	content = UI.column(8)
 	panel.add_child(content)
@@ -148,7 +151,11 @@ func refresh() -> void:
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
-	content.add_child(UI.label(IslandMoments.TITLES[kind],25,UI.TEAL))
+	var title=UI.label(IslandMoments.TITLES[kind],25,UI.TEAL_INK)
+	if host.size.y>host.size.x:
+		title.add_theme_constant_override("outline_size",5)
+		title.add_theme_color_override("font_outline_color",Color("fff6e5"))
+	content.add_child(title)
 	last_block = IslandMoments.block_reason(Game, kind)
 	host.set_event_finished(phase == "done")
 	if phase == "done":
@@ -175,7 +182,7 @@ func refresh() -> void:
 	else:
 		if phase == "waiting":
 			speech.set_hint({"Home":"A play bow! Drag the ball along the rug, or tap Roll the ball.","Recall":"Call warmly. Watch those paws follow the clear route around the cones.","Beach":"Momo caught a scent! Let's follow our little explorers.","Cottage":"There's something beside the old mosaic. Shall we follow that nose?","Lighthouse":"You helped bring this light back. There's a place here for all of us."}[kind])
-			primary = add_button({"Home":"Roll the ball","Recall":"Call Come","Beach":"Sniff together","Cottage":"Follow that scent","Lighthouse":"Share the light"}[kind],preload("res://assets/manga/ui/heart.svg"),begin)
+			primary = add_button({"Home":"Roll the ball","Recall":"Call Come","Beach":"Sniff together","Cottage":"Follow that scent","Lighthouse":"Share the light"}[kind],UI.place_icon("Lighthouse") if kind=="Lighthouse" else load("res://assets/manga/ui/"+{"Home":"play","Recall":"treat_hand","Beach":"beach_shell","Cottage":"sea_glass"}[kind]+".svg"),begin)
 			if kind == "Home":
 				add_button("Play tug",Goods.picture("TugRope"),host.request_page.bind("Tug"))
 				add_button("Which hand?",preload("res://assets/manga/ui/treat_hand.svg"),start_hand_game)
@@ -187,10 +194,7 @@ func refresh() -> void:
 		else:
 			speech.set_hint("Here they come!" if kind == "Recall" else "Follow those happy paws.")
 	if kind == "Recall":
-		var lesson = UI.button("Other lessons",host.request_page.bind("Life:Training"),Color("fff0bd"))
-		lesson.custom_minimum_size.y = 48
-		lesson.add_theme_font_size_override("font_size",20)
-		content.add_child(lesson)
+		add_button("Other lessons",preload("res://assets/manga/ui/training_treat.svg"),host.request_page.bind("Life:Training"))
 	arrange.call_deferred()
 
 func add_button(caption: String, picture: Texture2D, action: Callable) -> Button:
@@ -200,7 +204,7 @@ func add_button(caption: String, picture: Texture2D, action: Callable) -> Button
 	button.get_meta("picture").offset_right = 65
 	button.get_meta("caption").offset_left = 76
 	button.get_meta("caption").add_theme_font_size_override("font_size",21)
-	content.add_child(button)
+	UI.add_event_action(content,button)
 	return button
 
 func start_hand_game() -> void:
@@ -419,11 +423,12 @@ func arrange() -> void:
 		panel.position=Vector2(safe.left,safe.top+90)
 		panel.custom_minimum_size.x=width
 		panel.size=Vector2(width,panel.get_combined_minimum_size().y)
-		bubble.position=Vector2(safe.left,panel.position.y+panel.size.y+16)
+		bubble.position=Vector2(safe.left,panel.position.y+panel.size.y+8)
 		bubble.custom_minimum_size.x=width
 		speech.custom_minimum_size.x=width-40
 		bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-		if tail: UI.clear_event_faces(bubble,residents,panel,tail)
+		if tail:
+			UI.clear_event_faces(bubble,[host.habitat.puppy.sprite] if residents.is_empty() else residents,panel,tail)
 		return
 	var width = clampf(size.x*0.28,290,350)
 	var controls_left = kind in ["Cottage","Lighthouse"]

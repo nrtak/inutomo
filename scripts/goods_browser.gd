@@ -10,6 +10,7 @@ var feedback: CommandHint
 var need_readouts: Dictionary = {}
 var detail_overlay: Control
 var detail_kind = ""
+var detail_wear: Button
 var toy_greeting: Control
 var continue_button: Button
 var detail_count: Label
@@ -94,6 +95,7 @@ func _ready() -> void:
    icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
    line.add_child(icon)
    var reading=UI.label("",24)
+   reading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
    line.add_child(reading)
    need_readouts[key]=reading
  var scroll = shelf_scroll
@@ -188,7 +190,7 @@ func rebuild() -> void:
 
 func refresh() -> void:
  wallet.text = "Leah’s Supplies" if vet_supplies else ("June's Shop" if shopping else Game.puppy_name + "'s Bag")
- if shopping and not vet_supplies: wallet.text={"Food":"Food & treats","Toys":"Toys & care","Accessories":"Style & comfort","Comfort":"Home comforts","Care":"Care goods"}.get(category,"June’s daily picks")
+ if shopping and not vet_supplies: wallet.text={"Food":"Food & treats","Toys":"Toys & care","Accessories":"Style & beds","Comfort":"Home comforts","Care":"Care goods"}.get(category,"June’s daily picks")
  if category == "Featured":
   wallet.text = "June’s daily picks"
  wallet.get_meta("balance").text = "%d coins" % Game.coins
@@ -198,30 +200,48 @@ func refresh() -> void:
   update_item_controls(kind, rows[kind].button, rows[kind].count)
  if is_instance_valid(detail_overlay):
   update_item_controls(detail_kind, detail_action, detail_count)
+  if is_instance_valid(detail_wear):
+   detail_wear.visible = Game.items.get(detail_kind, 0) > 0
+   detail_action.visible = not detail_wear.visible
+   detail_wear.disabled = Game.life.accessory == detail_kind
+   detail_wear.text = "Wearing" if detail_wear.disabled else "Wear"
+   detail_wear.accessibility_name = detail_wear.text + " " + Goods.ITEMS[detail_kind].name
 
 func update_item_controls(kind: String, button: Button, count_label: Label) -> void:
  var item: Dictionary = Goods.ITEMS[kind]
  var count = int(Game.items.get(kind, 0))
  count_label.text = "%d of %d in Bag" % [count, item.limit] if item.limit > 1 else ("Owned" if count > 0 else "Reusable")
  count_label.visible=count>0 or not shopping
+ var caption: String
  if shopping:
-  UI.button_caption(button, ("Bag full" if item.limit > 1 else "Owned") if count >= item.limit else "Buy")
+  caption = ("At limit" if item.limit > 1 else "Owned") if count >= item.limit else "Buy"
   button.disabled = count >= item.limit or Game.coins < item.price
   if Game.coins < item.price and count < item.limit:
    count_label.text = "Need %d coins" % (item.price - Game.coins)
    count_label.visible=true
  else:
-  var placeable = item.category in ["Toys", "Comfort", "Accessories"]
-  UI.button_caption(button, ("Wear" if item.category == "Accessories" else "Place") if placeable else ("Equipped" if item.limit == 1 else "Use"))
-  button.disabled = count == 0 or (not placeable and (item.limit == 1 or Game.cooldowns.get("Goods", 0) > 0))
- UI.button_caption(button, button.text)
+  if item.category == "Accessories":
+   var wearing = Game.life.accessory == kind
+   caption = "Wearing" if wearing else "Wear"
+   button.disabled = count == 0 or wearing
+  elif item.category in ["Toys", "Comfort"]:
+   caption = "Decorate"
+   button.disabled = count == 0
+  else:
+   caption = "Equipped" if item.limit == 1 else "Use"
+   button.disabled = count == 0 or item.limit == 1 or Game.cooldowns.get("Goods", 0) > 0
+ UI.button_caption(button, caption)
+ button.accessibility_name = "%s · %s" % [item.name, caption]
 
 func perform(kind: String) -> void:
  if shopping and not vet_supplies:
   feedback.get_parent().get_node("JuneHandoff").hide()
   if is_instance_valid(detail_overlay): detail_notice.get_parent().get_node("JuneHandoff").hide()
- if not shopping and Goods.ITEMS[kind].category in ["Toys", "Comfort", "Accessories"]:
-  host.call_deferred("show_page", "Life:Wardrobe" if Goods.ITEMS[kind].category == "Accessories" else "Life:Home")
+ if not shopping and Goods.ITEMS[kind].category == "Accessories":
+  wear_preview(kind)
+  return
+ if not shopping and Goods.ITEMS[kind].category in ["Toys", "Comfort"]:
+  host.call_deferred("show_page", "Life:Home")
   return
  var before = int(Game.items.get(kind, 0))
  feedback.visible = true
@@ -335,25 +355,40 @@ func show_details(kind: String) -> void:
  shelf_scroll.selected_row = kind
  detail_kind = kind
  detail_overlay = Control.new()
+ detail_overlay.set_meta("screen_layout_manual", true)
  detail_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  host.add_child(detail_overlay)
  var shade = ColorRect.new()
  shade.color = Color(0.1, 0.18, 0.22, 0.5)
  shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  detail_overlay.add_child(shade)
- var center = CenterContainer.new()
- center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
- detail_overlay.add_child(center)
+ var inset = MarginContainer.new()
+ inset.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ detail_overlay.add_child(inset)
  var panel = UI.card()
- panel.custom_minimum_size.x = 800
- center.add_child(panel)
- var content = UI.column(16)
- content.custom_minimum_size.x = 760
+ panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+ panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+ inset.add_child(panel)
+ var content = UI.column(12)
  panel.add_child(content)
- content.add_child(UI.label(Goods.ITEMS[kind].name, 32, UI.TEAL))
+ var header = HBoxContainer.new()
+ header.add_theme_constant_override("separation", 12)
+ content.add_child(header)
+ var title = UI.label(Goods.ITEMS[kind].name, 30, UI.TEAL)
+ title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ header.add_child(title)
+ var close = UI.button("Close", close_details, Color("fff0cf"))
+ close.size_flags_horizontal = Control.SIZE_SHRINK_END
+ close.custom_minimum_size = Vector2(94, 64)
+ close.accessibility_name = "Close item details"
+ header.add_child(close)
+ var scroll = ScrollContainer.new()
+ scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+ content.add_child(scroll)
  var row = BoxContainer.new()
- row.add_theme_constant_override("separation", 24)
- content.add_child(row)
+ row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ row.add_theme_constant_override("separation", 16)
+ scroll.add_child(row)
  var picture = TextureRect.new()
  picture.texture = Art.dog_pose(Game.breed,false,true) if Goods.ITEMS[kind].category == "Accessories" else Goods.picture(kind)
  if picture.texture is AtlasTexture:
@@ -369,10 +404,10 @@ func show_details(kind: String) -> void:
  picture.custom_minimum_size = Vector2(260, 220)
  row.add_child(picture)
  var description = UI.column(16)
- description.custom_minimum_size.x = 450
+ description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
  row.add_child(description)
  if Goods.ITEMS[kind].category == "Accessories":
-  description.add_child(UI.hint_label("Preview on " + Game.puppy_name + ". Your outfit stays unchanged until you choose Wear.", 23, UI.TEAL))
+  description.add_child(UI.hint_label("Preview on " + Game.puppy_name, 23, UI.TEAL))
  description.add_child(UI.hint_label(Goods.ITEMS[kind].description, 25))
  if shopping:
   description.add_child(UI.label("Price: %d coins" % Goods.ITEMS[kind].price, 25, UI.TEAL))
@@ -386,22 +421,39 @@ func show_details(kind: String) -> void:
  content.add_child(actions)
  detail_action = UI.icon_button("", UI.place_icon("Shop") if shopping else Goods.icon(kind), perform.bind(kind), UI.PRIMARY)
  actions.add_child(detail_action)
- if Goods.ITEMS[kind].category == "Accessories":
-  var wear = UI.button("Wear", wear_preview.bind(kind), Color("f9d8e2"))
-  wear.set_meta("wear_preview", true)
-  actions.add_child(wear)
- actions.add_child(UI.button("Close", close_details, Color("fff0cf")))
+ if shopping and Goods.ITEMS[kind].category == "Accessories":
+  detail_wear = UI.button("Wear", wear_preview.bind(kind), Color("f9d8e2"))
+  actions.add_child(detail_wear)
+ var arrange = func():
+  if not is_instance_valid(panel) or not is_instance_valid(detail_overlay): return
+  var safe = UI.safe_insets()
+  inset.offset_left = safe.left
+  inset.offset_right = -safe.right
+  inset.offset_top = safe.top + minf(110, detail_overlay.size.y * 0.08)
+  inset.offset_bottom = -safe.bottom
+  var width = minf(780, detail_overlay.size.x - safe.left - safe.right)
+  panel.custom_minimum_size.x = width
+  row.vertical = width < 590
+  picture.custom_minimum_size = Vector2(120, 165) if row.vertical else Vector2(210, 190)
+  var frame = panel.get_theme_stylebox("panel").get_minimum_size().y
+  var room = detail_overlay.size.y - inset.offset_top - safe.bottom - frame - header.size.y - actions.size.y - 24
+  scroll.custom_minimum_size.y = clampf(row.get_combined_minimum_size().y, 0, maxf(0,room))
+ detail_overlay.resized.connect(arrange)
+ row.minimum_size_changed.connect(arrange, CONNECT_DEFERRED)
+ header.resized.connect(arrange)
+ actions.resized.connect(arrange)
+ arrange.call_deferred()
  refresh()
 
 func wear_preview(kind: String) -> void:
+ var notice = detail_notice if is_instance_valid(detail_overlay) else feedback
+ notice.visible = true
  if Game.items.get(kind, 0) == 0:
-  detail_notice.text = "Buy this accessory first. Previewing is free."
-  detail_notice.visible = true
+  notice.text = "Buy this accessory first. Previewing is free."
   return
  Game.life.accessory = kind
  Game.save_game()
- detail_notice.text = "Now wearing " + Goods.ITEMS[kind].name.to_lower() + "." if Game.save_error.is_empty() else Game.save_error
- detail_notice.visible = true
+ notice.text = "Now wearing " + Goods.ITEMS[kind].name.to_lower() + "." if Game.save_error.is_empty() else Game.save_error
  Game.changed.emit()
 
 func close_details() -> void:
@@ -409,6 +461,7 @@ func close_details() -> void:
   detail_overlay.hide()
   detail_overlay.queue_free()
  detail_overlay = null
+ detail_wear = null
 
 func _exit_tree() -> void:
  close_details()

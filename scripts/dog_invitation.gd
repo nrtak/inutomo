@@ -194,10 +194,24 @@ func show_door_guest() -> void:
 
 func position_door_guest() -> void:
 	var room: Habitat=host.habitat
-	var nav=host.travel.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
+	var nav=host.action_dock.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
 	var safe=UI.safe_insets(20)
-	var x=room.global_position.x+safe.left if room.size.y>room.size.x else room.global_position.x+(room.size.x-door_guest.size.x)*.5
-	door_guest.global_position=Vector2(x,nav.end.y+10)
+	if room.size.y<=room.size.x:
+		door_guest.global_position=Vector2(room.global_position.x+(room.size.x-door_guest.size.x)*.5,nav.end.y+10)
+		return
+	if door_guest.button_pressed: return
+	var sprite=room.puppy.sprite
+	var dog: Rect2=sprite.get_global_transform()*sprite.get_rect()
+	var left=room.global_position.x+safe.left
+	var right=maxf(left,room.get_global_rect().end.x-safe.right-door_guest.size.x)
+	var x=clampf(dog.get_center().x-door_guest.size.x*.5,left,right)
+	var y=dog.position.y-door_guest.size.y-12
+	if y<nav.end.y+8:
+		y=nav.end.y+8
+		if dog.position.x-left>=door_guest.size.x+8: x=dog.position.x-door_guest.size.x-8
+		elif right>=dog.end.x+8: x=dog.end.x+8
+		elif dog.end.y+8+door_guest.size.y<=room.get_global_rect().end.y-safe.bottom: y=dog.end.y+8
+	door_guest.global_position=Vector2(x,y)
 
 func respond(join: bool) -> void:
 	if not join and surprise_shown and Game.life.surprises.kind in IslandSurprises.REQUESTS:

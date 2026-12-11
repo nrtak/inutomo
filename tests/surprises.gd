@@ -147,6 +147,8 @@ func run():
 		var visitor_bounds: Rect2=visitor.get_global_rect()
 		check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(visitor_bounds),"The Home visitor invitation fits on screen at "+str(dimensions))
 		check(not visitor_bounds.intersects(player_bounds),"The Home visitor invitation leaves the player's dog clear at "+str(dimensions))
+		if dimensions.y>dimensions.x:
+			check(visitor_bounds.grow(16).intersects(player_bounds),"The playdate button sits next to the dog")
 	var click=InputEventMouseButton.new()
 	click.button_index=MOUSE_BUTTON_LEFT
 	click.position=visitor.get_global_rect().get_center()

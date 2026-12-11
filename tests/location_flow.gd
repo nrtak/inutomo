@@ -47,9 +47,9 @@ func run():
 				await settle()
 				var hub=main.body.get_child(0)
 				if dimensions.y>dimensions.x:
-					check(hub.bottom_dock and hub.primary_actions.columns==2,"Arrival activities share the bottom grid: "+place)
-					check(hub.beach_scroll.global_position.y>=dimensions.y*.60 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the bottom of the phone: "+place)
-					check(hub.talk_button.get_global_rect().end.y<=hub.dock_panel.global_position.y,"Talk stays outside the activity list: "+place)
+					check(hub.portrait_dock and hub.primary_actions.columns==4,"Arrival activities share the upper icon grid: "+place)
+					check(hub.beach_scroll.get_global_rect().end.y<=dimensions.y*.40 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the top of the phone: "+place)
+					check(hub.talk_button.global_position.y>=hub.dock_panel.get_global_rect().end.y,"Talk stays outside the activity list: "+place)
 					var captions=[]
 					for button in hub.primary_actions.get_children()+hub.choices.get_children():
 						check(button.text not in captions and button.text!=hub.plans_title(place),"Each option opens directly and appears once: "+place+" "+button.text)

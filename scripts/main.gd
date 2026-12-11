@@ -449,16 +449,16 @@ func arrange_screen() -> void:
 		if home_care_row:
 			status_paper.size = Vector2(available.x,maxf(72,identity_card.size.y))
 			travel.position.y = status_paper.position.y + status_paper.size.y + 10
-			needs_card.position.y = available.y - 124 - needs_card.size.y
+			needs_card.position.y = travel.position.y + 88
 		travel.size = Vector2(available.x,80)
 		for button in travel.get_children():
 			button.custom_minimum_size.x = (available.x-10)/2
 			button.custom_minimum_size.y = 80
 		actions.vertical = false
 		actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		action_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-		action_dock.offset_top = -126
-		action_dock.offset_bottom = -8
+		action_dock.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		action_dock.offset_top = needs_card.get_rect().end.y+5
+		action_dock.offset_bottom = action_dock.offset_top+112
 		for button in action_buttons.values(): button.custom_minimum_size.x = (available.x-36)/4
 		camera_button.visible = false
 		page_label.add_theme_font_size_override("font_size",32)
@@ -672,15 +672,15 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 
 func _update_needs() -> void:
 	var task = IslandActivities.next_daily_task(Game)
-	var gift_ready = Game.life.check_in.earned.size()>Game.life.check_in.claimed.size()
-	var task_name: String = task.get("title","Collect your gift" if gift_ready else "All done today")
+	var gift_ready = not DailyCheckIn.pending(Game).is_empty()
+	var task_name: String = "Collect your gift" if gift_ready else task.get("title","All done today")
 	var heading = "Gift ready" if gift_ready else "To-do Today"
 	if daily_button.text!=task_name or daily_heading.text!=heading:
 		daily_heading.text=heading
 		UI.button_caption(daily_button,task_name)
-		daily_button.get_meta("caption").text=task.get("short_title",task_name)
+		daily_button.get_meta("caption").text=task_name if gift_ready else task.get("short_title",task_name)
 		daily_button.get_meta("picture").texture=preload("res://assets/manga/ui/coin.svg") if gift_ready else load("res://assets/manga/ui/"+task.get("icon","sunset")+".svg")
-		daily_button.tooltip_text = "To-do Today · "+task_name+(". A welcome-back gift is ready." if gift_ready else "")
+		daily_button.tooltip_text = heading+" · "+task_name
 		daily_button.accessibility_name = daily_button.tooltip_text
 	var gained = Game.coins - last_coins
 	last_coins = Game.coins
@@ -822,7 +822,14 @@ func greet_at_home() -> void:
 	habitat.puppy.welcome_player(Game.welcome_away_seconds)
 	Game.welcome_away_seconds = 0.0
 
+func open_item_browser() -> Control:
+	var browser = body.get_node_or_null("GoodsBrowser") if is_instance_valid(body) else null
+	if browser and is_instance_valid(browser.detail_overlay) and browser.detail_overlay.is_visible_in_tree():
+		return browser
+	return null
+
 func has_open_overlay() -> bool:
+	if open_item_browser(): return true
 	for overlay in [intro_overlay,stage_overlay,resident_overlay,tip_overlay,navigation_overlay,photo_overlay,leave_overlay]:
 		if is_instance_valid(overlay): return true
 	return false
@@ -1022,6 +1029,10 @@ func back_target() -> String:
 	return {"Life:Training":"Park","Life:Playdate":"Puppy Club","Life:Deliveries":"Harbor","Life:Health Record":"Vet Clinic","Vet Supplies":"Vet Clinic","Shop Goods":"Shop"}.get(page,"Home")
 
 func go_back() -> void:
+	var browser = open_item_browser()
+	if browser:
+		browser.close_details()
+		return
 	if page==favor_return_place and not event_finished and not favor_return_place.is_empty():
 		while not page_history.is_empty():
 			if page_history.pop_back()=="Life:Friends": break
@@ -1475,6 +1486,7 @@ var shop_shelf := "Food"
 func goods_page(shop: bool, vet_supplies: bool = false) -> void:
 	set_scenery("Vet Clinic" if vet_supplies else ("Shop" if shop else "Home"))
 	var browser = load("res://scripts/goods_browser.gd").new()
+	browser.name = "GoodsBrowser"
 	browser.host = self
 	browser.shopping = shop
 	if shop and not vet_supplies: browser.category = shop_shelf
@@ -1655,7 +1667,8 @@ func open_navigation() -> void:
 		center.offset_left=safe.left
 		center.offset_right=-safe.right
 		center.offset_top=safe.top
-		center.offset_bottom=-safe.bottom
+		center.anchor_bottom=0 if size.y>size.x else 1
+		center.offset_bottom=safe.top if size.y>size.x else -safe.bottom
 		var portrait=size.y>size.x
 		var utility_height=84 if portrait else 64
 		close_button.custom_minimum_size.y=utility_height
@@ -1663,13 +1676,18 @@ func open_navigation() -> void:
 		var width=minf(610 if portrait else 750,size.x-safe.left-safe.right)
 		panel.custom_minimum_size.x=width
 		footer.vertical=width<440
-		grid.columns=(2 if width>=480 else 1) if portrait else 3
+		grid.columns=(3 if width>=480 else 2) if portrait else 3
 		for row in grid.get_children():
-			row.custom_minimum_size=Vector2(0,88 if portrait else 90)
+			row.clip_text=true
+			row.custom_minimum_size=Vector2(0,118 if portrait else 90)
+			row.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+			row.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP if portrait else VERTICAL_ALIGNMENT_CENTER
+			row.alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
+			row.add_theme_font_size_override("font_size",22 if portrait else 27)
 		var outside_rows=panel.get_theme_stylebox("panel").get_minimum_size().y+heading.get_combined_minimum_size().y+footer.get_combined_minimum_size().y+2*content.get_theme_constant("separation")
 		var rows=ceili(float(grid.get_child_count())/grid.columns)
 		var rows_height=rows*grid.get_child(0).custom_minimum_size.y+(rows-1)*grid.get_theme_constant("v_separation")
-		scroller.custom_minimum_size.y=minf(rows_height,maxf(88,size.y-safe.top-safe.bottom-outside_rows))
+		scroller.custom_minimum_size.y=minf(rows_height,maxf(grid.get_child(0).custom_minimum_size.y,size.y-safe.top-safe.bottom-outside_rows))
 	navigation_overlay.resized.connect(arrange)
 	arrange.call()
 
