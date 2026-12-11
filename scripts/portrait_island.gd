@@ -7,7 +7,7 @@ const SIGNS = {
  "Shop":Vector2(0.2052,0.4177),
  "Vet Clinic":Vector2(0.6313,0.6263),
  "Lighthouse":Vector2(0.8185,0.1065),
- "Keeper’s Cottage":Vector2(0.868,0.166),
+ "Keeper’s Cottage":Vector2(0.856,0.166),
  "Park":Vector2(0.5761,0.4966),
  "Harbor":Vector2(0.1421,0.8602),
  "Beach":Vector2(0.7745,0.8083)

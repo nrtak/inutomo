@@ -358,8 +358,6 @@ func place_pins() -> void:
   var hit_size=clampf(canvas.size.x*.115,44,84) if portrait else 44.0
   pin.size=Vector2(maxf(width,hit_size),maxf(height,hit_size))
   pin.position=map_rect.position+sign_points[place]*map_rect.size-pin.size*.5
-  if portrait and is_equal_approx(zoom_level,1.0):
-   pin.position.x=clampf(pin.position.x,safe.left,maxf(safe.left,canvas.size.x-safe.right-pin.size.x))
   plaque.position=(pin.size-plaque.size)*.5
   for child in plaque.get_children():
    if child.has_meta("sign_post"):
