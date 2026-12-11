@@ -75,13 +75,15 @@ func _ready() -> void:
    var art_size=portrait.texture.get_size()
    var scene_width=BeachStyle.stage_width(size,edges)
    var top=edges.top+88
+   if size.y>size.x and is_instance_valid(activity_tray):
+    top=maxf(top,activity_tray.get_global_rect().end.y-global_position.y+16)
    var width=minf(330,scene_width)
    if scene_style=="Puppy Club" and size.y<=size.x:
     bubble.custom_minimum_size.x=width
     bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
    var floor_y=BeachStyle.resident_floor(scene_style,size)
    var beside=size.y>size.x and scene_style!="Puppy Club"
-   var available=maxf(1,floor_y-top if beside else floor_y-top-bubble.size.y-18)
+   var available=maxf(1,floor_y-top if size.y>size.x else floor_y-top-bubble.size.y-18)
    # Standing residents can use the full scene height with speech beside their face.
    var pose_height=BeachStyle.standing_height(size,edges)*{"Owen":.78,"Ben":.70}.get(character_name,1.0)
    if character_name in ["Owen","Ben"]: pose_height=minf(pose_height,size.y*(.335 if character_name=="Owen" else .36))
@@ -145,7 +147,7 @@ func place_portrait_speech(bubble: PanelContainer,tail: Polygon2D,actor: Control
  tail.rotation=0
  tail.position=base
  var towards=mouth-bubble.position-base
- var tip=towards.normalized()*maxf(0,minf(50,towards.length()-8))
+ var tip=towards.normalized()*maxf(0,minf(24 if beside else 50,towards.length()-8))
  var tangent=Vector2.DOWN if beside else Vector2.RIGHT
  tail.polygon=PackedVector2Array([-tangent*12,tip,tangent*12])
  if tail.get_child_count(): tail.get_child(0).points=tail.polygon

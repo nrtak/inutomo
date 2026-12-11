@@ -89,6 +89,7 @@ func _ready() -> void:
 	if location == "Vet Clinic" and (scene_page == location or indoor_page):
 		clinic_station = ResidentPortrait.new()
 		clinic_station.name = "ExamStation"
+		clinic_station.visible = scene_page == location
 		clinic_station.texture = Art.clinic_standing()
 		clinic_station.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		clinic_station.stretch_mode = TextureRect.STRETCH_SCALE
@@ -298,8 +299,8 @@ func _resize_world() -> void:
 					puppy.screen_width_limit=INF
 					puppy.portrait_width=minf(428,size.x*.63)*PuppyActor.SCENE_ZOOM
 					puppy.portrait_height=418.0*PuppyActor.SCENE_ZOOM
-					puppy.position=size*Vector2(.45,.55)
-					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.50),size*Vector2(.71,.50),size*Vector2(.71,.57),size*Vector2(.28,.57)])
+					puppy.position=size*Vector2(.45,.79)
+					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.74),size*Vector2(.71,.74),size*Vector2(.71,.81),size*Vector2(.28,.81)])
 					if sand_fetch:
 						puppy.portrait_width = size.x*.60
 						puppy.portrait_height = minf(size.y*.30,size.x*.50)

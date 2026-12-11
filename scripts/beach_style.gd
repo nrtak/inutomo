@@ -44,7 +44,8 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 	var source = Art.CLINIC_FRAME_SIZE
 	var height = maxf(1,floor_y-safe.top-208)
 	if view.y>view.x:
-		height=minf(height,standing_height(view,safe)*1.06)
+		# Keep the station fixed when switching from services to a checkup or supplies.
+		height=maxf(1,minf(standing_height(view,safe)*1.06,floor_y-safe.top-104-action_budget(view)))
 	var drawn = source*minf(width/source.x,height/source.y)
 	return Rect2(Vector2(left+(width-drawn.x)*.5,floor_y-drawn.y),drawn)
 
@@ -53,6 +54,9 @@ static func resident_floor(place: String, view: Vector2) -> float:
 		var safe=UI.safe_insets(24)
 		return view.y-safe.bottom-view.y*(.27 if place=="Puppy Club" else .20)
 	return view.y*(.74 if place=="Puppy Club" else .79)
+
+static func action_budget(view: Vector2) -> float:
+	return minf(view.y*.25,288)
 
 static func dock_height(view: Vector2) -> float:
 	return minf(view.y*.31,410.0)

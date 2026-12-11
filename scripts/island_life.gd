@@ -126,13 +126,15 @@ static func delete_photo(game: Node, filename: String) -> String:
 	if filename not in game.life.photos or "/" in filename or "\\" in filename or ".." in filename:
 		return "That photo is not in this album."
 	var path = "user://photos/" + filename
-	if FileAccess.file_exists(path):
-		var error = DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-		if error != OK:
-			return "Photo could not be deleted. Your album is unchanged."
-	game.life.photos.erase(filename)
+	var index = game.life.photos.find(filename)
+	game.life.photos.remove_at(index)
 	if not game.save_game():
-		return "Photo deleted. " + game.save_error
+		game.life.photos.insert(index, filename)
+		return "Photo kept. " + game.save_error
+	if FileAccess.file_exists(path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
+		game.life.photos.insert(index, filename)
+		if not game.save_game(): return "Photo kept on this device. " + game.save_error
+		return "Photo could not be deleted. Your album is unchanged."
 	return "Photo deleted. There is room for another memory."
 
 static func train(game: Node, command: String) -> String:

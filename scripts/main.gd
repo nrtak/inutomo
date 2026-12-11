@@ -533,9 +533,13 @@ func _process(delta: float) -> void:
 		var blocked = Game.activity_block_reason() if kind == "Play" else ""
 		button.disabled = remaining > 0 or not blocked.is_empty()
 		var caption: Label = button.get_meta("caption")
-		caption.add_theme_font_size_override("font_size",17 if remaining > 0 or not blocked.is_empty() else 22)
-		caption.offset_top = -50 if remaining > 0 or not blocked.is_empty() else -36
-		button.get_meta("picture").offset_bottom = -54 if remaining > 0 or not blocked.is_empty() else -36
+		# Changing font overrides invalidates the layout. Only do that on a state change.
+		var compact = remaining > 0 or not blocked.is_empty()
+		var font_size = 17 if compact else 22
+		if caption.get_theme_font_size("font_size") != font_size:
+			caption.add_theme_font_size_override("font_size",font_size)
+		caption.offset_top = -50 if compact else -36
+		button.get_meta("picture").offset_bottom = -54 if compact else -36
 		button.tooltip_text = blocked if not blocked.is_empty() else ("Getting ready. Try again shortly." if remaining > 0 else kind)
 		if kind != "Rest":
 			UI.button_caption(button, kind + ("\nWait" if remaining > 0 else ("\n" + {"Visit Vet first":"Visit Vet", "Wake at Home first":"Wake first", "Needs a nap":"Needs rest"}.get(blocked,blocked) if not blocked.is_empty() else "")))
@@ -693,11 +697,12 @@ func _update_needs() -> void:
 		meter_labels[key].text = str(int(Game.needs[key]))
 		meter_labels[key].tooltip_text = "%s: %d" % [Game.need_label(key), int(Game.needs[key])]
 	name_label.text = Game.puppy_name
-	age_label.text = Game.growth_stage()
-	age_label.add_theme_font_size_override("font_size",20 if age_label.text.length()>14 else 24)
+	var stage = Game.growth_stage()
+	if age_label.text != stage:
+		age_label.text = stage
+		age_label.add_theme_font_size_override("font_size",20 if stage.length()>14 else 24)
 	days_label.text = "Day %d" % Game.days_played()
 	health_badge.visible = page == "Home" and PuppyHealth.unwell(Game)
-	var travel = hud.find_child("TravelNavigation", true, false)
 	if is_instance_valid(travel) and size.x>=size.y:
 		travel.position.y = 196 if health_badge.visible else 156
 	update_home_care_feedback()
@@ -755,7 +760,7 @@ func update_navigation() -> void:
 	if page == "Life:Welcome Day":
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
-	page_label.text = {"Life:Photos":"Photo Album", "Life:Home":"Home Décor", "Life:Finds":"Keepsakes", "Life:Dog":"My Dog", "Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Kai’s Beach Activities", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
+	page_label.text = {"Life:Photos":"Photo Album", "Life:Home":"Home Décor", "Life:Finds":"Keepsakes", "Life:Dog":"My Dog", "Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Beach games", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
 	daily_button.visible = page == "Home"
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
@@ -771,13 +776,13 @@ func update_navigation() -> void:
 	if page=="Life:Events": page_label.text="Festivals"
 	if page_label.text=="Keeper’s Cottage" and page.begins_with("Moment:"): page_label.text="Cottage"
 	var back_to = back_target()
-	var back_name: String = {"Life:Home":"Home Décor","Life:Photos":"Photo Album","Life:Finds":"Keepsakes","Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
+	var back_name: String = {"My Dogs":"My Dog","Life:Dog":"My Dog","Life:Home":"Home Décor","Life:Photos":"Photo Album","Life:Finds":"Keepsakes","Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
 	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"More care","Shop":"Picks & errands","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
 	if page.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage","Lighthouse Room":"Lookout room"}.get(back_to,back_name)
 	if back_name.length()<=16 and not back_to.begins_with("Moment:"):
 		back_button.text = "‹ Back to "+back_name
 		back_button.custom_minimum_size.x = 190 if back_name.length()<11 else 250
-		if page in ["Fetch","Walk"] or (page in LOCATION_PAGES and size.y>size.x):
+		if page in ["Fetch","Walk"] or (size.y>size.x and (page in LOCATION_PAGES or back_name.length()+page_label.text.length()>21)):
 			back_button.text="‹ "+back_name
 			back_button.custom_minimum_size.x=112
 	if page.begins_with("Festival:") and not event_finished and size.y>size.x:
@@ -828,8 +833,14 @@ func open_item_browser() -> Control:
 		return browser
 	return null
 
+func album_browser() -> Control:
+	if page == "Life:Photos" and body.get_child_count() > 0:
+		var browser = body.get_child(0)
+		if is_instance_valid(browser.album_overlay): return browser
+	return null
+
 func has_open_overlay() -> bool:
-	if open_item_browser(): return true
+	if open_item_browser() or album_browser(): return true
 	for overlay in [intro_overlay,stage_overlay,resident_overlay,tip_overlay,navigation_overlay,photo_overlay,leave_overlay]:
 		if is_instance_valid(overlay): return true
 	return false
@@ -1029,6 +1040,10 @@ func back_target() -> String:
 	return {"Life:Training":"Park","Life:Playdate":"Puppy Club","Life:Deliveries":"Harbor","Life:Health Record":"Vet Clinic","Vet Supplies":"Vet Clinic","Shop Goods":"Shop"}.get(page,"Home")
 
 func go_back() -> void:
+	var album = album_browser()
+	if album:
+		album.close_album_overlay()
+		return
 	var browser = open_item_browser()
 	if browser:
 		browser.close_details()
@@ -1194,28 +1209,26 @@ func journal_page() -> void:
 		tabs.add_child(tab)
 	content.add_child(UI.label(Game.growth_stage(), 28, UI.TEAL))
 	var milestone = Game.growth_milestone()
-	content.add_child(UI.label("Next milestone: "+milestone.name if Game.is_puppy() else "Your grown-up companion",26,UI.TEAL))
-	var milestone_bar = ProgressBar.new()
-	milestone_bar.custom_minimum_size.y = 24
-	milestone_bar.value = milestone.progress
-	content.add_child(milestone_bar)
+	if Game.is_puppy():
+		content.add_child(UI.label("Next milestone · %s   %d%%" % [milestone.name, floori(milestone.progress)], 25, UI.TEAL))
+		var milestone_bar = ProgressBar.new()
+		milestone_bar.custom_minimum_size.y = 14
+		milestone_bar.value = milestone.progress
+		milestone_bar.show_percentage = false
+		milestone_bar.add_theme_stylebox_override("background", meters.Happiness.get_theme_stylebox("background"))
+		milestone_bar.add_theme_stylebox_override("fill", meters.Happiness.get_theme_stylebox("fill"))
+		content.add_child(milestone_bar)
 	content.add_child(UI.label(milestone.hint,23))
-	var puppy_portrait = TextureRect.new()
-	puppy_portrait.texture = Art.dog_pose(Game.breed)
-	puppy_portrait.material = UI.art_cutout()
-	puppy_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	puppy_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	puppy_portrait.custom_minimum_size = Vector2(0, 130)
-	content.add_child(puppy_portrait)
+	content.add_child(dog_portrait(130))
 	if Game.first_day.values().count(true)==3: content=memories
 	content.add_child(UI.label("Your first island day", 26, UI.TEAL))
 	content.add_child(UI.label("Three little moments, at your own pace.", 22))
 	for goal in ["Care", "Nora", "Outing"]:
 		var done: bool = Game.first_day.get(goal, false)
-		var caption: String = {"Care": "Care for your puppy at Home", "Nora": "Meet Nora at the Puppy Club", "Outing": "Finish a Walk or Fetch"}[goal]
+		var caption: String = {"Care": "Care for your dog at Home", "Nora": "Meet Nora at the Puppy Club", "Outing": "Finish a Walk or Fetch"}[goal]
 		var destination: String = {"Care": "Home", "Nora": "Puppy Club", "Outing": "Island"}[goal]
 		var button = UI.button(("✓  " if done else "○  ") + caption, request_page.bind(destination), Color("bdeab0") if done else Color("fff5e2"))
-		button.icon = load("res://assets/manga/ui/" + {"Care": "care", "Nora": "play", "Outing": "map"}[goal] + ".svg")
+		button.icon = load("res://assets/manga/ui/" + {"Care": "care", "Nora": "club", "Outing": "map"}[goal] + ".svg")
 		button.expand_icon = true
 		button.add_theme_constant_override("icon_max_width", 32)
 		content.add_child(button)
@@ -1265,9 +1278,7 @@ func journal_page() -> void:
 		if str(entry).begins_with("Memory: ") or "] Memory: " in str(entry): continue
 		content.add_child(UI.label("• " + str(entry), 22))
 
-func dogs_page() -> void:
-	var col = page_panel(true)
-	col.add_child(UI.label(Game.puppy_name, 30))
+func dog_portrait(height: float) -> TextureRect:
 	var picture=TextureRect.new()
 	var dressed=Game.items.get(Game.life.accessory,0)>0 and Goods.ITEMS.get(Game.life.accessory,{}).has("color")
 	picture.texture=Art.dog_pose(Game.breed,false,dressed)
@@ -1281,8 +1292,13 @@ func dogs_page() -> void:
 	picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	picture.custom_minimum_size.y=clampf(size.y*.23,150,320)
-	col.add_child(picture)
+	picture.custom_minimum_size.y=height
+	return picture
+
+func dogs_page() -> void:
+	var col = page_panel(true)
+	col.add_child(UI.label(Game.puppy_name, 30))
+	col.add_child(dog_portrait(clampf(size.y*.23,150,320)))
 	col.add_child(UI.label(Game.breed+" · "+Game.growth_stage(),24,UI.TEAL))
 	col.add_child(UI.button("Growth Journal",show_page.bind("Journal"),Color("c8eddd")))
 	col.add_child(UI.button("Personality, Wardrobe and Photos",show_page.bind("Life"),Color("f9d8e2")))
@@ -1730,7 +1746,7 @@ func home_action(kind: String) -> void:
 func open_photo_mode() -> void:
 	if has_open_overlay():
 		return
-	if not page.begins_with("Moment:") and page not in ["Home", "Shop", "Park", "Beach", "Puppy Club", "Vet Clinic", "Lighthouse", "Lighthouse Room", "Harbor", "Keeper’s Cottage"]:
+	if not page.begins_with("Moment:") and page not in ["Home", "Life", "Life:Dog", "Life:Photos"] + LOCATION_PAGES:
 		show_page("Home")
 	var moment = world_host.get_node_or_null("IslandMomentView")
 	if not is_instance_valid(moment): moment = world_host.get_node_or_null("JunePicnic")
@@ -1801,7 +1817,7 @@ func open_photo_mode() -> void:
 		if photo_busy:
 			return
 		close_photo_mode()
-		show_page("Life:Photos")
+		if page != "Life:Photos": show_page("Life:Photos")
 	))
 
 func close_photo_mode() -> void:
@@ -1825,6 +1841,8 @@ func close_photo_mode() -> void:
 	photo_reward = null
 	hud.visible = true
 	Game.set_process(photo_was_processing)
+	if page == "Life:Photos" and body.get_child_count() > 0:
+		body.get_child(0).render()
 
 func capture_photo() -> void:
 	if photo_busy:

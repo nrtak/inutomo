@@ -62,6 +62,7 @@ func _process(_delta: float) -> void:
 		UI.button_wait(button, Game.cooldowns.get("Training", 0), 20.0)
 
 func choose(value: String) -> void:
+	if value == mode: return
 	if is_instance_valid(host.habitat):
 		host.habitat.sand_fetch = mode=="Beach Activities" and beach_mode=="Sand Fetch"
 		host.habitat.puppy.preview_accessory = ""
@@ -84,7 +85,7 @@ func render() -> void:
 		child.queue_free()
 	var compact = mode in ["Wardrobe", "Home", "Training", "Playdate", "Beach Activities"]
 	var portrait=host.size.y>host.size.x
-	var fitted=portrait and (compact or mode in ["Daily","Club Plans","Photos","Finds","Dog Friends","Stories"])
+	var fitted=portrait and (compact or mode in ["Dog","Daily","Club Plans","Photos","Finds","Dog Friends","Stories"])
 	var sidebar=compact and not portrait
 	if is_instance_valid(host.habitat):
 		host.habitat.view_offset.x = -minf(220, host.size.x * 0.16) if sidebar else 0.0
@@ -113,13 +114,13 @@ func render() -> void:
 		panel.add_theme_stylebox_override("panel",box)
 	var top = HBoxContainer.new()
 	layout.add_child(top)
-	var title = UI.label({"Club Plans":"Club events & stories", "Dog": "Your Puppy", "Wardrobe": "Wardrobe", "Home": "Home Décor", "Finds": "Walk Keepsakes", "Photos": "Photo Album", "Daily": "To-do Today", "Dog Friends":"Dog Friends", "Stories":"Island Stories"}.get(mode, mode), 28, UI.TEAL)
+	var title = UI.label({"Club Plans":"Club events & stories", "Dog": "Your Puppy" if Game.is_puppy() else "Your Dog", "Wardrobe": "Wardrobe", "Home": "Home Décor", "Finds": "Walk Keepsakes", "Photos": "Photo Album", "Daily": "To-do Today", "Dog Friends":"Dog Friends", "Stories":"Island Stories"}.get(mode, mode), 28, UI.TEAL)
 	if mode == "Beach Activities":
 		title.text = {"Shells":"Find shells","Cleanup":"Beach cleanup","Sand Fetch":"Sand fetch"}.get(beach_mode,"Beach activities")
 		title.add_theme_color_override("font_color",BeachStyle.INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
-	if mode in ["Deliveries","Health Record","Lantern","Training","Wardrobe","Daily","Playdate","Events"]: top.hide()
+	if mode in ["Deliveries","Health Record","Lantern","Training","Wardrobe","Daily","Playdate","Events"] or (portrait and mode=="Dog"): top.hide()
 	elif host.page=="Life:"+mode and mode in ["Home","Photos","Finds","Dog","Friends","Dog Friends","Stories"]: top.hide()
 	var tabs = GridContainer.new()
 	tabs.visible = mode in MODES and mode != "Events" and not compact and (not portrait or mode=="Dog")
@@ -141,7 +142,7 @@ func render() -> void:
 	var scroll = preload("res://scripts/remembered_list.gd").new() if mode=="Friends" else ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	if mode == "Events":
-		scroll.custom_minimum_size.y = minf(980,host.size.y*.70) if portrait else 400
+		scroll.custom_minimum_size.y = minf(740,host.size.y*.42) if portrait else 400
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(scroll)
 	if mode == "Beach Activities":
@@ -151,7 +152,14 @@ func render() -> void:
 	scroll.add_child(content)
 	if (fitted and mode!="Beach Activities") or mode in ["Deliveries","Health Record","Lantern"]:
 		var list = content
-		var fit = func(): scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*(.36 if compact else (.78 if mode=="Stories" else .66)))
+		var share=.36 if compact else .66
+		match mode:
+			"Training": share=.40
+			"Dog": share=.235
+			"Stories": share=.78
+			"Health Record","Deliveries","Lantern": share=.42
+		var fit = func():
+			scroll.custom_minimum_size.y=minf(list.get_combined_minimum_size().y,host.size.y*share)
 		list.minimum_size_changed.connect(fit)
 	match mode:
 		"Dog": dog_page()
@@ -182,14 +190,14 @@ func arrange_beach() -> void:
 	if mode != "Beach Activities" or not is_instance_valid(beach_panel) or not is_instance_valid(beach_layout):
 		return
 	var portrait=host.size.y>host.size.x
-	beach_panel.size_flags_vertical=Control.SIZE_SHRINK_END if portrait else Control.SIZE_SHRINK_BEGIN
+	beach_panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	var width = 0 if portrait else BeachStyle.column_width(host.size,UI.safe_insets())
 	beach_panel.custom_minimum_size.x = width
 	beach_layout.custom_minimum_size.x = maxf(0,width-40)
 	if is_instance_valid(beach_scroller) and is_instance_valid(content):
 		var safe = UI.safe_insets()
 		var chrome = beach_panel.get_theme_stylebox("panel").get_minimum_size().y+beach_layout.get_child(0).get_combined_minimum_size().y+beach_layout.get_theme_constant("separation")
-		var available = host.size.y*.38 if portrait else host.size.y-safe.top-safe.bottom-84
+		var available = host.size.y*.44-safe.top-84 if portrait else host.size.y-safe.top-safe.bottom-84
 		beach_scroller.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,maxf(96,available-chrome))
 
 func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color("c8eddd")) -> Button:
@@ -224,22 +232,48 @@ func respond(text: String) -> void:
 	host.show_feedback(text)
 
 func dog_page() -> void:
-	content.add_child(UI.label(IslandWeather.current() + " on the island",22,UI.TEAL))
-	content.add_child(UI.label(Game.puppy_name + " is " + IslandLife.personality(Game).to_lower() + ".", 28, UI.TEAL))
+	content.add_theme_constant_override("separation",6)
+	var identity=HBoxContainer.new()
+	content.add_child(identity)
+	var personality=UI.label(Game.puppy_name + " is " + IslandLife.personality(Game).to_lower() + ".", 27, UI.TEAL)
+	personality.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	identity.add_child(personality)
+	var bond=UI.label(IslandConnections.bond_name(Game),22,UI.TEAL)
+	bond.autowrap_mode=TextServer.AUTOWRAP_OFF
+	identity.add_child(bond)
 	var descriptions = {"Curious": "Always sniffing for a new discovery.", "Cuddly": "Happiest with gentle pats and cozy company.", "Playful": "Always ready for a little game."}
 	content.add_child(UI.label(descriptions[IslandLife.personality(Game)], 24))
-	content.add_child(UI.label(IslandConnections.bond_name(Game),23,UI.TEAL))
-	content.add_child(UI.label("Favorite treats and toy", 24, UI.TEAL))
+	content.add_child(UI.label("Favorite food and toy", 24, UI.TEAL))
 	var row = HBoxContainer.new()
 	content.add_child(row)
 	for category in ["Food", "Toys"]:
 		var favorite = IslandLife.favorite(Game, category)
-		var picture = UI.picture_button(Goods.ITEMS[favorite].name, Goods.picture(favorite), host.show_page.bind("Shop"))
+		var picture = UI.location_button(Goods.ITEMS[favorite].name, Goods.picture(favorite), show_favorite.bind(favorite), Color("fff0d2"))
+		picture.custom_minimum_size=Vector2(0,88)
+		picture.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		picture.get_meta("picture").offset_right=80
+		picture.get_meta("caption").offset_left=88
+		picture.get_meta("caption").add_theme_font_size_override("font_size",22)
 		row.add_child(picture)
-	tile("Take a photo", preload("res://assets/manga/ui/camera.svg"), host.open_photo_mode)
+	var camera_row=HBoxContainer.new()
+	content.add_child(camera_row)
+	var weather=UI.label(IslandWeather.current() + " on the island",22,UI.TEAL)
+	weather.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	camera_row.add_child(weather)
+	var camera=UI.button("Take a photo",host.open_photo_mode,Color("c8eddd"))
+	camera.icon=preload("res://assets/manga/ui/camera.svg")
+	camera.expand_icon=true
+	camera.add_theme_constant_override("icon_max_width",46)
+	camera.add_theme_font_size_override("font_size",23)
+	camera.custom_minimum_size=Vector2(280,76)
+	camera_row.add_child(camera)
+
+func show_favorite(kind: String) -> void:
+	host.browse_shop(Goods.ITEMS[kind].category)
+	host.body.get_child(0).show_details(kind)
 
 func wardrobe() -> void:
-	content.add_child(UI.hint_label("Preview a color before you buy.", 23))
+	content.add_child(UI.hint_label("Tap a color to preview it.    %d coins" % Game.coins, 23))
 	tile("No accessory", preload("res://assets/manga/ui/club.svg"), func():
 		Game.life.accessory = ""
 		host.habitat.puppy.preview_accessory = ""
@@ -252,9 +286,20 @@ func wardrobe() -> void:
 		var item: Dictionary = Goods.ITEMS[kind]
 		var row = HBoxContainer.new()
 		content.add_child(row)
-		row.add_child(UI.button(item.name, preview.bind(kind), item.color.lightened(0.25)))
-		row.add_child(UI.button("Wear" if Game.items.get(kind, 0) > 0 else "Buy", wear.bind(kind), Color("c8eddd")))
-		content.add_child(UI.label("Owned" if Game.items.get(kind, 0) > 0 else str(item.price) + " coins", 21))
+		var swatch = UI.button(item.name, preview.bind(kind), item.color.lightened(0.25))
+		swatch.icon = Goods.icon(kind)
+		swatch.expand_icon = true
+		swatch.add_theme_constant_override("icon_max_width", 42)
+		swatch.add_theme_font_size_override("font_size", 22)
+		swatch.accessibility_name = "Preview " + item.name
+		row.add_child(swatch)
+		var owned = Game.items.get(kind, 0) > 0
+		var wearing = Game.life.accessory == kind
+		var action = UI.button("Wearing" if wearing else ("Wear" if owned else "Buy for %d coins" % item.price), wear.bind(kind), Color("c8eddd"))
+		action.add_theme_font_size_override("font_size", 23)
+		action.accessibility_name = item.name + " · " + action.text
+		action.disabled = wearing or (not owned and Game.coins < item.price)
+		row.add_child(action)
 
 func preview(kind: String) -> void:
 	host.habitat.puppy.preview_accessory = kind
@@ -263,13 +308,13 @@ func preview(kind: String) -> void:
 func wear(kind: String) -> void:
 	if Game.items.get(kind, 0) == 0:
 		var result = Game.buy_item(kind)
-		if Game.items.get(kind, 0) == 0:
-			respond(result)
-			return
+		respond(result if Game.save_error.is_empty() else Game.save_error)
+		return
 	Game.life.accessory = kind
 	host.habitat.puppy.preview_accessory = ""
 	Game.save_game()
-	respond("Wearing " + Goods.ITEMS[kind].name.to_lower() + ".")
+	Game.changed.emit()
+	respond("Wearing " + Goods.ITEMS[kind].name.to_lower() + "." if Game.save_error.is_empty() else Game.save_error)
 
 func training() -> void:
 	content.add_child(UI.label("Ben's little lessons", 27, UI.TEAL))
@@ -285,7 +330,7 @@ func training() -> void:
 			var level = int(Game.life.training[command])
 			var lesson = UI.icon_button(command + (" · Learned" if level==5 else " · %d of 5" % level),preload("res://assets/manga/ui/training_treat.svg"),select_lesson.bind(command),Color("c8eddd"))
 			lesson.custom_minimum_size = Vector2(0,88)
-			lesson.get_meta("caption").add_theme_font_size_override("font_size",18)
+			lesson.get_meta("caption").add_theme_font_size_override("font_size",22)
 			lessons.add_child(lesson)
 		return
 	var command = lesson_command
@@ -493,6 +538,11 @@ func finds() -> void:
 
 func decorating() -> void:
 	for category in ["Comfort", "Toys"]:
+		var owned = Goods.ITEMS.keys().filter(func(kind): return Goods.ITEMS[kind].category == category and Game.items.get(kind,0) > 0)
+		if owned.is_empty():
+			var beds = category == "Comfort"
+			tile("Shop for beds" if beds else "Shop for toys", Goods.picture("Bed" if beds else "Toy"), host.browse_shop.bind("Accessories" if beds else "Toys"))
+			continue
 		content.add_child(UI.label("Resting spot" if category == "Comfort" else "Playtime toy", 23))
 		var choices = GridContainer.new()
 		choices.columns = 2
@@ -500,15 +550,14 @@ func decorating() -> void:
 		choices.add_theme_constant_override("v_separation", 8)
 		choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_child(choices)
-		for kind in Goods.ITEMS:
-			if Goods.ITEMS[kind].category == category and Game.items.get(kind, 0) > 0:
-				var selected = kind == Game.life["bed" if category == "Comfort" else "toy"]
-				var button = UI.icon_button(Goods.ITEMS[kind].name, Goods.picture(kind), decorate.bind(kind), Color("ffdfb5") if selected else Color("c8eddd"))
-				button.custom_minimum_size = Vector2(180, 102)
-				button.add_theme_font_size_override("font_size", 18)
-				button.get_meta("caption").add_theme_font_size_override("font_size", 20)
-				choices.add_child(button)
+		for kind in owned:
+			var selected = kind == Game.life["bed" if category == "Comfort" else "toy"]
+			var button = UI.icon_button(Goods.ITEMS[kind].name, Goods.picture(kind), decorate.bind(kind), Color("ffdfb5") if selected else Color("c8eddd"))
+			button.custom_minimum_size = Vector2(180, 102)
+			button.get_meta("caption").add_theme_font_size_override("font_size", 20)
+			choices.add_child(button)
 	for slot in ["spot", "toy_spot", "bowl_spot"]:
+		if not Game.life[{"spot":"bed", "toy_spot":"toy", "bowl_spot":"bowl"}[slot]]: continue
 		content.add_child(UI.label({"spot":"Bed position", "toy_spot":"Toy position", "bowl_spot":"Bowl position"}[slot], 23, UI.TEAL))
 		var positions = HBoxContainer.new()
 		content.add_child(positions)
@@ -571,7 +620,6 @@ func open_club_story(kind: String) -> void:
 
 func events() -> void:
 	IslandLife.refresh_day(Game)
-	content.add_child(UI.label("Island gatherings",30,UI.TEAL))
 	if IslandFestivals.fairground_open(Game):
 		tile("Visit the Fairground",preload("res://assets/manga/ui/club.svg"),host.request_page.bind("Fairground"),Color("fff0bd"))
 	else:
@@ -594,7 +642,7 @@ func events() -> void:
 	var welcome = UI.location_button("Island Welcome Day", preload("res://assets/manga/ui/heart.svg"), host.request_page.bind("Life:Welcome Day"), Color("f9d8e2"))
 	welcome.custom_minimum_size.y = 76
 	content.add_child(welcome)
-	content.add_child(UI.label("Nora's invitation stays open across visits.", 21, UI.TEAL))
+	content.add_child(UI.label("Revisit your picnic with Nora." if Game.life.welcome_day.celebrated else "Nora's invitation stays open across visits.", 21, UI.TEAL))
 	var event = IslandLife.event_info()
 	content.add_child(UI.label(event.name, 30, UI.TEAL))
 	var completed = 0
@@ -630,7 +678,7 @@ func photos() -> void:
 	var take = tile("Take a photo", preload("res://assets/manga/ui/camera.svg"), host.open_photo_mode)
 	take.custom_minimum_size.x = 240
 	take.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	content.add_child(UI.label(str(Game.life.photos.size()) + " of 20 memories. Tap a photo to view it.", 23))
+	content.add_child(UI.label("Capture your first island memory." if Game.life.photos.is_empty() else str(Game.life.photos.size()) + " of 20 memories. Tap a photo to view it.", 23))
 	var grid = GridContainer.new()
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -675,6 +723,7 @@ func new_album_overlay() -> Control:
 
 func close_album_overlay() -> void:
 	if is_instance_valid(album_overlay):
+		album_overlay.hide()
 		album_overlay.queue_free()
 	album_overlay = null
 
@@ -836,7 +885,7 @@ func beach_button(caption: String, icon: String, choice: int) -> void:
 		find.disabled=Game.cooldowns.get("Beach",0)>0 or not Game.can_explore()
 		find.self_modulate.a=.48 if find.disabled else 1.0
 		beach_props.add_child(find)
-		var point=[Vector2(.13,.53),Vector2(.74,.53),Vector2(.89,.49)][choice]
+		var point=[Vector2(.13,.77),Vector2(.74,.77),Vector2(.89,.73)][choice]
 		find.anchor_left=point.x
 		find.anchor_right=point.x
 		find.anchor_top=point.y

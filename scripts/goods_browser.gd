@@ -229,7 +229,7 @@ func update_item_controls(kind: String, button: Button, count_label: Label) -> v
    button.disabled = count == 0
   else:
    caption = "Equipped" if item.limit == 1 else "Use"
-   button.disabled = count == 0 or item.limit == 1 or Game.cooldowns.get("Goods", 0) > 0
+   button.disabled = count == 0 or item.limit == 1 or (not item.get("vet_only",false) and Game.cooldowns.get("Goods", 0) > 0)
  UI.button_caption(button, caption)
  button.accessibility_name = "%s · %s" % [item.name, caption]
 

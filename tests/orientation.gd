@@ -133,6 +133,8 @@ func run():
 					var speaker=greeting.get_child(0)
 					var bubble=greeting.get_child(1)
 					var grounded=greeting.character_name!="Leah"
+					var actor=speaker if grounded else main.habitat.clinic_station
+					check(actor.get_global_rect().position.y>=greeting.activity_tray.get_global_rect().end.y,page+" activities leave the full resident visible")
 					if page=="Harbor":
 						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
 					if page=="Vet Clinic":
@@ -324,7 +326,7 @@ func run():
 	main.open_beach_activity("Cleanup")
 	await settle()
 	var beach=main.body.get_child(0)
-	check(beach.beach_panel.size.x>550 and beach.beach_panel.global_position.y>view.size.y*.55,"Beach activities use a wide bottom tray")
+	check(beach.beach_panel.size.x>550 and beach.beach_panel.get_global_rect().end.y<view.size.y*.46,"Beach games keep choices up top and the sand clear")
 	for button in beach.content.find_children("*","Button",true,false):
 		if button.has_meta("caption"):
 			check(button.get_meta("caption").size.x>=95,"Beach labels have space to read")

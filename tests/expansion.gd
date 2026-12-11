@@ -124,6 +124,11 @@ func run() -> void:
 	game.life.photos = [photo_name]
 	IslandLife.delete_photo(game, "puppy_photo_not_in_album.png")
 	check(game.life.photos.size() == 1 and FileAccess.file_exists("user://photos/" + photo_name), "Deletion refuses photos outside the album")
+	var working_path = game.storage_path
+	game.storage_path = "user://missing_photo_test_directory/save.json"
+	IslandLife.delete_photo(game, photo_name)
+	check(game.life.photos==[photo_name] and FileAccess.file_exists("user://photos/"+photo_name), "A failed save keeps the photo and its album entry")
+	game.storage_path = working_path
 	IslandLife.delete_photo(game, photo_name)
 	check(game.life.photos.is_empty() and not FileAccess.file_exists("user://photos/" + photo_name), "Deleting a photo removes its file and frees an album slot")
 	for person in Art.WARDROBES:
@@ -254,6 +259,16 @@ func run() -> void:
 	bag.detail_action.pressed.emit()
 	check(game.life.accessory=="SunshineBandana" and main.page=="Bag" and bag.detail_action.disabled, "Equipping from the Bag updates in place")
 	bag.close_details()
+	var old_medicine=game.items.get("Medicine",0)
+	var goods_wait=game.cooldowns.get("Goods",0)
+	game.items.Medicine=1
+	game.cooldowns.Goods=4
+	bag.select_category("Care")
+	bag.show_details("Medicine")
+	check(not bag.detail_action.disabled, "A recent snack does not prevent using clinic supplies")
+	bag.close_details()
+	game.items.Medicine=old_medicine
+	game.cooldowns.Goods=goods_wait
 	game.life.accessory = original_accessory
 	game.items.SunshineBandana = 0
 	game.life.delivery = {"recipient":"", "claimed":"", "completed":0}
@@ -344,10 +359,37 @@ func run() -> void:
 	var browser = main.body.get_child(0)
 	browser.choose("Dog")
 	check(is_zero_approx(main.habitat.view_offset.x), "Full-width Island Life screens reset the preview camera")
-	browser.choose("Wardrobe")
+	browser=main.body.get_child(0)
+	var food=IslandLife.favorite(game,"Food")
+	browser.show_favorite(food)
+	check(main.page=="Shop Goods" and main.body.get_child(0).detail_kind==food,"The puppy's favorite opens its matching shop details")
+	main.go_back()
+	main.go_back()
+	check(main.page=="Life:Dog","Back from the favorite shelf restores the dog profile")
+	main.body.get_child(0).choose("Wardrobe")
+	browser=main.body.get_child(0)
 	check(main.habitat.view_offset.x < 0, "Switching to Wardrobe reframes the puppy beside the panel")
 	browser.preview("SunshineBandana")
 	check(game.life.accessory == "CoralBandana" and main.habitat.puppy.preview_accessory == "SunshineBandana", "Previewing an unowned accessory does not equip or buy it")
+	var before_wardrobe=game.coins
+	game.coins=100
+	browser.wear("SunshineBandana")
+	check(game.items.SunshineBandana==1 and game.coins==100-Goods.ITEMS.SunshineBandana.price and game.life.accessory=="CoralBandana", "Buying in Wardrobe waits for Wear before changing the outfit")
+	browser.wear("SunshineBandana")
+	check(game.life.accessory=="SunshineBandana" and game.coins==100-Goods.ITEMS.SunshineBandana.price,"Wearing a purchase never charges twice")
+	game.life.accessory="CoralBandana"
+	game.items.SunshineBandana=0
+	game.coins=before_wardrobe
+	main.show_page("Life:Photos")
+	var album=main.body.get_child(0)
+	album.confirm_delete("puppy_photo_test.png")
+	main.open_navigation()
+	check(main.has_open_overlay() and not is_instance_valid(main.navigation_overlay),"Album confirmation blocks other menus")
+	main.go_back()
+	check(not main.has_open_overlay() and main.page=="Life:Photos","Back cancels deletion and stays in the album")
+	main.open_photo_mode()
+	main.close_photo_mode()
+	check(main.page=="Life:Photos","Leaving the camera returns to the album")
 	main.show_page("Home")
 	game.resting = true
 	main.habitat.puppy.react_to_care("Rest")

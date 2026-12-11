@@ -25,7 +25,11 @@ func run() -> void:
 	var clinic_light = lighting.material_for("Vet Clinic")
 	check(home_light.get_shader_parameter("region_index") != clinic_light.get_shader_parameter("region_index"), "The home sky and clinic windows use different artwork masks")
 	check(home_light.get_shader_parameter("exposure") == lighting.material.get_shader_parameter("exposure"), "Indoor lamps share the device clock brightness")
-	var atlas:Image=Image.load_from_file("res://assets/manga/backgrounds/time_regions.png")
+	# Headless runs cannot read back a GPU texture. Decode the source pixels
+	# from the same mask the game actually binds to the daylight shader.
+	var mask:Texture2D=home_light.get_shader_parameter("time_regions")
+	var atlas=Image.new()
+	check(atlas.load_png_from_buffer(FileAccess.get_file_as_bytes(mask.resource_path))==OK,"The daylight mask is readable")
 	for scene in lighting.TIME_REGIONS:
 		var index:int=lighting.material_for(scene).get_shader_parameter("region_index")
 		check(index==lighting.TIME_REGIONS[scene],"Matching clock mask for "+scene)

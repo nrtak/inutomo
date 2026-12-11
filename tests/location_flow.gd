@@ -47,9 +47,12 @@ func run():
 				await settle()
 				var hub=main.body.get_child(0)
 				if dimensions.y>dimensions.x:
-					check(hub.portrait_dock and hub.primary_actions.columns==4,"Arrival activities share the upper icon grid: "+place)
+					check(hub.portrait_dock and hub.primary_actions.columns==mini(4,hub.primary_actions.get_child_count()),"Arrival activities share the upper icon grid: "+place)
 					check(hub.beach_scroll.get_global_rect().end.y<=dimensions.y*.40 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the top of the phone: "+place)
 					check(hub.talk_button.global_position.y>=hub.dock_panel.get_global_rect().end.y,"Talk stays outside the activity list: "+place)
+					if place=="Puppy Club":
+						var festivals = hub.primary_actions.get_children().filter(func(b): return b.text=="Neighbor festivals")
+						check(festivals.size()==1 and hub.beach_scroll.get_global_rect().grow(1).encloses(festivals.front().get_global_rect()),"Festivals are visible on arrival")
 					var captions=[]
 					for button in hub.primary_actions.get_children()+hub.choices.get_children():
 						check(button.text not in captions and button.text!=hub.plans_title(place),"Each option opens directly and appears once: "+place+" "+button.text)
@@ -107,6 +110,7 @@ func run():
 				main.show_page(detail)
 				await settle()
 				var dog=main.habitat.puppy
+				if place=="Vet Clinic": check(not main.habitat.clinic_station.visible,"Clinic subpages avoid a half-covered vet")
 				check(dog.location_portrait and dog.napping==asleep,"%s keeps the visiting dog's awake/resting state" % detail)
 				check(dog.global_position.is_equal_approx(feet) and is_equal_approx(dog.pose_height()*dog.global_scale.y,height),"%s keeps the arrival scale and floor position" % detail)
 	game.resting=false

@@ -161,9 +161,9 @@ func run():
 	main.show_page("Puppy Club")
 	await settle()
 	var club=main.body.get_child(0)
-	check(club.primary_actions.get_child_count()==2 and club.talk_button.is_visible_in_tree(),"Club play and conversation are separate from event options")
+	check(club.primary_actions.get_child_count()==4 and club.talk_button.is_visible_in_tree(),"Club play, festivals and stories are immediately available alongside a separate conversation")
 	var available={}
-	for button in club.choices.get_children(): available[button.text]=button
+	for button in club.primary_actions.get_children()+club.choices.get_children(): available[button.text]=button
 	for title in ["Island Welcome Day","Neighbor festivals","Island stories","Deliver parcel"]:
 		check(available.has(title),"The Club offers "+title+" on arrival")
 	available["Neighbor festivals"].pressed.emit()

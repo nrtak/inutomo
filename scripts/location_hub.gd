@@ -109,7 +109,7 @@ func _ready() -> void:
    if not story.get("welcome", false):
     add_primary("Meet Owen", UI.resident_icon(Art.OWEN), harbor_welcome)
    elif not story.get("kit", false):
-    add_primary("Collect lantern kit", preload("res://assets/manga/ui/menu_bag.svg"), story_action.bind("kit"))
+    add_primary("Collect lantern kit", preload("res://assets/manga/ui/lantern.svg"), story_action.bind("kit"))
    elif story.get("lantern", false) and not story.get("repair_supplies", false):
     add_primary("Collect repair crate", preload("res://assets/manga/ui/menu_bag.svg"), story_action.bind("repair_supplies"))
    elif story.get("beacon_checked",false):
@@ -131,7 +131,7 @@ func _ready() -> void:
    elif not story.get("kit", false):
     add_primary("Visit Harbor", UI.place_icon("Harbor"), host.request_page.bind("Harbor"))
    elif not story.get("delivered", false):
-    add_primary("Deliver lantern kit", preload("res://assets/manga/ui/menu_bag.svg"), story_action.bind("deliver"))
+    add_primary("Deliver lantern kit", preload("res://assets/manga/ui/lantern.svg"), story_action.bind("deliver"))
    elif not story.get("lantern", false):
     add_primary("Prepare lantern", preload("res://assets/manga/ui/sunset.svg"), story_action.bind("lantern"))
    elif not story.get("beacon_checked", false):
@@ -374,7 +374,8 @@ func organize_dock() -> void:
  var daily_actions={
   "Park":["Scent trail","Training"], "Shop":["Daily picks"],
   "Vet Clinic":["Grooming","Supplies","Health history"], "Harbor":["Parcels"],
-  "Keeper’s Cottage":["Explore with Ren"], "Beach":["Go for a walk","Resume Walk"],
+  "Puppy Club":["Neighbor festivals","Island stories"],
+  "Keeper’s Cottage":["Explore with Ren","Story Journal"], "Beach":["Go for a walk","Resume Walk"],
   "Lighthouse":["Gather with friends"]
  }
  for button in choices.get_children():
@@ -386,14 +387,9 @@ func organize_dock() -> void:
  for grid in [primary_actions,choices]:
   grid.visible=grid.get_child_count()>0
   if not grid.visible: continue
-  grid.columns=clampi(int((host.size.x-UI.safe_insets().left-UI.safe_insets().right)/150),2,4)
+  grid.columns=mini(grid.get_child_count(),clampi(int((host.size.x-UI.safe_insets().left-UI.safe_insets().right)/150),2,4))
   grid.add_theme_constant_override("h_separation",10)
   grid.add_theme_constant_override("v_separation",8)
-  var extra_title={"Puppy Club":"Events & stories","Vet Clinic":"Follow-up"}.get(location,"Events & errands")
-  if grid==choices and primary_actions.visible:
-   var heading=UI.label(extra_title,21,UI.TEAL_INK)
-   beach_content.add_child(heading)
-   beach_content.move_child(heading,grid.get_index())
   for button in grid.get_children(): dock_tile(button)
  # The first row stays in one place as symptoms and notices change.
  beach_content.move_child(feedback,primary_actions.get_index()+1)
@@ -417,7 +413,7 @@ func dock_tile(button: Button) -> void:
   caption.add_theme_font_size_override("font_size",24)
  else:
   UI.style_action_tile(button)
-  caption.text={"Style & comfort":"Style & beds","Health history":"Records","Daily parcel":"Parcel"}.get(button.text,button.text)
+  caption.text={"Style & comfort":"Style & beds","Health history":"Records","Daily parcel":"Parcel","Neighbor festivals":"Festivals","Island Welcome Day":"Welcome Day","Visit the Fairground":"Fairground"}.get(button.text,button.text)
   if button==groom_button: caption.text="Groom\n12 coins"
  button.accessibility_name=button.text if button!=groom_button else "Groom for 12 coins"
  if button==groom_button: button.tooltip_text=button.accessibility_name
@@ -488,7 +484,7 @@ func arrange_beach() -> void:
  if not is_instance_valid(beach_scroll) or not is_instance_valid(primary_actions):
   return
  if portrait_dock:
-  var budget=minf(280,host.size.y*.20)
+  var budget=BeachStyle.action_budget(host.size)
   var margins=dock_panel.get_theme_stylebox("panel").get_minimum_size().y
   var content_height=beach_content.get_combined_minimum_size().y
   var limit=maxf(136,budget-margins)
@@ -578,10 +574,11 @@ func refresh() -> void:
   buy_buttons[kind].disabled = full or Game.coins < Game.PRICES[kind]
  if is_instance_valid(health_button):
   UI.button_caption(health_button, "Free treatment" if PuppyHealth.unwell(Game) and Game.health.diagnosed and not Game.health.treated else "Free checkup")
-  if portrait_dock: health_button.get_meta("caption").text="Treatment" if health_button.text=="Free treatment" else "Checkup"
+  if portrait_dock: health_button.get_meta("caption").text=health_button.text
   var treatment=health_button.text=="Free treatment"
   health_button.get_meta("picture").texture=preload("res://assets/manga/ui/medicine.svg") if treatment else UI.place_icon("Vet Clinic")
   health_button.accessibility_name=health_button.text
+  health_button.tooltip_text=health_button.text
   feedback.text = PuppyHealth.clinic_hint(Game)
   feedback.visible = PuppyHealth.unwell(Game)
  if is_instance_valid(groom_button):
@@ -706,6 +703,10 @@ func show_greeting() -> void:
  if location=="Harbor" and Game.life.story.get("welcome",false):
   var step=IslandStory.next_step(Game)
   greeting.text="The light is working! Visit the lookout or take a parcel." if Game.life.story.get("beacon_checked",false) else str(step.text).get_slice(". ",0)
+  if not Game.life.story.get("kit",false):
+   greeting.text="Ren's lantern kit just arrived! Can you take it to his cottage?"
+  elif step.place=="Harbor":
+   greeting.text="I have the repair crate for Ren. Can you take it up to the cottage?"
   greeting.duration=6.0
  greeting.talk = func():
   var recent = IslandConnections.take_recent_greeting(Game,person[1])
