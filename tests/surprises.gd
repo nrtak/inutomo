@@ -138,8 +138,15 @@ func run():
 	invitation._process(0)
 	check(not visitor.visible and main.habitat.playmate.visible,"Leaving the doorway interaction restores the usual Home playmate")
 	main.close_navigation()
-	await settle()
-	invitation._process(0)
+	for dimensions in [Vector2i(1558,720),Vector2i(720,1280),Vector2i(720,1558)]:
+		view.size=dimensions
+		await settle()
+		invitation._process(0)
+		var puppy_sprite=main.habitat.puppy.sprite
+		var player_bounds: Rect2=puppy_sprite.get_global_transform()*puppy_sprite.get_rect()
+		var visitor_bounds: Rect2=visitor.get_global_rect()
+		check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(visitor_bounds),"The Home visitor invitation fits on screen at "+str(dimensions))
+		check(not visitor_bounds.intersects(player_bounds),"The Home visitor invitation leaves the player's dog clear at "+str(dimensions))
 	var click=InputEventMouseButton.new()
 	click.button_index=MOUSE_BUTTON_LEFT
 	click.position=visitor.get_global_rect().get_center()

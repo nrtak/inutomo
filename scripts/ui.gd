@@ -5,6 +5,54 @@ const INK = Color("603e29")
 const TEAL_INK = Color("24645f")
 const TEAL = Color("429f98")
 const PINK = Color("ef8b9b")
+const CONTROL_INK = Color("203638")
+const PRIMARY = Color("155c59")
+const ON_PRIMARY = Color("fffaf0")
+const CONTROL_STATES = ["normal","hover","pressed","disabled"]
+static var control_type: FontVariation
+
+static func control_font() -> FontVariation:
+	if control_type==null:
+		control_type=FontVariation.new()
+		control_type.base_font=ThemeDB.fallback_font
+		control_type.variation_embolden=.65
+	return control_type
+
+static func control_box(color: Color, state: String, compact: bool=false) -> StyleBoxFlat:
+	var fill=color
+	match state:
+		"hover": fill=color.lightened(.08)
+		"pressed": fill=color.darkened(.13)
+		"disabled": fill=Color("516965") if color==PRIMARY else Color("e2e6df")
+	var box=style(fill,12 if compact else 16)
+	box.border_color=fill.lerp(CONTROL_INK,.43 if state!="disabled" else .18)
+	box.border_width_bottom=2 if state=="pressed" else 4
+	box.content_margin_left=9 if compact else 16
+	box.content_margin_right=box.content_margin_left
+	box.content_margin_top=7 if compact else 10
+	box.content_margin_bottom=box.content_margin_top
+	return box
+
+static func style_control(button: Button, color: Color, compact: bool=false) -> void:
+	for state in CONTROL_STATES:
+		button.add_theme_stylebox_override(state,control_box(color,state,compact))
+	var focus=style(Color.TRANSPARENT,12 if compact else 16)
+	focus.draw_center=false
+	focus.border_color=Color("e7aa39") if color==PRIMARY else PRIMARY
+	focus.set_border_width_all(4)
+	button.add_theme_stylebox_override("focus",focus)
+	button.add_theme_font_override("font",control_font())
+	if button is CheckButton:
+		for key in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color"]:
+			button.add_theme_color_override(key,CONTROL_INK)
+		button.add_theme_color_override("font_disabled_color",Color("596560"))
+		button.add_theme_color_override("button_checked_color",PRIMARY)
+		button.add_theme_color_override("button_unchecked_color",Color("667772"))
+
+static func control_caption(text: String, font_size: int, fill: Color) -> Label:
+	var caption=label(text,font_size,ON_PRIMARY if fill==PRIMARY else CONTROL_INK)
+	caption.add_theme_font_override("font",control_font())
+	return caption
 const CARE_ICONS = {"Hunger":"feed","Happiness":"heart","Energy":"rest","Cleanliness":"care"}
 const PLACE_COLORS = {"Harbor": Color("c2ecf4"), "Keeper’s Cottage": Color("ffdfb5"),"Home": Color("ffdfb5"), "Puppy Club": Color("f9d8e2"), "Park": Color("c8eddd"), "Shop": Color("ffdfb5"), "Vet Clinic": Color("c2ecf4"), "Beach": Color("c2ecf4"), "Lighthouse": Color("e1d9f6")}
 
@@ -65,19 +113,12 @@ static func button(text: String, action: Callable, color: Color = Color("c8eddd"
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 84)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.add_theme_stylebox_override("normal", style(color, 20))
-	b.add_theme_stylebox_override("hover", style(color.lightened(0.12), 20))
-	b.add_theme_stylebox_override("pressed", style(color.darkened(0.12), 20))
-	b.add_theme_stylebox_override("disabled", style(Color("b6c9cb"), 20))
-	var focus_style = style(Color.TRANSPARENT,20)
-	focus_style.border_color = TEAL
-	focus_style.set_border_width_all(4)
-	b.add_theme_stylebox_override("focus",focus_style)
+	style_control(b,color)
 	b.add_theme_font_size_override("font_size", 26)
-	b.add_theme_color_override("font_color", INK)
-	b.add_theme_color_override("font_hover_color", INK)
-	b.add_theme_color_override("font_pressed_color", INK)
-	b.add_theme_color_override("font_disabled_color", Color("746455"))
+	var ink=ON_PRIMARY if color==PRIMARY else CONTROL_INK
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+		b.add_theme_color_override(state,ink)
+	b.add_theme_color_override("font_disabled_color",ON_PRIMARY if color==PRIMARY else Color("596560"))
 	b.pressed.connect(action)
 	b.resized.connect(func(): b.pivot_offset = b.size * 0.5)
 	b.button_down.connect(func(): press_feedback(b,0.97))
@@ -335,7 +376,7 @@ static func icon_button(text: String, texture: Texture2D, action: Callable, colo
 	tile.clip_text = true
 	tile.custom_minimum_size = Vector2(100, 110)
 	tile.tooltip_text = text
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state, Color.TRANSPARENT)
 	var picture = TextureRect.new() if speaker.is_empty() else preload("res://scripts/speaker_face.gd").new()
 	picture.texture = texture
@@ -351,7 +392,7 @@ static func icon_button(text: String, texture: Texture2D, action: Callable, colo
 	picture.offset_top = 9
 	picture.offset_bottom = -36
 	tile.add_child(picture)
-	var caption = label(text, 22)
+	var caption = control_caption(text,22,color)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -417,7 +458,7 @@ static func safe_insets(minimum: int = 20) -> Dictionary:
 static func picture_button(text: String, texture: Texture2D, action: Callable, cover: bool = false) -> Button:
 	var tile = button(text, action, Color("fff0d2"))
 	tile.custom_minimum_size = Vector2(280, 200)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state, Color.TRANSPARENT)
 	var picture = TextureRect.new()
 	picture.texture = texture
@@ -432,7 +473,7 @@ static func picture_button(text: String, texture: Texture2D, action: Callable, c
 	picture.offset_top = 10
 	picture.offset_bottom = -52
 	tile.add_child(picture)
-	var caption = label(text, 26)
+	var caption = control_caption(text,26,Color("fff0d2"))
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.anchor_top = 1
@@ -449,7 +490,7 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 	var tile = button(text, action, color)
 	tile.clip_text = true
 	tile.custom_minimum_size = Vector2(380, 112)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state,Color.TRANSPARENT)
 	var picture = TextureRect.new()
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -465,13 +506,13 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 	picture.offset_top = 8
 	picture.offset_bottom = -8
 	tile.add_child(picture)
-	var caption = label(text,25)
+	var caption = control_caption(text,25,color)
 	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	caption.offset_left = 138
 	caption.offset_right = -32
 	tile.add_child(caption)
-	var arrow = label("›",34,TEAL)
+	var arrow = control_caption("›",34,color)
 	arrow.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	arrow.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
 	arrow.offset_left = -25
@@ -504,11 +545,11 @@ static func location_portrait_rect(view: Vector2, image: Vector2, safe: Dictiona
 static func motion_toggle() -> CheckButton:
 	var game = Engine.get_main_loop().root.get_node("Game")
 	var toggle = CheckButton.new()
+	style_control(toggle,Color("e4efea"),true)
 	toggle.text = "Reduce Motion"
 	toggle.tooltip_text = "Still scenery and residents. Your dog can still walk and play."
 	toggle.custom_minimum_size.y = 48
 	toggle.add_theme_font_size_override("font_size",24)
-	toggle.add_theme_color_override("font_color",INK)
 	toggle.button_pressed = game.reduce_motion
 	toggle.toggled.connect(game.set_reduce_motion)
 	return toggle
@@ -520,11 +561,11 @@ static func reminder_control() -> Control:
 	content.name = "VisitReminder"
 	content.visible = reminders.available()
 	var toggle = CheckButton.new()
+	style_control(toggle,Color("e4efea"),true)
 	toggle.name = "VisitReminderToggle"
 	toggle.text = "Visit reminder"
 	toggle.custom_minimum_size.y = 48
 	toggle.add_theme_font_size_override("font_size",24)
-	toggle.add_theme_color_override("font_color",INK)
 	content.add_child(toggle)
 	var detail = label("One friendly reminder after 24 hours away.",20)
 	content.add_child(detail)

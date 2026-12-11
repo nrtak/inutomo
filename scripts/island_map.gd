@@ -136,9 +136,9 @@ func _ready() -> void:
   # Use the same gesture surface over signs and scenery. Buttons still support focus and activation.
   pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
   pin.custom_minimum_size=Vector2(64,44)
-  for state in ["normal","hover","pressed","disabled","focus"]:
+  for state in ["normal","hover","pressed","disabled"]:
    pin.add_theme_stylebox_override(state,StyleBoxEmpty.new())
-  for state in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color"]:
+  for state in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color","font_hover_pressed_color"]:
    pin.add_theme_color_override(state,Color.TRANSPARENT)
   var plaque=Panel.new()
   plaque.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -154,7 +154,7 @@ func _ready() -> void:
    plaque.add_child(post)
    plaque.move_child(post,0)
    post.set_meta("sign_post",true)
-  var words=UI.label(caption,16,Color("574330"))
+  var words=UI.control_caption(caption,16,Color("eee0c3"))
   if place==featured.place:
    words.text="★ "+caption
    pin.accessibility_name=caption+", "+featured.name
@@ -358,6 +358,8 @@ func place_pins() -> void:
   var hit_size=clampf(canvas.size.x*.115,44,84) if portrait else 44.0
   pin.size=Vector2(maxf(width,hit_size),maxf(height,hit_size))
   pin.position=map_rect.position+sign_points[place]*map_rect.size-pin.size*.5
+  if portrait and is_equal_approx(zoom_level,1.0):
+   pin.position.x=clampf(pin.position.x,safe.left,maxf(safe.left,canvas.size.x-safe.right-pin.size.x))
   plaque.position=(pin.size-plaque.size)*.5
   for child in plaque.get_children():
    if child.has_meta("sign_post"):

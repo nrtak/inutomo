@@ -193,7 +193,7 @@ func refresh() -> void:
 		var icons=[Goods.picture("Treat"),preload("res://assets/manga/ui/water_bowl.svg"),Goods.picture("Toy")] if event_id=="Picnic" else [preload("res://assets/manga/ui/training_treat.svg"),preload("res://assets/manga/ui/heart.svg"),preload("res://assets/manga/ui/club.svg")]
 		for i in 3:
 			var button=UI.picture_button(labels[i],icons[i],choose_prop.bind(i))
-			button.add_theme_stylebox_override("normal",UI.style(Color("fff0bd") if (not picked(i) if free_choice() else i==state.step) else Color("eee5d9")))
+			UI.style_control(button,Color("fff0bd") if (not picked(i) if free_choice() else i==state.step) else Color("eee5d9"),true)
 			button.custom_minimum_size=Vector2(110,105)
 			button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 			button.disabled=picked(i)

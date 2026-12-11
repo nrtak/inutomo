@@ -49,7 +49,7 @@ func _ready() -> void:
 	var content = UI.column(24)
 	panel.add_child(content)
 	content.add_child(UI.label(ProjectSettings.get_setting("application/config/name"), 60))
-	start_button = UI.button("Continue" if Game.intro_seen else "Start Adventure", enter_game, Color("bdeab0"))
+	start_button = UI.button("Continue" if Game.intro_seen else "Start Adventure", enter_game, UI.PRIMARY)
 	start_button.custom_minimum_size.y = 88
 	content.add_child(start_button)
 	var secondary = HBoxContainer.new()
@@ -180,15 +180,19 @@ func show_name_picker() -> void:
 	name_input.add_theme_font_size_override("font_size", 30)
 	name_input.add_theme_color_override("font_color", UI.INK)
 	name_input.add_theme_color_override("font_placeholder_color", Color("8b7869"))
-	name_input.add_theme_stylebox_override("normal", UI.style(Color.WHITE))
-	name_input.add_theme_stylebox_override("focus", UI.style(Color("effcf5")))
+	name_input.add_theme_font_override("font",UI.control_font())
+	name_input.add_theme_stylebox_override("normal", UI.control_box(Color.WHITE,"normal"))
+	var focused=UI.control_box(Color("f0faf6"),"normal")
+	focused.border_color=UI.PRIMARY
+	focused.set_border_width_all(3)
+	name_input.add_theme_stylebox_override("focus",focused)
 	name_input.text_submitted.connect(func(_text: String): confirm_name())
 	content.add_child(name_input)
 	previous_keyboard = -1
 	call_deferred("update_name_layout")
 	name_error = UI.label("Up to 16 characters.", 21)
 	content.add_child(name_error)
-	content.add_child(UI.button("Meet your puppy", confirm_name, Color("bdeab0")))
+	content.add_child(UI.button("Meet your puppy", confirm_name, UI.PRIMARY))
 	content.add_child(UI.button("Back", func():
 		name_overlay.queue_free()
 		name_overlay = null
@@ -281,6 +285,13 @@ func show_sound_settings() -> void:
 		var label = UI.label(("Effects and footsteps" if kind == "effects" else "Ocean ambience") + ": %d%%" % int(value * 100), 25)
 		content.add_child(label)
 		var slider = HSlider.new()
+		for part in ["slider","grabber_area","grabber_area_highlight"]:
+			var track=StyleBoxFlat.new()
+			track.bg_color=Color("b8c7bf") if part=="slider" else UI.PRIMARY
+			track.set_corner_radius_all(5)
+			track.content_margin_top=5
+			track.content_margin_bottom=5
+			slider.add_theme_stylebox_override(part,track)
 		slider.min_value = 0
 		slider.max_value = 100
 		slider.step = 1

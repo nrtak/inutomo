@@ -134,11 +134,9 @@ func select_category(value: String) -> void:
 
 func rebuild() -> void:
  for title in category_buttons:
-  var box = UI.style(CATEGORY_COLORS[title], 20)
-  box.set_border_width_all(0)
-  box.border_width_bottom=4 if title==category else 0
-  box.border_color = UI.TEAL if title == category else Color("b88b59")
-  category_buttons[title].add_theme_stylebox_override("normal", box)
+  var tab: Button=category_buttons[title]
+  UI.style_control(tab,UI.PRIMARY if title==category else CATEGORY_COLORS[title],true)
+  tab.get_meta("caption").add_theme_color_override("font_color",UI.ON_PRIMARY if title==category else UI.CONTROL_INK)
  rows.clear()
  for child in list.get_children():
   list.remove_child(child)
@@ -162,8 +160,6 @@ func rebuild() -> void:
   list.add_child(card)
   var picture = UI.picture_button(item.name, Goods.picture(kind), show_details.bind(kind))
   picture.custom_minimum_size = Vector2(280, 200)
-  for state in ["normal","hover"]:
-   picture.add_theme_stylebox_override(state,StyleBoxEmpty.new())
   card.add_child(picture)
   var actions = HBoxContainer.new()
   actions.add_theme_constant_override("separation", 12)
@@ -177,7 +173,7 @@ func rebuild() -> void:
   information.add_child(owned)
   if shopping:
    information.add_child(UI.label("%d coins" % item.price, 24, UI.TEAL))
-  var action = UI.icon_button("", UI.place_icon("Shop") if shopping else Goods.icon(kind), perform.bind(kind), Color("c8eddd"))
+  var action = UI.icon_button("", UI.place_icon("Shop") if shopping else Goods.icon(kind), perform.bind(kind), UI.PRIMARY)
   action.custom_minimum_size = Vector2(190, 84)
   action.add_theme_font_size_override("font_size", 23)
   actions.add_child(action)
@@ -388,7 +384,7 @@ func show_details(kind: String) -> void:
  var actions = HBoxContainer.new()
  actions.add_theme_constant_override("separation", 16)
  content.add_child(actions)
- detail_action = UI.icon_button("", UI.place_icon("Shop") if shopping else Goods.icon(kind), perform.bind(kind), Color("c8eddd"))
+ detail_action = UI.icon_button("", UI.place_icon("Shop") if shopping else Goods.icon(kind), perform.bind(kind), UI.PRIMARY)
  actions.add_child(detail_action)
  if Goods.ITEMS[kind].category == "Accessories":
   var wear = UI.button("Wear", wear_preview.bind(kind), Color("f9d8e2"))

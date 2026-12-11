@@ -32,6 +32,11 @@ func run() -> void:
 		var cell=atlas.get_size()/5
 		var region=atlas.get_region(Rect2i(Vector2i(index%5,index/5)*cell,cell))
 		check(region.get_pixel(cell.x/2,cell.y*3/4).r==0.0,"The floor stays in daylight at "+scene)
+		if scene=="Home Portrait":
+			# Sample the open sky alongside the roof, the porch post, and the mountain below the ridge.
+			check(region.get_pixelv(Vector2i(Vector2(cell)*Vector2(.094,.431))).r>.95,"The sky beside the porch roof changes with the hour")
+			check(region.get_pixelv(Vector2i(Vector2(cell)*Vector2(.020,.444))).r<.05,"The porch post keeps its painted color")
+			check(region.get_pixelv(Vector2i(Vector2(cell)*Vector2(.469,.436))).r<.05,"The evening sky ends at the mountain ridge")
 	var blank=lighting.material_for("Windowless")
 	check(blank==lighting.material,"Unknown rooms preserve the daytime artwork")
 	lighting.apply_minute(1320)

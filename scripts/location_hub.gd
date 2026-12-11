@@ -546,16 +546,7 @@ func flat_row(button: Button) -> void:
  if button.has_meta("flat_row"): return
  button.set_meta("flat_row",true)
  var first=button.get_parent()==primary_actions and button.get_index()==0
- for state in ["normal","hover","pressed","disabled"]:
-  var fill=Color("fffaf0")
-  if first and location=="Harbor": fill=Color("d5ede5")
-  if state=="pressed": fill=fill.darkened(.12)
-  if state=="disabled": fill=Color("deddd6")
-  var box=UI.style(fill,0)
-  box.set_border_width_all(0)
-  box.border_width_bottom=2
-  box.border_color=Color("d8cbbb")
-  button.add_theme_stylebox_override(state,box)
+ UI.style_control(button,Color("c2e5d8") if first and location=="Harbor" else Color("fffaf0"),true)
 
 func refresh() -> void:
  var blocked = Game.activity_block_reason()

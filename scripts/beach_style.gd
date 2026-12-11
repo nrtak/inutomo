@@ -83,17 +83,10 @@ static func portrait_rect(view: Vector2, image: Vector2, safe: Dictionary) -> Re
 static func style_button(button: Button, color: Color) -> void:
 	if not button.has_meta("beach_original_styles"):
 		var original = {}
-		for state in ["normal","hover","pressed","disabled"]:
+		for state in ["normal","hover","pressed","disabled","focus"]:
 			original[state] = button.get_theme_stylebox(state)
 		button.set_meta("beach_original_styles",original)
-	for state in ["normal","hover","pressed","disabled"]:
-		var fill = color.lightened(0.06) if state == "hover" else (color.darkened(0.05) if state == "pressed" else color)
-		if state == "disabled":
-			fill = color.lerp(Color("d5d0c3"),0.5)
-		var box = UI.style(fill,24)
-		box.border_color = INK
-		box.set_border_width_all(2)
-		button.add_theme_stylebox_override(state,box)
+	UI.style_control(button,color)
 	if button.has_meta("picture") and is_zero_approx(button.get_meta("picture").anchor_right):
 		button.get_meta("picture").offset_right = 100
 		button.get_meta("caption").offset_left = 112

@@ -8,7 +8,7 @@ var shown = ""
 var home_clock = 0.0
 var last_invitation = ""
 var surprise_shown = false
-var door_guest: TextureButton
+var door_guest: Button
 var rain_ball: TextureButton
 var remembered_ball: TextureButton
 var ball_rest_point: Vector2
@@ -107,6 +107,7 @@ func _process(delta: float) -> void:
 		show_door_guest()
 	if is_instance_valid(door_guest):
 		door_guest.visible=at_door
+		if at_door: position_door_guest()
 		if host.page=="Home" and is_instance_valid(host.habitat.playmate):
 			var show_playmate=not at_door or host.habitat.visiting_buddy!=Game.life.surprises.buddy
 			if host.habitat.playmate.visible!=show_playmate:
@@ -174,52 +175,29 @@ func position_remembered_ball() -> void:
 func show_door_guest() -> void:
 	var habitat: Habitat=host.habitat
 	var buddy: String=Game.life.surprises.buddy
-	door_guest=TextureButton.new()
-	door_guest.name="DoorVisitor"
-	door_guest.set_meta("buddy",buddy)
-	door_guest.ignore_texture_size=true
-	door_guest.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-	door_guest.texture_normal=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
-	door_guest.material=UI.art_cutout()
-	door_guest.tooltip_text="Play with "+buddy
-	door_guest.accessibility_name=door_guest.tooltip_text
-	habitat.add_child(door_guest)
-	var ball=TextureRect.new()
-	ball.texture=Goods.picture("Toy")
-	ball.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	ball.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ball.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	ball.material=UI.art_cutout()
-	door_guest.add_child(ball)
-	var caption=UI.label(door_guest.tooltip_text,18,Color.WHITE)
-	caption.add_theme_constant_override("outline_size",5)
-	caption.add_theme_color_override("font_outline_color",UI.INK)
-	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	caption.offset_bottom=26
-	door_guest.add_child(caption)
-	var guest=door_guest
-	var place_guest=func():
-		var height=clampf(habitat.size.y*.21,108,178)
-		guest.size=Vector2.ONE*height
-		guest.position=Vector2(habitat.size.x*.68-height*.5,habitat.size.y*.56-height)
-		ball.size=guest.size*.28
-		ball.position=guest.size*Vector2(.71,.74)
-	habitat.resized.connect(place_guest)
-	guest.tree_exiting.connect(func(): habitat.resized.disconnect(place_guest),CONNECT_ONE_SHOT)
-	place_guest.call()
-	var dog=habitat.puppy
-	var door_point=habitat.world.to_local(guest.global_position+guest.size*Vector2(.35,.95))
-	dog.target=WalkArea.destination(dog.walk_area,dog.active_barriers(),door_point)
-	dog.attention_left=door_point.x<dog.position.x
-	dog.attention_time=2
-	dog.decision=7
-	Sound.play_effect("visitor",-23)
-	guest.pressed.connect(func():
+	door_guest=UI.button("Play with "+buddy,func():
 		if not unobstructed_home() or not IslandSurprises.eligible(Game) or Game.life.surprises.buddy!=buddy or Game.life.surprises.accepted: return
 		if IslandSurprises.respond(Game,true).ok and IslandSurprises.choose_visit(Game,"Fetch"):
 			host.start_activity("Fetch")
-	)
+	,Color("e7dff2"))
+	door_guest.name="DoorVisitor"
+	door_guest.set_meta("buddy",buddy)
+	door_guest.icon=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
+	door_guest.expand_icon=true
+	door_guest.add_theme_constant_override("icon_max_width",46)
+	door_guest.add_theme_font_size_override("font_size",22)
+	door_guest.custom_minimum_size=Vector2(232,62)
+	door_guest.accessibility_name=door_guest.text
+	habitat.add_child(door_guest)
+	position_door_guest()
+	Sound.play_effect("visitor",-23)
+
+func position_door_guest() -> void:
+	var room: Habitat=host.habitat
+	var nav=host.travel.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
+	var safe=UI.safe_insets(20)
+	var x=room.global_position.x+safe.left if room.size.y>room.size.x else room.global_position.x+(room.size.x-door_guest.size.x)*.5
+	door_guest.global_position=Vector2(x,nav.end.y+10)
 
 func respond(join: bool) -> void:
 	if not join and surprise_shown and Game.life.surprises.kind in IslandSurprises.REQUESTS:

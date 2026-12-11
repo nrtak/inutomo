@@ -91,5 +91,11 @@ void fragment() {
 	lighting=mix(lighting,dawn*(0.75+0.28*luminance),dawn_amount);
 	vec3 midnight=mix(vec3(0.075,0.135,0.27),vec3(0.25,0.35,0.52),luminance);
 	lighting=mix(lighting,midnight,night_amount);
+	if (open_terrace) {
+		// Keep the painted cloud highlights and storm shadows through twilight.
+		vec3 warm_clouds=mix(vec3(.33,.40,.57),vec3(1.0,.84,.69),smoothstep(.43,.98,luminance));
+		warm_clouds=mix(warm_clouds,overcast_sky*.84,cloud_cover*.68);
+		lighting=mix(lighting,warm_clouds,sunset_amount*.83);
+	}
 	COLOR = vec4(mix(art.rgb,lighting,region), art.a) * art_modulate;
 }

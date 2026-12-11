@@ -57,8 +57,8 @@ func _draw() -> void:
     draw_line(p,end,Color(0.76,0.9,0.96,0.3*rain_strength),unit,true)
   return
  for i in 52:
-  var phase = fposmod(clock*0.22+float(i)*0.618,1.0)
-  var x = fposmod(float(i)*0.381+clock*0.006,1.0)
+  var phase = fposmod(clock*0.22+float(i)*0.7548777,1.0)
+  var x = fposmod(float(i)*0.5698403+clock*0.039,1.0)
   var p = bounds.position+Vector2(x,phase)*bounds.size
   var end = p+Vector2(3,13)*unit
   if bounds.has_point(end):

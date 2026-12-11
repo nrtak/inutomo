@@ -168,13 +168,13 @@ func _ready() -> void:
 	back_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	header.add_child(back_button)
 	header.move_child(back_button, 1)
-	island_button = UI.location_button("Go to Island", UI.place_icon("Island"), request_page.bind("Island"), Color("c2ecf4"))
+	island_button = UI.location_button("Go to Island", UI.place_icon("Island"), request_page.bind("Island"), UI.PRIMARY)
 	island_button.custom_minimum_size = Vector2(210, 80)
 	island_button.get_meta("picture").offset_right = 70
 	island_button.get_meta("caption").offset_left = 78
 	island_button.get_meta("caption").add_theme_font_size_override("font_size", 22)
 	island_button.get_child(island_button.get_child_count()-1).text = "➜"
-	island_button.get_child(island_button.get_child_count()-1).add_theme_color_override("font_color", UI.INK)
+	island_button.get_child(island_button.get_child_count()-1).add_theme_color_override("font_color", UI.ON_PRIMARY)
 	island_button.get_child(island_button.get_child_count()-1).add_theme_font_size_override("font_size",24)
 	island_button.get_child(island_button.get_child_count()-1).offset_left = -30
 	island_button.get_child(island_button.get_child_count()-1).offset_right = -4
@@ -289,7 +289,7 @@ func _ready() -> void:
 	menu_gap.custom_minimum_size.x = 20
 	header.add_child(menu_gap)
 	header.add_child(camera_button)
-	menu_button = UI.icon_button("Menu", preload("res://assets/manga/ui/menu.svg"), open_navigation, Color("fff5e2"))
+	menu_button = UI.icon_button("Menu", preload("res://assets/manga/ui/menu.svg"), open_navigation, UI.PRIMARY)
 	menu_button.custom_minimum_size = Vector2(72, 68)
 	menu_button.get_meta("caption").visible = false
 	menu_button.get_meta("picture").offset_bottom = -9
@@ -341,7 +341,7 @@ func _ready() -> void:
 	home_suggestion.offset_bottom=-14
 	home_suggestion.custom_minimum_size.x=174
 	suggestion.add_child(home_suggestion)
-	var action_colors = [Color("ffe0a0"), Color("bdeab0"), Color("b7def4"), Color("d9c9f6")]
+	var action_colors = [Color("ffd387"), Color("9ed9b9"), Color("9ed9ed"), Color("c8bbec")]
 	for i in 4:
 		var kind: String = ["Feed", "Play", "Care", "Rest"][i]
 		var b = UI.icon_button(kind, load("res://assets/manga/ui/" + kind.to_lower() + ".svg"), home_action.bind(kind), action_colors[i])
@@ -724,7 +724,7 @@ func clear_body() -> void:
 
 func update_navigation() -> void:
 	ScreenLayout.schedule()
-	for button in [back_button,camera_button,menu_button]:
+	for button in [back_button,camera_button]:
 		if page in LOCATION_PAGES or page == "Home":
 			BeachStyle.style_button(button,BeachStyle.PAPER)
 		else:
@@ -1291,7 +1291,7 @@ func show_intro() -> void:
 	intro_text = UI.hint_label("", 27)
 	intro_text.custom_minimum_size.y = 100
 	col.add_child(intro_text)
-	intro_next = UI.button("Next", advance_intro, Color("bdeab0"))
+	intro_next = UI.button("Next", advance_intro, UI.PRIMARY)
 	intro_next.custom_minimum_size = Vector2(230, 68)
 	intro_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(intro_next)

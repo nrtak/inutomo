@@ -20,7 +20,7 @@ func _ready() -> void:
 	previous = UI.button("‹",turn.bind(-1))
 	previous.tooltip_text="Previous page"
 	previous.accessibility_name="Previous page"
-	following = UI.button("Next",turn.bind(1))
+	following = UI.button("Next",turn.bind(1),UI.PRIMARY)
 	counter = UI.label("",20,UI.TEAL_INK)
 	counter.autowrap_mode=TextServer.AUTOWRAP_OFF
 	counter.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

@@ -135,13 +135,8 @@ func render() -> void:
 		tab.get_meta("caption").autowrap_mode = TextServer.AUTOWRAP_OFF
 		tab.get_meta("caption").text = {"Wardrobe": "Style", "Home": "Décor"}.get(section, section)
 		tab.add_theme_font_size_override("font_size", 16)
-		for state in ["normal", "hover", "pressed"]:
-			var box = UI.style(Color("ffe0a0") if section == mode else Color("c2ecf4"), 15)
-			box.content_margin_left = 8
-			box.content_margin_right = 8
-			box.content_margin_top = 8
-			box.content_margin_bottom = 8
-			tab.add_theme_stylebox_override(state, box)
+		UI.style_control(tab,UI.PRIMARY if section==mode else Color("e6f1ed"),true)
+		tab.get_meta("caption").add_theme_color_override("font_color",UI.ON_PRIMARY if section==mode else UI.CONTROL_INK)
 		tabs.add_child(tab)
 	var scroll = preload("res://scripts/remembered_list.gd").new() if mode=="Friends" else ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
