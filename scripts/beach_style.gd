@@ -45,18 +45,21 @@ static func clinic_station_rect(view: Vector2, safe: Dictionary) -> Rect2:
 	var height = maxf(1,floor_y-safe.top-208)
 	if view.y>view.x:
 		# Keep the station fixed when switching from services to a checkup or supplies.
-		height=maxf(1,minf(standing_height(view,safe)*1.06,floor_y-safe.top-104-action_budget(view)))
+		height=maxf(1,minf(standing_height(view,safe)*1.06,floor_y-safe.top-100))
 	var drawn = source*minf(width/source.x,height/source.y)
 	return Rect2(Vector2(left+(width-drawn.x)*.5,floor_y-drawn.y),drawn)
 
 static func resident_floor(place: String, view: Vector2) -> float:
 	if view.y>view.x:
 		var safe=UI.safe_insets(24)
-		return view.y-safe.bottom-view.y*(.27 if place=="Puppy Club" else .20)
+		# Leave the front edge of the floor clear for the fixed, thumb-height dock.
+		var front=view.y-safe.bottom-196
+		if place=="Puppy Club": return front-view.y*.216
+		var depth=0.0 if place=="Vet Clinic" else view.y*.025
+		return minf(front-depth,view.y-safe.bottom-view.y*(.15 if place=="Keeper’s Cottage" else .17))
 	return view.y*(.74 if place=="Puppy Club" else .79)
 
-static func action_budget(view: Vector2) -> float:
-	return minf(view.y*.25,288)
+const DOCK_CONTENT_HEIGHT = 166
 
 static func dock_height(view: Vector2) -> float:
 	return minf(view.y*.31,410.0)

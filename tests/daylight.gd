@@ -21,6 +21,10 @@ func run() -> void:
 	var local = Time.get_datetime_dict_from_system(false)
 	check(lighting.current_period == lighting.period_at(local.hour * 60 + local.minute).name, "The device local clock chooses the period")
 	lighting.apply_minute(720, true)
+	for place in ["Home Portrait","Beach Portrait","Park","Harbor"]:
+		check(lighting.material_for(place).get_shader_parameter("outdoor_sky"),place+" uses the painted skyline")
+	for place in ["Shop Portrait","Vet Clinic Portrait","Keeper’s Cottage Portrait"]:
+		check(not lighting.material_for(place).get_shader_parameter("outdoor_sky"),place+" limits sunset to the window")
 	var home_light = lighting.material_for("Home")
 	var clinic_light = lighting.material_for("Vet Clinic")
 	check(home_light.get_shader_parameter("region_index") != clinic_light.get_shader_parameter("region_index"), "The home sky and clinic windows use different artwork masks")

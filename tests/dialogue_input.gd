@@ -117,7 +117,60 @@ func run() -> void:
 	await tap(view,Vector2(menu.end.x-1,menu.get_center().y))
 	check(is_instance_valid(main.navigation_overlay),"A press held at the edge still opens Menu")
 	main.close_navigation()
+	await check_portrait_controls(main,view,game)
 	main.queue_free()
 	await process_frame
 	print("Dialogue and touch checks: ","PASS" if failures==0 else "FAIL")
 	quit(1 if failures else 0)
+
+func check_portrait_controls(main,view,game) -> void:
+	view.size=Vector2i(720,1564)
+	UI.safe_override={"left":20,"right":20,"top":120,"bottom":58}
+	game.life=IslandLife.fresh()
+	game.life.surprises.day=IslandLife.today()
+	game.name_chosen=true
+	game.points=50
+	game.resting=false
+	game.needs.Hunger=65
+	game.needs.Energy=80
+	game.health=PuppyHealth.fresh()
+	main.show_page("Home")
+	await settle()
+	await tap(view,main.meters.Hunger.get_global_rect().get_center())
+	check(is_instance_valid(main.meter_tip) and main.meter_tip.size.y<90,"One tap opens a single-line reading")
+	await tap(view,main.dismiss_task.get_global_rect().get_center())
+	check(not main.daily_button.visible and main.page=="Home","Dismissing today's prompt leaves the dog on screen")
+	await tap(view,main.menu_button.get_global_rect().get_center())
+	check(is_instance_valid(main.navigation_overlay) and not is_instance_valid(main.meter_tip),"Menu clears the care reading")
+	if main.navigation_overlay:
+		var dog=main.habitat.puppy.sprite
+		var puppy_bounds=dog.get_global_transform()*dog.get_rect()
+		check(puppy_bounds.end.y<=main.navigation_overlay.get_child(1).global_position.y,"The menu sits below the puppy's paws")
+		var grid=main.navigation_overlay.find_children("*","GridContainer",true,false)[0]
+		await tap(view,grid.get_child(-1).get_global_rect().get_center())
+		check(not grid.visible and not main.travel.is_visible_in_tree(),"Settings opens without inactive navigation underneath")
+		await tap(view,Vector2(240,400))
+		check(not is_instance_valid(main.navigation_overlay) and main.world_host.position.y==0 and main.travel.is_visible_in_tree(),"Tap outside dismisses the menu and restores Home framing")
+		main.close_navigation()
+	game.items.TugRope=0
+	game.coins=50
+	main.show_page("Shop")
+	await settle()
+	var hub=main.body.get_child(0)
+	var toy=hub.stage_space.get_node("ShelfToy")
+	await tap(view,toy.get_global_transform()*(toy.size*.5))
+	var offer=hub.get_node("ShelfOffer")
+	check(offer.is_visible_in_tree() and not hub.dock_panel.visible and game.coins==50,"Inspecting the toy shows the price without spending")
+	await tap(view,offer.get_child(0).get_node("BuyToy").get_global_rect().get_center())
+	check(game.items.TugRope==1 and game.coins==50-game.PRICES.TugRope and hub.dock_panel.visible,"Buying from the shelf restores the dock and charges once")
+	game.life.surprises.kind="Basket"
+	main.show_page("Shop")
+	await settle()
+	hub=main.body.get_child(0)
+	await tap(view,hub.talk_button.get_global_rect().get_center())
+	check(is_instance_valid(main.resident_overlay),"Tapping the speech marker opens the request")
+	if main.resident_overlay:
+		var choices=main.resident_overlay.get_node("ConversationText").content.get_child(-1)
+		await tap(view,choices.get_child(0).get_global_rect().get_center())
+		check(main.page=="Surprise" and game.life.surprises.accepted and game.life.surprises.origin=="Shop","June's request goes directly to her search and remembers the shop")
+	UI.safe_override={}

@@ -47,9 +47,9 @@ func run():
 				await settle()
 				var hub=main.body.get_child(0)
 				if dimensions.y>dimensions.x:
-					check(hub.portrait_dock and hub.primary_actions.columns==mini(4,hub.primary_actions.get_child_count()),"Arrival activities share the upper icon grid: "+place)
-					check(hub.beach_scroll.get_global_rect().end.y<=dimensions.y*.40 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the top of the phone: "+place)
-					check(hub.talk_button.global_position.y>=hub.dock_panel.get_global_rect().end.y,"Talk stays outside the activity list: "+place)
+					check(hub.portrait_dock and hub.primary_actions.columns==mini(4,hub.primary_actions.get_child_count()),"Arrival activities share one row of icons: "+place)
+					check(hub.beach_scroll.global_position.y>=dimensions.y*.55 and hub.beach_scroll.size.x>dimensions.x*.80,"Activities span the bottom of the phone: "+place)
+					check(hub.talk_button.get_global_rect().end.y<=hub.dock_panel.global_position.y,"Talk stays outside the activity list: "+place)
 					if place=="Puppy Club":
 						var festivals = hub.primary_actions.get_children().filter(func(b): return b.text=="Neighbor festivals")
 						check(festivals.size()==1 and hub.beach_scroll.get_global_rect().grow(1).encloses(festivals.front().get_global_rect()),"Festivals are visible on arrival")
@@ -57,13 +57,15 @@ func run():
 					for button in hub.primary_actions.get_children()+hub.choices.get_children():
 						check(button.text not in captions and button.text!=hub.plans_title(place),"Each option opens directly and appears once: "+place+" "+button.text)
 						captions.append(button.text)
-					var buttons=hub.primary_actions.get_children()+hub.choices.get_children()
-					if not buttons.is_empty():
-						var last:Button=buttons.back()
-						hub.beach_scroll.ensure_control_visible(last)
+					for button in hub.primary_actions.get_children():
+						check(hub.beach_scroll.get_global_rect().grow(1).encloses(button.get_global_rect()),"Every primary action is immediately reachable: "+place)
+					if hub.choices.get_child_count()>0:
+						var more=main.header.get_node("LocalPlans")
+						more.pressed.emit()
 						await settle()
-						check(hub.beach_scroll.get_global_rect().grow(1).encloses(last.get_global_rect()),"The last action is reachable by scrolling: "+place)
-						check(not hub.talk_button.get_global_rect().intersects(hub.dock_panel.get_global_rect()),"Conversation stays separate after scrolling: "+place)
+						for item in hub.choices.get_children():
+							check(item.is_visible_in_tree() and Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(item.get_global_rect()),"Extra actions open in Today: "+place)
+						more.pressed.emit()
 					continue
 				check(hub.primary_actions.get_child_count()<=3 and hub.choices.get_child_count()<=1,"Every arrival keeps at most three main cards and one grouped option: "+place)
 				check(is_instance_valid(hub.talk_button) and hub.talk_button.is_visible_in_tree(),"Every destination has a separate Talk action: "+place)
@@ -113,6 +115,23 @@ func run():
 				if place=="Vet Clinic": check(not main.habitat.clinic_station.visible,"Clinic subpages avoid a half-covered vet")
 				check(dog.location_portrait and dog.napping==asleep,"%s keeps the visiting dog's awake/resting state" % detail)
 				check(dog.global_position.is_equal_approx(feet) and is_equal_approx(dog.pose_height()*dog.global_scale.y,height),"%s keeps the arrival scale and floor position" % detail)
+	var saved_points=game.points
+	game.points=50
+	for height in [1280,1564]:
+		view.size=Vector2i(720,height)
+		for asleep in [true,false]:
+			game.resting=asleep
+			game.health=PuppyHealth.fresh()
+			if not asleep: PuppyHealth.start(game,"Sore paw")
+			for place in ["Park","Beach","Vet Clinic","Puppy Club","Lighthouse"]:
+				main.show_page(place)
+				await settle()
+				var hub=main.body.get_child(0)
+				var sprite=main.habitat.puppy.sprite
+				var paws: Rect2=sprite.get_global_transform()*sprite.get_rect()
+				check(paws.end.y<hub.dock_panel.global_position.y,"Care notices leave the paws visible at "+place)
+				check(not hub.beach_scroll.get_v_scroll_bar().visible,"Care and lock instructions fit without scrolling at "+place)
+	game.points=saved_points
 	game.resting=false
 	game.breed="Puppy"
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720),Vector2i(720,1558)]:

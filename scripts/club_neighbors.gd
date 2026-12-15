@@ -67,7 +67,7 @@ func arrange() -> void:
 		var arc=smoothstep(0,1,progress)
 		var angle=PI*(float(i)+float(second)+arc)
 		var depth=sin(angle)
-		var ground=Vector2(safe.left+stage*(.5-.29*cos(angle)),floor_y+size.y*(.026+.058*depth))
+		var ground=Vector2(safe.left+stage*(.5-.29*cos(angle)),floor_y+size.y*(.001+.018*depth))
 		var breed: String=dogs[i].get_meta("breed")
 		var dog=dogs[i]
 		var natural_height=height*(.90 if i==0 else .98)
@@ -101,7 +101,7 @@ func arrange() -> void:
 		dog.position=ground
 		dog.offset.y-=lift/dog.scale.y
 		dog.z_index=2 if ground.y>floor_y else -1
-	if is_instance_valid(found_toy): found_toy.position=Vector2(safe.left+stage*.66,floor_y+size.y*.11)
+	if is_instance_valid(found_toy): found_toy.position=Vector2(safe.left+stage*.81,floor_y+size.y*.11)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(player) or Game.paused_at>0 or not Game.is_processing() or not is_visible_in_tree(): return

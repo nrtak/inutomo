@@ -113,6 +113,7 @@ var feeding_spot = Vector2(INF,INF)
 var feeding_barrier = Rect2()
 var welcome_duration = 0.0
 var welcome_hops = 0
+var welcome_ball = false
 var fetch_running = false
 var fetch_mouth_down = false
 var returning_ball = false
@@ -196,7 +197,10 @@ func set_pose(asleep: bool, settled: bool = false) -> void:
 		sprite.offset.y = -visible_rect.size.y * 0.5
 		visible_size = visible_rect.size
 	base_scale = sleeping_pose_width()/visible_size.x if asleep else pose_height()/visible_size.y
-	if sitting: base_scale *= SITTING_HEIGHT_RATIO
+	if sitting:
+		# Sitting crops are narrower than the full stride used to size the terrace.
+		var terrace=home_interactions and is_finite(screen_width_limit)
+		base_scale *= 1.02 if terrace else SITTING_HEIGHT_RATIO
 	sprite.scale = Vector2.ONE * base_scale
 	fit_screen_width()
 
@@ -243,6 +247,9 @@ func awake_height() -> float:
 	# Reserve headroom at the back of the floor for the whole walk.
 	return minf(height,maxf(120,bounds.position.y-home_headroom)) if home_interactions else height
 
+static func home_stride_width(screen_width: float) -> float:
+	return screen_width*lerpf(.53,.62,Game.growth_fraction())
+
 func travel_height() -> float:
 	return minf(awake_height(),available_sprite_width()/widest_travel_ratio)
 
@@ -254,7 +261,7 @@ func place_at_clinic(station: Rect2, asleep: bool, paw_anchor: Vector2) -> void:
 	presentation_style = "Beach"
 	portrait_height = station.size.y * (.32 if puppy_size else .355)
 	if paw_anchor==Art.CLINIC_FLOOR:
-		portrait_height *= 1.2
+		portrait_height *= 1.25 if get_viewport_rect().size.y>get_viewport_rect().size.x else 1.2
 	# Fit the seated patient to the pad independently of its widest running frame.
 	portrait_width = portrait_height * widest_travel_ratio
 	screen_width_limit = station.size.x * .61
@@ -287,7 +294,8 @@ func welcome_player(away_seconds: float = 0.0) -> void:
 		trick_command = ""
 		put_toy_down()
 		welcome_hops = 3 if away_seconds>=7200 else (2 if away_seconds>=1800 else 1)
-		var duration = 1.2+welcome_hops*0.6
+		welcome_ball = home_interactions and away_seconds>=1800 and Game.fetches>0 and Game.breed=="Shiba Inu" and not Game.reduce_motion
+		var duration = (2.3 if welcome_ball else 1.2)+welcome_hops*0.6
 		begin_expression("Greet",duration)
 		welcome_duration = duration
 		decision = duration+randf_range(24,48)
@@ -335,6 +343,12 @@ func show_expression() -> void:
 		return
 	if welcome_duration>0 and not Game.reduce_motion:
 		var elapsed = welcome_duration-expression_time-0.2
+		if welcome_ball and elapsed>=welcome_hops*.6:
+			sprite.position=Vector2.ZERO
+			sprite.rotation=0
+			show_contact_frame(7,pose_height())
+			reaction_icon.visible=false
+			return
 		if elapsed >= 0 and elapsed < welcome_hops*0.6:
 			var phase = fmod(elapsed,0.6)/0.6
 			var height = pose_height()
@@ -369,7 +383,9 @@ func show_reaction_pose(pose: String) -> void:
 	var height = pose_height()
 	# The bow and sniff illustrations have independent crops. Their lowered posture uses the same standing reference.
 	if pose in ["Sniff","Bow"]:
-		base_scale = height*(0.68 if pose=="Sniff" else 0.82)/visible_size.y
+		var ratio=0.68 if pose=="Sniff" else 0.82
+		if illustrated_pose=="Bow": ratio=.95
+		base_scale = height*ratio/visible_size.y
 	else:
 		base_scale = height/Art.expression_texture(Game.breed,"Tilt",dressed).get_height()
 	sprite.scale = Vector2.ONE*base_scale
@@ -659,6 +675,15 @@ func place_brush(elapsed: float) -> void:
 
 func update_action_item(delta: float) -> void:
 	if not is_instance_valid(action_item): return
+	if welcome_ball and welcome_duration>0 and expression_time>0 and expression_kind=="Greet" and is_contact_pose() and contact_frame==7 and not Game.reduce_motion and not Game.resting:
+		action_item_kind="Play"
+		action_item.texture=Goods.picture("Toy")
+		action_item.visible=true
+		action_item.modulate.a=minf(1,expression_time*5)
+		action_item.rotation=0
+		action_item.position=transform.affine_inverse()*fetch_muzzle()
+		action_item.scale=Vector2.ONE*(visible_size.y*base_scale*.165/action_item.texture.get_width())
+		return
 	var previous=action_item_time
 	action_item_time=maxf(0,action_item_time-delta)
 	if Game.resting and action_item_kind!="Treat": action_item_time=0

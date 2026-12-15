@@ -61,4 +61,4 @@ func reveal() -> void:
 	result.self_modulate.a=1
 	if readings: readings.show()
 	if pager: pager.modulate.a=1
-	close_button.text="Close"
+	close_button.text="Done" if get_viewport_rect().size.y>get_viewport_rect().size.x else "Close"

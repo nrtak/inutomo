@@ -18,6 +18,7 @@ uniform float cloud_cover : hint_range(0.0,1.0) = 0.0;
 uniform float wetness : hint_range(0.0,1.0) = 0.0;
 uniform bool indoor = false;
 uniform bool open_terrace = false;
+uniform bool outdoor_sky = false;
 uniform vec4 weather_window = vec4(0.0,0.0,1.0,1.0);
 uniform float sky_height = 0.35;
 uniform float night_amount : hint_range(0.0,1.0) = 0.0;
@@ -65,6 +66,9 @@ void fragment() {
 		outdoors = 1.0-smoothstep(0.46,0.70,UV.y);
 	}
 	float sky = (1.0-smoothstep(sky_height-0.07,sky_height+0.035,UV.y));
+	// Sample before weather grading. The blue-green ridges are darker than
+	// the sky, even when rain turns both nearly grey.
+	float clear_sky = smoothstep(.78,.90,art.b)*(1.0-smoothstep(.005,.085,art.g-art.b));
 	// Replace brilliant blue and warm sunset washes with a quiet overcast sky.
 	// Dark ink and green canopy remain intact rather than being painted over.
 	float sky_color = smoothstep(0.0,0.12,art.b-art.r)*smoothstep(0.0,0.08,art.b-art.g)
@@ -78,7 +82,11 @@ void fragment() {
 	art.rgb*=1.0-smoothstep(0.54,1.0,luminance)*outdoors*wetness*0.06;
 	// Use the painted horizon and pane outlines, in the source texture's UV space.
 	float region = 0.0;
-	if (region_index >= 0) {
+	if (outdoor_sky) {
+		// Fade the painted clouds to the original horizon. The small window
+		// masks leave visible steps on mountains and open water.
+		region = (1.0-smoothstep(sky_height*0.52,sky_height,UV.y))*clear_sky;
+	} else if (region_index >= 0) {
 		vec2 cell = vec2(float(region_index % 5), float(region_index / 5));
 		vec2 inset = 2.5 / vec2(textureSize(time_regions,0));
 		region = texture(time_regions,(cell+clamp(UV,inset,vec2(1.0)-inset))/5.0).r;
@@ -91,11 +99,12 @@ void fragment() {
 	lighting=mix(lighting,dawn*(0.75+0.28*luminance),dawn_amount);
 	vec3 midnight=mix(vec3(0.075,0.135,0.27),vec3(0.25,0.35,0.52),luminance);
 	lighting=mix(lighting,midnight,night_amount);
-	if (open_terrace) {
+	if (outdoor_sky) {
 		// Keep the painted cloud highlights and storm shadows through twilight.
-		vec3 warm_clouds=mix(vec3(.33,.40,.57),vec3(1.0,.84,.69),smoothstep(.43,.98,luminance));
+		vec3 twilight=mix(vec3(.37,.43,.67),vec3(1.0,.67,.51),smoothstep(.0,.7,horizon));
+		vec3 warm_clouds=mix(twilight*(.52+.58*luminance),vec3(1.0,.87,.76),smoothstep(.75,1.,luminance));
 		warm_clouds=mix(warm_clouds,overcast_sky*.84,cloud_cover*.68);
-		lighting=mix(lighting,warm_clouds,sunset_amount*.83);
+		lighting=mix(lighting,mix(art.rgb,warm_clouds,0.80),sunset_amount);
 	}
 	COLOR = vec4(mix(art.rgb,lighting,region), art.a) * art_modulate;
 }

@@ -55,6 +55,46 @@ func check_pinch(view, map, place: String):
 	touch(view,1,updated_sign,false)
 	check(map.travelling and map.target_place==place,"One fresh tap selects the building at its zoomed position")
 
+func check_portrait_staging(main,game,view):
+	var original_breed=game.breed
+	game.breed="Shiba Inu"
+	UI.safe_override={"left":20,"right":20,"top":120,"bottom":58}
+	main.show_page("Home")
+	await settle()
+	var dog=main.habitat.puppy
+	var width=view.size.x
+	var reference=dog.pose_height()*dog.global_scale.y
+	dog.set_pose(false,true)
+	var seated=dog.sprite.get_global_transform()*dog.sprite.get_rect()
+	check(seated.end.y<view.size.y-58,"Seated paws clear the bottom safe area")
+	for step in 4:
+		dog.show_meal_step(step)
+		var meal=dog.sprite.get_global_transform()*dog.sprite.get_rect()
+		check(meal.size.x<=width*.65 and absf(meal.size.y-seated.size.y)<reference*.1,"A step towards the bowl preserves the dog's scale")
+	dog.set_pose(true)
+	var sleeping=dog.sprite.get_global_transform()*dog.sprite.get_rect()
+	check(sleeping.size.x<=width*.65,"Curling up does not enlarge the dog")
+	main.show_page("Moment:Home")
+	await settle()
+	dog=main.habitat.puppy
+	check(main.habitat.background.texture==Art.HOME_PORTRAIT,"Rolling the ball uses the same porch and sky as Home")
+	check(absf(dog.pose_height()*dog.global_scale.y-reference)<2,"The toy game uses the same stride as Home")
+	for asleep in [false,true]:
+		game.resting=asleep
+		main.show_page("Puppy Club")
+		await settle()
+		dog=main.habitat.puppy
+		var neighbors=main.world_host.get_node("ClubNeighbors")
+		var player=dog.sprite.get_global_transform()*dog.sprite.get_rect()
+		for tick in 40:
+			neighbors.clock=tick*.25
+			neighbors.arrange()
+			for buddy in neighbors.dogs:
+				var friend=buddy.get_global_transform()*buddy.get_rect()
+				check(friend.end.y<player.position.y,"No club visitor stands on the player's head")
+	game.resting=false
+	game.breed=original_breed
+
 func run():
 	var game = root.get_node("Game")
 	game.storage_path = "user://orientation_checks.json"
@@ -72,6 +112,8 @@ func run():
 	root.add_child(view)
 	var main = load("res://scenes/main.tscn").instantiate()
 	view.add_child(main)
+	await check_portrait_staging(main,game,view)
+	UI.safe_override={"left":20,"right":20,"top":60,"bottom":45}
 	for dimensions in [Vector2i(720,1558),Vector2i(1280,720),Vector2i(720,1280)]:
 		view.size=dimensions
 		main.show_page("Home")
@@ -95,18 +137,18 @@ func run():
 				var meter_rect: Rect2 = main.meters[care_pairs[action]].get_global_rect()
 				var button_rect: Rect2 = main.action_buttons[action].get_global_rect()
 				check(absf(meter_rect.get_center().x-button_rect.get_center().x)<20,"Care meter aligns with "+action)
-				check(button_rect.position.y>=meter_rect.end.y and button_rect.position.y-meter_rect.end.y<44,"Care meter sits immediately above "+action)
-			check(main.action_dock.get_global_rect().get_center().y<dimensions.y*.5,"Care actions sit in the upper half")
+				check(meter_rect.position.y>=button_rect.end.y-4 and meter_rect.position.y-button_rect.end.y<44,"Care meter sits immediately below "+action)
+			check(main.action_dock.get_global_rect().get_center().y>dimensions.y*.65,"Care actions sit within thumb reach")
 			var previous: Control
 			for button in main.action_buttons.values():
-				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls share an upper row")
+				if previous!=null: check(previous.get_global_rect().end.x<=button.get_global_rect().position.x,"Portrait care controls share one row")
 				previous=button
 		main.open_navigation()
 		await settle()
 		in_view(main.navigation_overlay.get_child(1).get_child(0),dimensions,"Navigation menu fits")
 		var menu_grid=main.navigation_overlay.find_children("*","GridContainer",true,false)[0]
 		check(menu_grid.columns==3,"The portrait menu pairs compact destinations")
-		check(menu_grid.get_child(0).text=="Bag" and menu_grid.get_child(1).text=="Journal" and menu_grid.get_child(-1).text=="Take photo","Optional photo control leaves the first destinations in place")
+		check(menu_grid.get_child_count()==6 and menu_grid.get_child(0).text=="My Puppy" and menu_grid.get_child(1).text=="Island Map" and menu_grid.get_child(-1).text=="Settings" and main.navigation_overlay.find_children("*","Button",true,false).any(func(b):return b.text=="Take photo" and b.is_visible_in_tree()),"Optional photo control leaves the first destinations in place")
 		for row in menu_grid.get_children():
 			in_view(row,dimensions,"Each menu row is fully on screen")
 		main.close_navigation()
@@ -131,15 +173,15 @@ func run():
 				var greeting=main.world_host.get_node_or_null("LocationGreeting")
 				if greeting:
 					var speaker=greeting.get_child(0)
-					var bubble=greeting.get_child(1)
+					var bubble=main.body.get_child(0).talk_button if dimensions.y>dimensions.x else greeting.get_child(1)
 					var grounded=greeting.character_name!="Leah"
 					var actor=speaker if grounded else main.habitat.clinic_station
-					check(actor.get_global_rect().position.y>=greeting.activity_tray.get_global_rect().end.y,page+" activities leave the full resident visible")
+					check(not actor.get_global_rect().intersects(greeting.activity_tray.get_global_rect()),page+" activities leave the full resident visible")
 					if page=="Harbor":
 						check(not bounds.grow(8).intersects(speaker.get_global_rect()),"Owen leaves space above the dog's ears")
 					if page=="Vet Clinic":
 						var station=main.habitat.clinic_station.get_global_rect()
-						check(station.end.y<=dimensions.y*.80,"The standing vet and patient share the floor in front of the counter")
+						check(station.end.y<=greeting.activity_tray.global_position.y,"The standing vet and patient share the floor in front of the counter")
 						check(dog.global_position.distance_to(station.position+station.size*Art.CLINIC_FLOOR)<1,"The clinic dog waits beside the standing vet")
 						check(not bounds.intersects(main.body.get_child(0).beach_scroll.get_global_rect()),"The patient clears the clinic controls")
 					elif grounded:
@@ -149,7 +191,7 @@ func run():
 							check(speaker.size.y<=dimensions.y*({"Harbor":.335,"Park":.36}[page])+1,"Crouching residents keep a seated figure's scale")
 						check(absf(speaker.get_rect().end.y-BeachStyle.resident_floor(page,dimensions))<1 and speaker.size.x>=dimensions.x*.18,page+" resident is grounded in front of the scenery")
 						var face=UI.speaker_face(speaker,speaker.get_rect())
-						check(not bubble.get_rect().intersects(face) and bubble.get_rect().grow(10).intersects(face),page+" speech sits immediately beside or above the visible head")
+						check(not bubble.get_global_rect().intersects(face) and bubble.get_global_rect().grow(30).intersects(face),page+" speech sits immediately beside or above the visible head")
 					else:
 						var gap=bubble.position.x-speaker.get_rect().end.x
 						check(speaker.size.x>=dimensions.x*.30 and speaker.size.y>=dimensions.x*.32,page+" greeting gives the resident a prominent portrait")
@@ -181,7 +223,7 @@ func run():
 	check(scroll.vertical_scroll_mode!=ScrollContainer.SCROLL_MODE_DISABLED,"Short phones allow scrolling when needed")
 	scroll.ensure_control_visible(last_row)
 	await settle()
-	check(scroll.get_global_rect().grow(2).encloses(last_row.get_global_rect()),"The photo row is reachable by scrolling")
+	check(scroll.get_global_rect().grow(2).encloses(last_row.get_global_rect()),"Settings is reachable by scrolling")
 	in_view(short_menu.get_child(1).get_child(0),view.size,"Short phone menu fits inside the safe area")
 	main.close_navigation()
 	view.size=Vector2i(720,1280)

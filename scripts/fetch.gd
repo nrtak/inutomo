@@ -33,6 +33,9 @@ var companion_name = ""
 var companion_stride = 0.0
 var companion_route: Array[Vector2] = []
 var companion_goal=Vector2(INF,INF)
+var companion_portrait=false
+static var FRIEND_LANE=PackedVector2Array([Vector2(1050,505),Vector2(1060,505),Vector2(1060,635),Vector2(1050,635)])
+var companion_width_ratio=1.0
 
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -84,9 +87,19 @@ func _ready() -> void:
 		habitat.world.add_child(trainer)
 		habitat.world.move_child(trainer,habitat.puppy.get_index())
 	if not companion_name.is_empty():
+		habitat.paired_fetch=true
+		habitat._resize_world()
+		return_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(420,560) if habitat.size.y>habitat.size.x else WalkArea.SPAWNS.Park)
+		habitat.puppy.position=return_spot
+		habitat.puppy.target=return_spot
 		companion=Sprite2D.new()
 		companion.texture=Art.dog_pose(IslandAdventure.BUDDIES[companion_name].breed)
 		companion.material=UI.art_cutout()
+		var walk: Dictionary=Art.WALK_DATA[IslandAdventure.BUDDIES[companion_name].breed]
+		companion_width_ratio=companion.texture.get_width()/float(companion.texture.get_height())
+		for i in walk.regions.size():
+			var reach=maxf(walk.anchors[i],walk.regions[i][2]-walk.anchors[i])
+			companion_width_ratio=maxf(companion_width_ratio,2.0*reach/walk.height)
 		companion.position=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),habitat.puppy.position+Vector2(-180,-65))
 		habitat.world.add_child(companion)
 		habitat.world.move_child(companion,habitat.puppy.get_index())
@@ -221,9 +234,23 @@ func update_companion(delta: float) -> void:
 	var spacing=clampf(companion_height*.9,150,340)
 	var offset=Vector2(spacing if habitat.puppy.motion_velocity.x<0 else -spacing,-companion_height*.42)
 	var obstacles=habitat.puppy.active_barriers()
-	var goal=WalkArea.destination(habitat.puppy.walk_area,obstacles,habitat.puppy.position+offset)
-	if companion_goal.distance_to(goal)>12 or companion_route.is_empty():
-		companion_route=WalkArea.route(habitat.puppy.walk_area,obstacles,companion.position,goal)
+	var portrait=habitat.size.y>habitat.size.x
+	var area=habitat.puppy.walk_area
+	var desired=habitat.puppy.position+offset
+	if portrait:
+		# The player's lane already reserves both sides for a full running stride.
+		# Use the open ground to the right, with room for the friend's widest frame.
+		area=FRIEND_LANE
+		companion_height=minf(companion_height,404.0/companion_width_ratio)
+		desired=Vector2(1050,515)+(habitat.puppy.position-return_spot)
+	var goal=WalkArea.destination(area,obstacles,desired)
+	if portrait!=companion_portrait:
+		companion_portrait=portrait
+		companion.position=goal
+		companion_route.clear()
+		companion.flip_h=portrait
+	if companion_goal.distance_to(goal)>12 or (companion_route.is_empty() and companion.position.distance_to(goal)>.1):
+		companion_route=WalkArea.route(area,obstacles,companion.position,goal)
 		companion_goal=goal
 	var previous=companion.position
 	var remaining=210*delta
@@ -239,7 +266,7 @@ func update_companion(delta: float) -> void:
 	var travelled=previous.distance_to(companion.position)
 	if travelled>0.01:
 		companion_stride+=travelled
-		companion.flip_h=companion.position.x<previous.x
+		companion.flip_h=portrait or companion.position.x<previous.x
 		var data: Dictionary=Art.WALK_DATA[breed]
 		var frame=int(fmod(companion_stride/100.0,1.0)*8)
 		var box: Array=data.regions[frame]
@@ -249,6 +276,7 @@ func update_companion(delta: float) -> void:
 		companion.offset=Vector2((box[2]*.5-data.anchors[frame])*(-1 if companion.flip_h else 1),-box[3]*.5)
 		companion.scale=Vector2.ONE*(companion_height/data.height)
 	else:
+		if portrait: companion.flip_h=true
 		companion.texture=Art.dog_pose(breed)
 		companion.region_enabled=false
 		companion.offset=Vector2(0,-companion.texture.get_height()*.5)
@@ -307,7 +335,12 @@ func _throw() -> void:
 	habitat.ball.visible = true
 	var pattern = posmod(int(Game.active_outing.get("variant",0))+rounds,3)
 	landing = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+120+bar.value*1.4,[520.0,610.0,550.0][pattern]))
-	pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.pose_height()*0.35,0))
+	if habitat.paired_fetch and habitat.size.y>habitat.size.x:
+		# Aim the paws within our lane. The ball itself can roll beyond the paws.
+		pickup_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+bar.value*.32,landing.y))
+		landing=pickup_spot+Vector2(habitat.puppy.pose_height()*.35,0)
+	else:
+		pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.pose_height()*0.35,0))
 	if Game.breed=="Shiba Inu":
 		var paw_offset=PuppyActor.contact_offset(4,PuppyActor.PAW_TIP)
 		landing=pickup_spot+paw_offset*habitat.puppy.travel_height()/PuppyActor.CONTACT_GROUND_HEIGHT
@@ -333,7 +366,7 @@ func finish_throw() -> void:
 		finish_fetch()
 	else:
 		progress.text = "Throw %d of 3" % (rounds + 1)
-		status.text = "Ben: Tap Throw when the marker reaches green." if rounds==1 and Game.fetches==0 else throw_hint()
+		status.text = "Ben: Tap Throw when the marker reaches green." if rounds==1 and Game.fetches==0 and is_instance_valid(trainer) else throw_hint()
 		UI.button_caption(throw_button,"Throw the ball")
 	throw_button.tooltip_text=throw_button.text
 

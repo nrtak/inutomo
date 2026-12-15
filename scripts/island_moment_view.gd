@@ -35,7 +35,11 @@ func _ready() -> void:
 	var habitat = host.habitat
 	habitat.cinematic = true
 	# Story scenery follows the same clock and weather as ordinary visits.
-	habitat.use_scenery(MomentArt.background(kind),"Moment:"+kind)
+	var portrait=host.size.y>host.size.x
+	if kind=="Home" and portrait:
+		habitat.use_scenery(Art.HOME_PORTRAIT,"Home Portrait")
+	else:
+		habitat.use_scenery(MomentArt.background(kind),"Moment:"+kind)
 	habitat._resize_world()
 	habitat.moment_input = handle_input
 	var dog = habitat.puppy
@@ -49,11 +53,13 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.awake_remaining = 3600
 	dog.decision = 3600
-	var portrait=host.size.y>host.size.x
-	var zoom = PuppyActor.SCENE_ZOOM * (1.25 if kind=="Home" else 1.0)
+	var zoom = PuppyActor.SCENE_ZOOM
 	var adult_height=BeachStyle.story_adult_height(host.size,habitat.world.scale.y)
 	var dog_height=270.0*zoom if portrait else 210.0
-	if portrait and kind!="Home":
+	if portrait and kind=="Home":
+		# The toy scene has a wider camera than the terrace.
+		dog_height=PuppyActor.home_stride_width(host.size.x)/(habitat.world.scale.x*dog.widest_travel_ratio)
+	elif portrait:
 		dog_height=BeachStyle.dog_height_beside_adult(adult_height,Game.growth_fraction())
 	dog.scale = Vector2.ONE * (dog_height / dog.awake_height())
 	dog.illustrated_width = dog_height*1.4 / dog.scale.x
@@ -127,7 +133,14 @@ func build_ui() -> void:
 	bubble.add_child(words)
 	var speaker: String={"Home":Game.puppy_name,"Recall":"Ben","Beach":"Kai","Cottage":"Ren","Lighthouse":"Nora & Ren"}[kind]
 	var portraits=[Art.dog_pose(Game.breed)] if kind=="Home" else ([Art.speaker_face("Nora"),Art.speaker_face("Ren")] if kind=="Lighthouse" else [Art.speaker_face(speaker)])
-	words.add_child(UI.speaker_heading(speaker,portraits) if host.size.y>host.size.x else UI.label(speaker,23,UI.TEAL_INK))
+	if host.size.y>host.size.x:
+		var heading=UI.speaker_heading(speaker,portraits)
+		if kind=="Home":
+			heading.get_child(0).material=UI.art_cutout()
+			heading.get_child(0).texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		words.add_child(heading)
+	else:
+		words.add_child(UI.label(speaker,23,UI.TEAL_INK))
 	speech = UI.hint_label("",21)
 	words.add_child(speech)
 	tail = Polygon2D.new()
@@ -136,11 +149,39 @@ func build_ui() -> void:
 	bubble.add_child(tail)
 	bubble.resized.connect(func(): tail.position.y = bubble.size.y-2)
 	panel = UI.card()
-	if host.size.y>host.size.x: panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	if host.size.y>host.size.x:
+		var paper=UI.style(BeachStyle.PAPER)
+		paper.set_border_width_all(0)
+		paper.content_margin_top=8
+		paper.content_margin_bottom=8
+		panel.add_theme_stylebox_override("panel",paper)
 	add_child(panel)
 	content = UI.column(8)
 	panel.add_child(content)
 	speech.minimum_size_changed.connect(arrange)
+
+func shell_ready() -> bool:
+	return kind=="Beach" and phase=="ready" and last_block.is_empty() and size.y>size.x
+
+func collect_bar() -> void:
+	# This discovery awards one keepsake. The original finish path records it.
+	var row=HBoxContainer.new()
+	row.add_theme_constant_override("separation",14)
+	content.add_child(row)
+	var icon=TextureRect.new()
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size=Vector2(90,96)
+	icon.texture=MomentArt.prop("Shell")
+	row.add_child(icon)
+	var label=UI.control_caption("Pearl shell",30,BeachStyle.PAPER)
+	label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	row.add_child(label)
+	primary=UI.button("Collect",finish,UI.PRIMARY)
+	primary.custom_minimum_size=Vector2(156,80)
+	primary.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	UI.pill(primary,UI.PRIMARY)
+	row.add_child(primary)
 
 func refresh() -> void:
 	if not recall_cues.is_empty():
@@ -152,12 +193,15 @@ func refresh() -> void:
 		content.remove_child(child)
 		child.queue_free()
 	var title=UI.label(IslandMoments.TITLES[kind],25,UI.TEAL_INK)
-	if host.size.y>host.size.x:
-		title.add_theme_constant_override("outline_size",5)
-		title.add_theme_color_override("font_outline_color",Color("fff6e5"))
 	content.add_child(title)
 	last_block = IslandMoments.block_reason(Game, kind)
 	host.set_event_finished(phase == "done")
+	bubble.visible=not photo_paused and not shell_ready() and phase!="hands"
+	if shell_ready():
+		title.hide()
+		collect_bar()
+		arrange.call_deferred()
+		return
 	if phase == "done":
 		add_button("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
 		if kind=="Beach" and not Game.life.moments.shell_on_display:
@@ -190,7 +234,7 @@ func refresh() -> void:
 				speech.set_hint(IslandConnections.personality_hint(Game,kind))
 		elif phase == "ready":
 			speech.set_hint("Look beside those little paws. Tap the keepsake to look closer.")
-			primary = add_button("Look closer",MomentArt.prop("Shell" if kind == "Beach" else "Glass"),finish)
+			primary = add_button("Collect shell" if kind=="Beach" else "Look closer",MomentArt.prop("Shell" if kind == "Beach" else "Glass"),finish)
 		else:
 			speech.set_hint("Here they come!" if kind == "Recall" else "Follow those happy paws.")
 	if kind == "Recall":
@@ -205,6 +249,8 @@ func add_button(caption: String, picture: Texture2D, action: Callable) -> Button
 	button.get_meta("caption").offset_left = 76
 	button.get_meta("caption").add_theme_font_size_override("font_size",21)
 	UI.add_event_action(content,button)
+	if host.size.y>host.size.x:
+		UI.toolbar_action(button,Color("c8eddd"))
 	return button
 
 func start_hand_game() -> void:
@@ -252,6 +298,11 @@ func begin() -> void:
 			var offset=PuppyActor.contact_offset(4,PuppyActor.PAW_TIP)*dog.travel_height()/PuppyActor.CONTACT_GROUND_HEIGHT*dog.scale
 			if approach_left: offset.x=-offset.x
 			var pickup=WalkArea.nearest(dog.walk_area,prop.position-offset)
+			if host.size.y>host.size.x:
+				# A close roll must not make the dog run backwards to reach it.
+				var margin=PuppyActor.home_stride_width(host.size.x)*.5/host.habitat.world.scale.x+8
+				pickup.x=clampf(pickup.x,160+margin if approach_left else return_point.x,return_point.x if approach_left else 1120-margin)
+				prop.position.x=pickup.x+offset.x
 			ball_on_floor=prop.position
 			waypoints=[pickup]
 		"Recall":
@@ -322,7 +373,10 @@ func cancel_drag() -> void:
 		prop.position = home_ball_point()
 
 func home_ball_point() -> Vector2:
-	return [Vector2(745,610),Vector2(830,600),Vector2(475,620)][int(Game.life.moments.home)%3]
+	var index=int(Game.life.moments.home)%3
+	if host.size.y>host.size.x:
+		return [Vector2(866,610),Vector2(940,600),Vector2(340,620)][index]
+	return [Vector2(745,610),Vector2(830,600),Vector2(475,620)][index]
 
 func _process(delta: float) -> void:
 	if phase == "hands": return
@@ -423,6 +477,9 @@ func arrange() -> void:
 		panel.position=Vector2(safe.left,safe.top+90)
 		panel.custom_minimum_size.x=width
 		panel.size=Vector2(width,panel.get_combined_minimum_size().y)
+		if shell_ready():
+			panel.position.y=size.y-safe.bottom-panel.size.y
+			return
 		bubble.position=Vector2(safe.left,panel.position.y+panel.size.y+8)
 		bubble.custom_minimum_size.x=width
 		speech.custom_minimum_size.x=width-40
@@ -448,7 +505,7 @@ func set_photo_mode(active: bool) -> void:
 		photo_habitat_processing = host.habitat.is_processing()
 	photo_paused = active
 	panel.visible = not active and phase != "hands"
-	bubble.visible = not active and phase != "hands"
+	bubble.visible = not active and phase != "hands" and not shell_ready()
 	if is_instance_valid(hand_game): hand_game.visible = not active
 	host.habitat.puppy.set_process(false if active else photo_actor_processing)
 	host.habitat.set_process(false if active else photo_habitat_processing)

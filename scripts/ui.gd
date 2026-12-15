@@ -53,6 +53,69 @@ static func control_caption(text: String, font_size: int, fill: Color) -> Label:
 	var caption=label(text,font_size,ON_PRIMARY if fill==PRIMARY else CONTROL_INK)
 	caption.add_theme_font_override("font",control_font())
 	return caption
+# Trim transparent spacing individually so wide icons retain their full outline.
+const ICON_REGIONS = {
+	"Feed":Rect2(28,75,270,220),"Play":Rect2(360,65,222,223),"Care":Rect2(655,42,248,260),"Rest":Rect2(977,55,236,240),
+	"My Puppy":Rect2(24,342,281,277),"Island Map":Rect2(326,346,291,260),"Bag":Rect2(650,338,265,275),"Memories":Rect2(942,345,300,258),
+	"Events":Rect2(16,640,287,285),"Settings":Rect2(330,651,280,270),"Playdate":Rect2(640,670,271,242),"Meet dogs":Rect2(912,681,342,219),
+	"Stories":Rect2(34,956,260,283),"Island":Rect2(320,972,304,274),"Daily picks":Rect2(635,960,282,271),"Style":Rect2(938,983,304,233)
+}
+static var island_icons={}
+static func island_icon(key: String) -> Texture2D:
+	if not island_icons.has(key):
+		var tile=AtlasTexture.new()
+		tile.atlas=preload("res://assets/manga/ui/island_icons.png")
+		tile.region=ICON_REGIONS[key]
+		tile.filter_clip=true
+		island_icons[key]=tile
+	return island_icons[key]
+
+static func pill(button: Button, fill: Color) -> void:
+	style_control(button,fill,true)
+	for state in CONTROL_STATES:
+		var paper=button.get_theme_stylebox(state)
+		paper.set_border_width_all(0)
+		paper.set_corner_radius_all(42)
+
+static func event_dot(button: Button) -> void:
+	var dot=Panel.new()
+	dot.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var badge=style(Color("f46456"),11)
+	badge.border_color=BeachStyle.PAPER
+	badge.set_border_width_all(2)
+	dot.add_theme_stylebox_override("panel",badge)
+	button.add_child(dot)
+	dot.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	dot.offset_left=34
+	dot.offset_right=54
+	dot.offset_top=6
+	dot.offset_bottom=26
+
+static func dock_icon(button: Button, icon_key: String, height: int=154) -> void:
+	toolbar_action(button)
+	var image=button.get_meta("picture")
+	if ICON_REGIONS.has(icon_key):
+		image.material=null
+		image.texture=island_icon(icon_key)
+	image.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	size_dock_icon(button,height)
+	var caption=button.get_meta("caption")
+	caption.add_theme_color_override("font_color",CONTROL_INK)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_top=-48
+	caption.offset_bottom=-4
+	caption.add_theme_font_size_override("font_size",24)
+
+static func size_dock_icon(button: Button, height: int) -> void:
+	var image=button.get_meta("picture")
+	button.custom_minimum_size.y=height
+	image.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	var diameter=height-58
+	image.offset_left=-diameter*.57
+	image.offset_right=diameter*.57
+	image.offset_top=8
+	image.offset_bottom=diameter+8
+
 const CARE_ICONS = {"Hunger":"feed","Happiness":"heart","Energy":"rest","Cleanliness":"care"}
 const PLACE_COLORS = {"Harbor": Color("c2ecf4"), "Keeper’s Cottage": Color("ffdfb5"),"Home": Color("ffdfb5"), "Puppy Club": Color("f9d8e2"), "Park": Color("c8eddd"), "Shop": Color("ffdfb5"), "Vet Clinic": Color("c2ecf4"), "Beach": Color("c2ecf4"), "Lighthouse": Color("e1d9f6")}
 
@@ -205,6 +268,9 @@ class ConversationPanel extends PanelContainer:
 			var right=right_space>=left_space
 			position.x=face.end.x+8 if right else face.position.x-size.x-8
 			position.y=clampf(mouth.y-size.y+24,minf(header_bottom,maxf(room.position.y,room.end.y-size.y)),maxf(room.position.y,room.end.y-size.y))
+			if actor.name=="ExamStation" and parent.size.y>parent.size.x:
+				# Leave room below the speech tail for both ears of the patient.
+				position.y=maxf(header_bottom,position.y-66)
 			var edge=Vector2(0 if right else size.x,clampf(mouth.y-position.y,24,size.y-24))
 			aim_tail(edge,Vector2.LEFT if right else Vector2.RIGHT,mouth)
 			return
@@ -277,10 +343,19 @@ class CheckupCard extends PanelContainer:
 		var safe=UI.safe_insets(24)
 		var width=minf(460,dialogue.size.x-safe.left-safe.right)
 		readings.columns=1 if width<390 else 2
+		# The dialogue already identifies Leah. Give the readings priority on narrow screens.
+		var compact=width<390 and dialogue.size.y<750
+		readings.get_parent().get_child(0).visible=not compact
+		var gap=3 if compact else 8
+		if readings.get_theme_constant("v_separation")!=gap:
+			readings.add_theme_constant_override("v_separation",gap)
 		size=Vector2(width,get_combined_minimum_size().y)
 		var table: Rect2=dialogue.get_global_transform().affine_inverse()*station.get_global_rect()
 		position.x=clampf(table.get_center().x-size.x*.5,safe.left,maxf(safe.left,dialogue.size.x-safe.right-size.x))
 		position.y=clampf(table.end.y+12,safe.top,maxf(safe.top,dialogue.size.y-safe.bottom-size.y))
+		var speech=dialogue.get_node_or_null("ConversationText")
+		if is_instance_valid(speech) and get_rect().intersects(speech.get_rect()) and speech.position.y>=safe.top+size.y+8:
+			position.y=speech.position.y-size.y-8
 
 static func checkup_card(dialogue: Control, station: Control, puppy_name: String, needs: Dictionary) -> PanelContainer:
 	var chart=CheckupCard.new()
@@ -523,7 +598,37 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 	tile.set_meta("picture",picture)
 	return tile
 
-# A prominent pictogram and a short caption share the entire touch target.
+# A shared toolbar supplies the surface. Keep a full hit target and a
+# visible press state, with the color concentrated behind the artwork.
+static func toolbar_action(button: Button, accent: Color = Color.TRANSPARENT) -> void:
+	for state in CONTROL_STATES:
+		var fill=Color.TRANSPARENT
+		if state=="pressed": fill=Color("bee3da")
+		if state=="hover": fill=Color("daeee7")
+		if state=="disabled": fill=Color("e6e4db")
+		var box=control_box(fill,state,true)
+		box.set_border_width_all(0)
+		button.add_theme_stylebox_override(state,box)
+	if accent.a==0: return
+	var picture: Control=button.get_meta("picture")
+	var disc=Panel.new()
+	disc.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var tint=style(accent,30)
+	tint.set_border_width_all(0)
+	disc.add_theme_stylebox_override("panel",tint)
+	button.add_child(disc)
+	button.move_child(disc,picture.get_index())
+	disc.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	disc.offset_left=-30
+	disc.offset_right=30
+	disc.offset_top=2
+	disc.offset_bottom=62
+	picture.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	picture.offset_left=-24
+	picture.offset_right=24
+	picture.offset_top=8
+	picture.offset_bottom=56
+
 static func style_action_tile(button: Button) -> void:
 	var picture: Control=button.get_meta("picture")
 	var caption: Label=button.get_meta("caption")
@@ -595,6 +700,54 @@ static func reset_press(button: Button) -> void:
 
 static func location_portrait_rect(view: Vector2, image: Vector2, safe: Dictionary) -> Rect2:
 	return BeachStyle.portrait_rect(view,image,safe)
+
+static func add_preferences(content: VBoxContainer) -> void:
+	var game=Engine.get_main_loop().root.get_node("Game")
+	var sound=Engine.get_main_loop().root.get_node("Sound")
+	var toggle = UI.button("Sound: On" if game.sound_enabled else "Sound: Off", func(): pass, Color("ffe0b0"))
+	toggle.pressed.connect(func():
+		sound.set_enabled(not game.sound_enabled)
+		toggle.text = "Sound: On" if game.sound_enabled else "Sound: Off"
+	)
+	content.add_child(toggle)
+	var touch_toggle = UI.button("Gentle vibration: On" if game.haptics_enabled else "Gentle vibration: Off", func(): pass, Color("c8eddd"))
+	touch_toggle.custom_minimum_size.y = 56
+	touch_toggle.pressed.connect(func():
+		game.haptics_enabled = not game.haptics_enabled
+		touch_toggle.text = "Gentle vibration: On" if game.haptics_enabled else "Gentle vibration: Off"
+		game.save_game()
+	)
+	content.add_child(touch_toggle)
+	var levels: Dictionary = {}
+	for kind in ["effects", "waves"]:
+		var value = game.effects_volume if kind == "effects" else game.ambience_volume
+		var label = UI.label(("Effects and footsteps" if kind == "effects" else "Ocean ambience") + ": %d%%" % int(value * 100), 25)
+		content.add_child(label)
+		var slider = HSlider.new()
+		for part in ["slider","grabber_area","grabber_area_highlight"]:
+			var track=StyleBoxFlat.new()
+			track.bg_color=Color("b8c7bf") if part=="slider" else UI.PRIMARY
+			track.set_corner_radius_all(5)
+			track.content_margin_top=5
+			track.content_margin_bottom=5
+			slider.add_theme_stylebox_override(part,track)
+		slider.min_value = 0
+		slider.max_value = 100
+		slider.step = 1
+		slider.value = value * 100
+		slider.custom_minimum_size.y = 56
+		content.add_child(slider)
+		levels[kind] = slider
+		slider.value_changed.connect(func(number: float):
+			if kind == "effects":
+				sound.set_levels(number / 100, game.ambience_volume, false)
+			else:
+				sound.set_levels(game.effects_volume, number / 100, false)
+			label.text = ("Effects and footsteps" if kind == "effects" else "Ocean ambience") + ": %d%%" % int(number)
+		)
+		slider.drag_ended.connect(func(_changed: bool): game.save_game())
+	content.add_child(UI.motion_toggle())
+	content.add_child(UI.reminder_control())
 
 static func motion_toggle() -> CheckButton:
 	var game = Engine.get_main_loop().root.get_node("Game")

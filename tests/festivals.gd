@@ -202,6 +202,12 @@ func run():
 			main.show_page("Life:Club Plans")
 		var previous: String = main.page
 		main.show_page("Life:Events")
+		main.open_navigation()
+		await settle()
+		var tiles=main.navigation_overlay.find_children("*","GridContainer",true,false)[0]
+		for tile in tiles.get_children():
+			if tile.text=="Events": tile.pressed.emit()
+		check(not is_instance_valid(main.navigation_overlay) and main.event_origin==origin and main.back_target()==previous,"Reopening Events from the menu keeps the original return path")
 		for attempt in 2:
 			main.show_page("Festival:Run")
 			await settle()

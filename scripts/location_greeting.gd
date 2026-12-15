@@ -75,8 +75,7 @@ func _ready() -> void:
    var art_size=portrait.texture.get_size()
    var scene_width=BeachStyle.stage_width(size,edges)
    var top=edges.top+88
-   if size.y>size.x and is_instance_valid(activity_tray):
-    top=maxf(top,activity_tray.get_global_rect().end.y-global_position.y+16)
+   # Activities sit below the stage in portrait.
    var width=minf(330,scene_width)
    if scene_style=="Puppy Club" and size.y<=size.x:
     bubble.custom_minimum_size.x=width
@@ -87,7 +86,7 @@ func _ready() -> void:
    # Standing residents can use the full scene height with speech beside their face.
    var pose_height=BeachStyle.standing_height(size,edges)*{"Owen":.78,"Ben":.70}.get(character_name,1.0)
    if character_name in ["Owen","Ben"]: pose_height=minf(pose_height,size.y*(.335 if character_name=="Owen" else .36))
-   var resident_width=scene_width*(.56 if beside else BeachStyle.RESIDENT_WIDTH_SHARE)
+   var resident_width=scene_width*((.59 if character_name=="Ren" else .56) if beside else BeachStyle.RESIDENT_WIDTH_SHARE)
    portrait.size=art_size*minf(resident_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
    if is_instance_valid(habitat): portrait.position.y+=habitat.conversation_drop()
@@ -119,10 +118,13 @@ func _ready() -> void:
  content.minimum_size_changed.connect(arrange)
  bubble.resized.connect(func(): arrange.call_deferred())
  arrange.call_deferred()
- var fade = create_tween()
- fade.tween_interval(duration)
- fade.tween_property(bubble,"modulate:a",0.0,0.6)
- fade.tween_callback(func(): bubble.visible = false)
+ if get_viewport_rect().size.y>get_viewport_rect().size.x:
+  # Portrait uses the tappable speech marker until the conversation starts.
+  bubble.hide()
+ else:
+  var fade = create_tween()
+  fade.tween_interval(duration)
+  fade.tween_callback(func(): bubble.visible = false)
 
 func place_portrait_speech(bubble: PanelContainer,tail: Polygon2D,actor: Control,bounds: Rect2,edges: Dictionary) -> void:
  if not is_instance_valid(actor): return
@@ -134,7 +136,6 @@ func place_portrait_speech(bubble: PanelContainer,tail: Polygon2D,actor: Control
  bubble.custom_minimum_size.x=width
  bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
  var top=edges.top+78
- if is_instance_valid(activity_tray) and activity_tray.is_visible_in_tree(): top=maxf(top,activity_tray.get_global_rect().end.y-global_position.y+8)
  var base: Vector2
  if beside:
   bubble.position=Vector2(left,maxf(top,mouth.y-bubble.size.y+24))

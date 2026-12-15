@@ -265,50 +265,7 @@ func show_sound_settings() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
 	content.add_child(UI.label("Settings", 34, UI.TEAL))
-	var toggle = UI.button("Sound: On" if Game.sound_enabled else "Sound: Off", func(): pass, Color("ffe0b0"))
-	toggle.pressed.connect(func():
-		Sound.set_enabled(not Game.sound_enabled)
-		toggle.text = "Sound: On" if Game.sound_enabled else "Sound: Off"
-	)
-	content.add_child(toggle)
-	var touch_toggle = UI.button("Gentle vibration: On" if Game.haptics_enabled else "Gentle vibration: Off", func(): pass, Color("c8eddd"))
-	touch_toggle.custom_minimum_size.y = 56
-	touch_toggle.pressed.connect(func():
-		Game.haptics_enabled = not Game.haptics_enabled
-		touch_toggle.text = "Gentle vibration: On" if Game.haptics_enabled else "Gentle vibration: Off"
-		Game.save_game()
-	)
-	content.add_child(touch_toggle)
-	var levels: Dictionary = {}
-	for kind in ["effects", "waves"]:
-		var value = Game.effects_volume if kind == "effects" else Game.ambience_volume
-		var label = UI.label(("Effects and footsteps" if kind == "effects" else "Ocean ambience") + ": %d%%" % int(value * 100), 25)
-		content.add_child(label)
-		var slider = HSlider.new()
-		for part in ["slider","grabber_area","grabber_area_highlight"]:
-			var track=StyleBoxFlat.new()
-			track.bg_color=Color("b8c7bf") if part=="slider" else UI.PRIMARY
-			track.set_corner_radius_all(5)
-			track.content_margin_top=5
-			track.content_margin_bottom=5
-			slider.add_theme_stylebox_override(part,track)
-		slider.min_value = 0
-		slider.max_value = 100
-		slider.step = 1
-		slider.value = value * 100
-		slider.custom_minimum_size.y = 56
-		content.add_child(slider)
-		levels[kind] = slider
-		slider.value_changed.connect(func(number: float):
-			if kind == "effects":
-				Sound.set_levels(number / 100, Game.ambience_volume, false)
-			else:
-				Sound.set_levels(Game.effects_volume, number / 100, false)
-			label.text = ("Effects and footsteps" if kind == "effects" else "Ocean ambience") + ": %d%%" % int(number)
-		)
-		slider.drag_ended.connect(func(_changed: bool): Game.save_game())
-	content.add_child(UI.motion_toggle())
-	content.add_child(UI.reminder_control())
+	UI.add_preferences(content)
 	content.add_child(UI.button("Done", func():
 		Game.save_game()
 		settings_overlay.queue_free()

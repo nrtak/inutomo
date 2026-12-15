@@ -55,6 +55,12 @@ func run():
  game.set_reduce_motion(false,false)
  var summer_owen = Art.floor_work_frames("Owen","2026-07-01")
  check(summer_owen.size()==1 and summer_owen[0]!=null and summer_owen[0].resource_path.ends_with("/owen_dock.webp"),"Summer Harbor arrivals use Owen's dock illustration")
+ for date in ["2026-04-01","2026-10-01","2026-12-14"]:
+  var greeting=Art.floor_work_frames("Owen",date)
+  check(greeting[0]==Art.seasonal_frames("owen",Art.season(date),"work")[0],"Owen greets visitors with his eyes open in "+Art.season(date))
+ for dressed in [false,true]:
+  for crop in Art.trick_frames("Shiba Inu","Paw",dressed):
+   check(crop.end.y>=371 and crop.end.y<=374,"The sitting and paw poses include the toes without the next atlas row")
  for place in Art.BACKGROUNDS.keys()+["Island"]:
   var texture = Art.ISLAND if place=="Island" else Art.background(place)
   check(texture.resource_path.begins_with("res://assets/manga/backgrounds/"),"Every location and map uses the approved manga scenery")

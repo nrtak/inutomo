@@ -46,9 +46,17 @@ func _ready() -> void:
   stage_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
   stage_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
   dock_panel = UI.card()
+  var paper=dock_panel.get_theme_stylebox("panel").duplicate()
+  paper.set_border_width_all(0)
+  paper.set_corner_radius_all(40)
+  paper.bg_color=BeachStyle.PAPER
+  paper.content_margin_top=6
+  paper.content_margin_bottom=6
+  dock_panel.add_theme_stylebox_override("panel",paper)
+  content.add_theme_constant_override("separation",5)
+  add_child(stage_space)
   add_child(dock_panel)
   dock_panel.add_child(scroll)
-  add_child(stage_space)
  else:
   var row = HBoxContainer.new()
   row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,7 +89,9 @@ func _ready() -> void:
  feedback.minimum_size_changed.connect(func(): arrange_beach.call_deferred())
  beach_scroll.resized.connect(func(): arrange_beach.call_deferred())
  feedback.visible = false
- if location == "Lighthouse":
+ if portrait_dock:
+  feedback.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+ elif location == "Lighthouse":
   var note = UI.style(Color("fff6e4"))
   note.content_margin_left = 12
   note.content_margin_right = 12
@@ -198,7 +208,7 @@ func _ready() -> void:
    if IslandAdventure.tower_open(Game):
     add_primary("Visit observation room", UI.place_icon("Lighthouse"), host.enter_lighthouse)
    else:
-    feedback.text = "Help Ren finish the cottage restoration to open the lighthouse."
+    feedback.text = "Help Ren restore the cottage to open the lighthouse."
     add_primary("Visit Ren", UI.place_icon("Keeper’s Cottage"),host.request_page.bind("Keeper’s Cottage"))
    add_choice("Island map", preload("res://assets/manga/ui/island.svg"), host.show_page.bind("Island"))
   "Lighthouse Room":
@@ -393,6 +403,7 @@ func organize_dock() -> void:
   for button in grid.get_children(): dock_tile(button)
  # The first row stays in one place as symptoms and notices change.
  beach_content.move_child(feedback,primary_actions.get_index()+1)
+ if choices.get_child_count()>0: add_today_menu()
  beach_content.minimum_size_changed.connect(arrange_beach.call_deferred)
 
 func dock_tile(button: Button) -> void:
@@ -413,8 +424,26 @@ func dock_tile(button: Button) -> void:
   caption.add_theme_font_size_override("font_size",24)
  else:
   UI.style_action_tile(button)
-  caption.text={"Style & comfort":"Style & beds","Health history":"Records","Daily parcel":"Parcel","Neighbor festivals":"Festivals","Island Welcome Day":"Welcome Day","Visit the Fairground":"Fairground"}.get(button.text,button.text)
+  caption.text={"Puppy playdate":"Playdate","Cozy playdate":"Playdate","Meet the dogs":"Meet dogs","Island stories":"Stories","Style & comfort":"Style & beds","Health history":"Records","Daily parcel":"Parcel","Neighbor festivals":"Festivals","Island Welcome Day":"Welcome Day","Visit the Fairground":"Fairground"}.get(button.text,button.text)
   if button==groom_button: caption.text="Groom\n12 coins"
+  var picture: Control=button.get_meta("picture")
+  if button.get_parent()==primary_actions:
+   caption.text={"Food & treats":"Treats","Toys & care":"Toys","Style & beds":"Style","Go for a walk":"Walk","Resume Walk":"Resume","Beach cleanup":"Cleanup","Health history":"Records","Visit observation room":"Lookout","Take a keepsake photo":"Photo","Explore with Ren":"Explore","Collect lantern kit":"Lantern kit","Collect repair crate":"Repair crate"}.get(caption.text,caption.text)
+   var key={"Festivals":"Events","Treats":"Feed","Toys":"Play","Play Fetch":"Play","Resume Fetch":"Play","Records":"Stories","Story Journal":"Stories","Grooming":"Care","Parcels":"Bag"}.get(caption.text,caption.text)
+   UI.dock_icon(button,"Care" if button==groom_button else key)
+   if caption.text.length()>10: caption.add_theme_font_size_override("font_size",20)
+   if button==groom_button:
+    caption.add_theme_font_size_override("font_size",18)
+    caption.offset_top=-52
+   if key=="Events" and Game.life.festivals[IslandFestivals.featured()].claimed<IslandLife.today():
+    UI.event_dot(button)
+  else:
+   UI.toolbar_action(button)
+   picture.hide()
+   button.custom_minimum_size.y=62
+   caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+   caption.add_theme_color_override("font_color",UI.TEAL_INK)
+   caption.add_theme_font_size_override("font_size",19)
  button.accessibility_name=button.text if button!=groom_button else "Groom for 12 coins"
  if button==groom_button: button.tooltip_text=button.accessibility_name
 
@@ -484,16 +513,16 @@ func arrange_beach() -> void:
  if not is_instance_valid(beach_scroll) or not is_instance_valid(primary_actions):
   return
  if portrait_dock:
-  var budget=BeachStyle.action_budget(host.size)
-  var margins=dock_panel.get_theme_stylebox("panel").get_minimum_size().y
-  var content_height=beach_content.get_combined_minimum_size().y
-  var limit=maxf(136,budget-margins)
-  var fit=0.0
-  if content_height>limit:
-   for button in primary_actions.get_children()+choices.get_children():
-    var row_end=button.get_global_rect().end.y-beach_content.global_position.y
-    if row_end<=limit: fit=maxf(fit,row_end)
-  beach_scroll.custom_minimum_size.y=fit if fit>=100 else minf(content_height,limit)
+  # Reserve a fixed strip at the bottom. Fit the icons to the space left by
+  # health/lock messages, so the message is visible and paws stay on the floor.
+  var note_height=0.0
+  for note in [feedback,unavailable]:
+   if note.visible: note_height+=note.get_combined_minimum_size().y+beach_content.get_theme_constant("separation")
+  var tile_height=clampi(floori(BeachStyle.DOCK_CONTENT_HEIGHT-note_height),100,154)
+  for button in primary_actions.get_children():
+   if button.custom_minimum_size.y!=tile_height:
+    UI.size_dock_icon(button,tile_height)
+  beach_scroll.custom_minimum_size.y=tile_height+note_height
   return
  var width = BeachStyle.column_width(host.size,UI.safe_insets())
  if plans_mode:
@@ -554,6 +583,7 @@ func refresh() -> void:
  if is_instance_valid(shell_patch): shell_patch.visible=blocked.is_empty()
  unavailable.text = blocked + "." if not blocked.is_empty() else ""
  unavailable.visible = location in ["Park", "Beach", "Puppy Club"] and not blocked.is_empty()
+ if portrait_dock: unavailable.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  for button in primary_actions.get_children() + choices.get_children():
   if button.has_meta("mystery"):
    button.disabled = not IslandConnections.available(Game)
@@ -574,7 +604,7 @@ func refresh() -> void:
   buy_buttons[kind].disabled = full or Game.coins < Game.PRICES[kind]
  if is_instance_valid(health_button):
   UI.button_caption(health_button, "Free treatment" if PuppyHealth.unwell(Game) and Game.health.diagnosed and not Game.health.treated else "Free checkup")
-  if portrait_dock: health_button.get_meta("caption").text=health_button.text
+  if portrait_dock: health_button.get_meta("caption").text="Treatment" if health_button.text=="Free treatment" else "Checkup"
   var treatment=health_button.text=="Free treatment"
   health_button.get_meta("picture").texture=preload("res://assets/manga/ui/medicine.svg") if treatment else UI.place_icon("Vet Clinic")
   health_button.accessibility_name=health_button.text
@@ -710,10 +740,16 @@ func show_greeting() -> void:
   greeting.duration=6.0
  greeting.talk = func():
   var recent = IslandConnections.take_recent_greeting(Game,person[1])
+  # The speech marker replaces the automatic greeting in portrait. Keep
+  # special lines about previous visits available on the first tap.
+  if portrait_dock and recent.is_empty() and greeting.has_meta("arrival_line"):
+   recent=greeting.get_meta("arrival_line")
+   greeting.remove_meta("arrival_line")
   var story = IslandAdventure.chapter(Game,person[1])
   host.show_resident(person[0],person[1],"Island friend",story if recent.is_empty() else recent+"\n\n"+story)
  if location=="Lighthouse Room":
   greeting.talk=func(): host.show_resident(Art.REN,"Ren","Lighthouse keeper","See the lens behind the rail? My father used to look for that light on his way home. On clear nights, you can see it from the ferry.")
+ if has_local_request(): greeting.talk=offer_local_request
  if IslandSurprises.ready_at(Game,location): greeting.talk=complete_neighbor_request
  if location == "Beach" and visits == 0 and IslandWeather.current()=="Sunny":
   greeting.text = "A peaceful evening by the sea." if Daylight.current_period in ["Evening","Night","Late night"] else "A perfect day for the beach!"
@@ -745,6 +781,8 @@ func show_greeting() -> void:
    greeting.text=IslandConnections.FAVORITE_LINES[location].replace("%s",Game.puppy_name)
  if location=="Vet Clinic" and PuppyHealth.unwell(Game): greeting.text=PuppyHealth.clinic_hint(Game)
  if location=="Fairground": greeting.text=person[2]
+ if portrait_dock and greeting.text!=person[2] and greeting.text not in repeats:
+  greeting.set_meta("arrival_line",greeting.text)
  IslandConnections.arrive(Game,person[1])
  host.arrival_visits[location] = visits + 1
  if not Game.life.friends.has(person[1]):
@@ -760,6 +798,8 @@ func show_greeting() -> void:
   visit.toy=remembered_toy
   visit.recall=true
   host.habitat.world.add_child(visit)
+ if location=="Shop" and portrait_dock and not Game.items.get("TugRope",0):
+  add_shelf_toy()
  if location=="Shop" and Game.life.surprises.found_basket and not plans_mode:
   var basket=TextureButton.new()
   basket.name="ReturnedBasket"
@@ -773,10 +813,12 @@ func show_greeting() -> void:
    var width=clampf(greeting.size.x*.15,88,130)
    basket.size=Vector2.ONE*width
    if portrait:
+    # Rest on the floor at the right end of the cabinet, clear of June's
+    # speech and the seated dog's ears even when the room is cropped.
     var source=Art.background("Shop",true).get_size()
     var drawn=source*maxf(greeting.size.x/source.x,greeting.size.y/source.y)
-    var shelf=(greeting.size-drawn)*.5+drawn*Vector2(.655,.326)
-    basket.position=shelf-Vector2(width*.5,width*.92)
+    var base=greeting.size.y*.5+drawn.y*.085
+    basket.position=Vector2(greeting.size.x-width-16,base-width*.92)
    else:
     basket.position=greeting.size*Vector2(.53,.74)-basket.size*.5
   greeting.resized.connect(arrange_basket)
@@ -787,11 +829,30 @@ func show_greeting() -> void:
  talk_button.tooltip_text="Chat with "+person[1]+" about the island"
  if portrait_dock:
   stage_space.add_child(talk_button)
-  dock_tile(talk_button)
-  var caption: Label=talk_button.get_meta("caption")
-  caption.autowrap_mode=TextServer.AUTOWRAP_OFF
-  talk_button.custom_minimum_size=Vector2(maxf(216,caption.get_minimum_size().x+80),66)
+  var alert=IslandSurprises.ready_at(Game,location) or has_local_request() or (location=="Puppy Club" and not Game.life.welcome_day.celebrated)
+  talk_button.get_meta("picture").hide()
+  var caption=talk_button.get_meta("caption")
+  caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+  caption.text="!" if alert else "•••"
+  caption.add_theme_color_override("font_color",Color("d64c3c") if alert else UI.PRIMARY)
+  caption.add_theme_font_size_override("font_size",40 if alert else 28)
+  talk_button.accessibility_name=talk_button.text
+  talk_button.custom_minimum_size=Vector2(94,73)
   talk_button.size=talk_button.custom_minimum_size
+  UI.pill(talk_button,BeachStyle.PAPER)
+  var paper=talk_button.get_theme_stylebox("normal")
+  paper.set_border_width_all(2)
+  paper.border_color=UI.INK
+  var tail=Polygon2D.new()
+  tail.color=BeachStyle.PAPER
+  tail.polygon=PackedVector2Array([Vector2(7,38),Vector2(-12,58),Vector2(15,54)])
+  talk_button.add_child(tail)
+  var outline=Line2D.new()
+  outline.points=tail.polygon
+  outline.default_color=UI.INK
+  outline.width=2
+  tail.add_child(outline)
+  greeting.get_child(0).item_rect_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
   var speech=greeting.get_child(1)
   speech.item_rect_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
   speech.visibility_changed.connect(place_talk_button.bind(greeting),CONNECT_DEFERRED)
@@ -805,22 +866,143 @@ func place_talk_button(greeting: Control) -> void:
  if not is_instance_valid(actor): return
  var stage=stage_space.get_global_rect()
  var face=UI.speaker_face(actor,actor.get_global_rect())
- var bubble=greeting.get_child(1)
- var speech=bubble.get_global_rect()
- var dog=host.habitat.puppy.sprite
- var dog_bounds: Rect2=dog.get_global_transform()*dog.get_rect()
- var button_size=talk_button.size
- var closest=Vector2(clampf(face.get_center().x-button_size.x*.5,stage.position.x,maxf(stage.position.x,stage.end.x-button_size.x)),stage.end.y-button_size.y)
- var best_distance=INF
- for point in [Vector2(speech.position.x,speech.end.y+6),Vector2(face.end.x+8,face.get_center().y-button_size.y*.5),Vector2(speech.position.x,speech.position.y-button_size.y-6),closest]:
-  var origin=Vector2(clampf(point.x,stage.position.x,maxf(stage.position.x,stage.end.x-button_size.x)),point.y)
-  var candidate=Rect2(origin,button_size)
-  if not stage.encloses(candidate) or (bubble.visible and candidate.intersects(speech)) or candidate.intersects(face) or candidate.intersects(dog_bounds): continue
-  var distance=candidate.get_center().distance_squared_to(face.get_center())
-  if distance<best_distance:
-   best_distance=distance
-   closest=origin
- talk_button.global_position=closest
+ var x=clampf(face.end.x+22,stage.position.x,stage.end.x-talk_button.size.x)
+ var y=clampf(face.get_center().y-talk_button.size.y*.6,stage.position.y,stage.end.y-talk_button.size.y)
+ talk_button.global_position=Vector2(x,y)
+
+func offer_local_request() -> void:
+ if host.has_open_overlay(): return
+ if not has_local_request():
+  host.show_page(location)
+  return
+ var spec=IslandSurprises.REQUESTS[Game.life.surprises.kind]
+ host.show_resident(null,spec.person,"Neighbor","Can you help me find "+spec.object+"?")
+ var panel=host.resident_overlay.get_node("ConversationText")
+ var row=UI.column(10)
+ panel.content.add_child(row)
+ var join=UI.button("I’ll help!",func():
+  var answer=IslandSurprises.respond(Game,true,location)
+  host.release_resident.call()
+  if answer.ok: host.request_page(answer.page)
+  else: host.show_feedback(answer.text)
+ ,UI.PRIMARY)
+ var later=UI.button("Maybe later",func():
+  Game.life.surprises.deferred_day=IslandLife.today()
+  Game.save_game()
+  host.release_resident.call()
+  host.show_page(location)
+ ,BeachStyle.PAPER)
+ for button in [join,later]:
+  UI.pill(button,UI.PRIMARY if button==join else Color("f2e5d1"))
+  button.custom_minimum_size=Vector2(0,72)
+  button.add_theme_font_size_override("font_size",26)
+  row.add_child(button)
+
+func has_local_request() -> bool:
+ var state=Game.life.surprises
+ return state.get("deferred_day","")!=IslandLife.today() and not state.accepted and state.kind in IslandSurprises.REQUESTS and IslandSurprises.REQUESTS[state.kind].place==location and not IslandSurprises.info(Game).is_empty()
+
+func add_shelf_toy() -> void:
+ var toy=TextureButton.new()
+ toy.name="ShelfToy"
+ toy.accessibility_name="Tug rope, see price"
+ toy.ignore_texture_size=true
+ toy.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+ toy.texture_normal=Goods.picture("TugRope")
+ stage_space.add_child(toy)
+ var arrange=func():
+  toy.size=Vector2.ONE*clampf(host.size.x*.17,80,124)
+  toy.pivot_offset=toy.size*.5
+  toy.rotation=.69
+  toy.position=host.size*Vector2(.79,.311)-stage_space.global_position-toy.size*.5
+ stage_space.item_rect_changed.connect(arrange)
+ arrange.call()
+ var offer=UI.card()
+ offer.name="ShelfOffer"
+ offer.hide()
+ add_child(offer)
+ var row=HBoxContainer.new()
+ row.add_theme_constant_override("separation",12)
+ offer.add_child(row)
+ if host.size.x>=540:
+  var icon=TextureRect.new()
+  icon.texture=toy.texture_normal
+  icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+  icon.custom_minimum_size=Vector2(100,96)
+  row.add_child(icon)
+ var label=UI.control_caption("Tug rope\n%d coins" % Game.PRICES.TugRope,27,BeachStyle.PAPER)
+ label.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ row.add_child(label)
+ var cancel=func():
+  offer.hide()
+  dock_panel.show()
+  toy.disabled=false
+ var buy=UI.button("Buy",func():
+  if not offer.visible or host.has_open_overlay(): return
+  cancel.call()
+  var message=Game.buy_item("TugRope")
+  if Game.items.get("TugRope",0)>0: toy.hide()
+  host.show_feedback(message)
+ ,UI.PRIMARY)
+ UI.pill(buy,UI.PRIMARY)
+ buy.name="BuyToy"
+ buy.custom_minimum_size=Vector2(128,80)
+ row.add_child(buy)
+ var close=UI.button("×",cancel,BeachStyle.PAPER)
+ close.size_flags_horizontal=Control.SIZE_SHRINK_END
+ close.accessibility_name="Cancel purchase"
+ close.custom_minimum_size=Vector2(72,72)
+ UI.toolbar_action(close)
+ row.add_child(close)
+ toy.pressed.connect(func():
+  if host.has_open_overlay(): return
+  dock_panel.hide()
+  offer.show()
+  toy.disabled=true
+ )
+
+func add_today_menu() -> void:
+ # Keep errands separate from the permanent four actions. Reuse their original
+ # callbacks and availability checks when the player opens the list.
+ var more=UI.button("Today ›",func(): pass)
+ more.name="LocalPlans"
+ UI.toolbar_action(more)
+ more.custom_minimum_size=Vector2(114,64)
+ more.add_theme_font_size_override("font_size",22)
+ host.header.add_child(more)
+ host.header.move_child(more,host.menu_button.get_index())
+ visibility_changed.connect(func():
+  if is_instance_valid(more): more.visible=is_visible_in_tree()
+ )
+ tree_exiting.connect(func():
+  if is_instance_valid(more):
+   more.hide()
+   more.name="LeavingPlans"
+   more.queue_free()
+ )
+ var panel=UI.card()
+ panel.name="LocalOptions"
+ stage_space.add_child(panel)
+ panel.hide()
+ panel.z_index=4
+ choices.reparent(panel)
+ choices.columns=1
+ for action in choices.get_children():
+  action.custom_minimum_size=Vector2(238,82)
+  action.get_meta("caption").add_theme_font_size_override("font_size",22)
+  action.pressed.connect(panel.hide)
+ more.pressed.connect(func():
+  if host.has_open_overlay(): return
+  panel.visible=not panel.visible
+  more.text="Close" if panel.visible else "Today ›"
+  if panel.visible:
+   panel.reset_size()
+   panel.position=Vector2(stage_space.size.x-panel.size.x,10)
+ )
+ panel.visibility_changed.connect(func():
+  if not panel.visible and is_instance_valid(more): more.text="Today ›"
+ )
 
 func beach_picture(index: int) -> Texture2D:
  return BeachStyle.activity_picture(index)

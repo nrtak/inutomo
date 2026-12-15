@@ -11,6 +11,9 @@ var notice_overlay: Control
 var notice_tween: Tween
 var reported_save_error = ""
 var hud: Control
+var dismiss_task: Button
+var dismissed_task=""
+var meter_tweens={}
 var daily_button: Button
 var daily_heading: Label
 var camera_button: Button
@@ -125,16 +128,16 @@ func _ready() -> void:
 	var identity_col = UI.column(4)
 	identity.add_child(identity_col)
 	identity_col.add_child(identity_line)
-	name_label = UI.label(Game.puppy_name, 32)
+	name_label = UI.control_caption(Game.puppy_name, 36,BeachStyle.PAPER)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	identity_line.add_child(name_label)
-	age_label = UI.label("", 24)
+	age_label = UI.control_caption("", 24,BeachStyle.PAPER)
 	age_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	age_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	identity_line.add_child(age_label)
-	days_label = UI.label("", 23, UI.TEAL)
+	days_label = UI.control_caption("", 24,BeachStyle.PAPER)
 	days_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	identity_line.add_child(days_label)
 	health_badge = UI.button("Visit Vet", request_page.bind("Vet Clinic"), Color("f9d8e2"))
@@ -178,6 +181,13 @@ func _ready() -> void:
 	island_button.get_child(island_button.get_child_count()-1).add_theme_font_size_override("font_size",24)
 	island_button.get_child(island_button.get_child_count()-1).offset_left = -30
 	island_button.get_child(island_button.get_child_count()-1).offset_right = -4
+	if size.y>size.x:
+		UI.pill(island_button,UI.PRIMARY)
+		island_button.get_meta("picture").texture=UI.island_icon("Island")
+		island_button.get_meta("picture").material=null
+		island_button.get_meta("caption").text="Island"
+		island_button.get_meta("caption").add_theme_font_size_override("font_size",27)
+		island_button.get_child(2).offset_left=-55
 	travel.add_child(island_button)
 	daily_button = UI.location_button("To-do Today", preload("res://assets/manga/ui/sunset.svg"), request_page.bind("Life:Daily"), Color("fff0bd"))
 	daily_button.custom_minimum_size = Vector2(210, 72)
@@ -191,6 +201,23 @@ func _ready() -> void:
 	daily_heading.position=Vector2(78,5)
 	daily_heading.autowrap_mode=TextServer.AUTOWRAP_OFF
 	daily_button.add_child(daily_heading)
+	dismiss_task=UI.button("×",func():
+		dismissed_task=daily_button.text+IslandLife.today()
+		daily_button.hide()
+	)
+	UI.toolbar_action(dismiss_task)
+	dismiss_task.accessibility_name="Dismiss today's reminder"
+	dismiss_task.custom_minimum_size=Vector2(62,64)
+	dismiss_task.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	dismiss_task.offset_left=-62
+	daily_button.add_child(dismiss_task)
+	if size.y>size.x:
+		daily_heading.hide()
+		daily_button.get_child(2).hide()
+		UI.pill(daily_button,BeachStyle.PAPER)
+		var task_caption=daily_button.get_meta("caption")
+		task_caption.offset_right=-59
+		task_caption.offset_top=0
 	travel.add_child(daily_button)
 	camera_button = UI.button("Take photo", open_photo_mode, Color("f9d8e2"))
 	camera_button.icon = preload("res://assets/manga/ui/camera.svg")
@@ -199,7 +226,7 @@ func _ready() -> void:
 	camera_button.add_theme_font_size_override("font_size", 22)
 	camera_button.custom_minimum_size = Vector2(210, 60)
 	camera_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	page_label = UI.label("", 26, UI.TEAL)
+	page_label = UI.control_caption("", 26,BeachStyle.PAPER)
 	page_label.visible = false
 	page_label.visibility_changed.connect(arrange_header_space)
 	page_label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -295,6 +322,7 @@ func _ready() -> void:
 	menu_button.get_meta("picture").offset_bottom = -9
 	menu_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	menu_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	UI.pill(menu_button,UI.PRIMARY)
 	header.add_child(menu_button)
 	body = UI.column(8)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -351,6 +379,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(116, 100)
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		actions.add_child(b)
+		if size.y>size.x: UI.dock_icon(b,kind,136)
 		action_buttons[kind] = b
 		if kind == "Rest":
 			rest_button = b
@@ -399,12 +428,20 @@ func arrange_screen() -> void:
 	identity_line.add_theme_constant_override("separation", 18 if portrait else 4)
 	age_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if portrait else TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_paper.visible = portrait and identity_card.visible
+	var surface=status_paper.get_theme_stylebox("panel")
+	surface.set_border_width_all(0)
+	var joined=portrait and page in LOCATION_PAGES and not identity_card.visible
+	surface.set_corner_radius_all(38)
 	for card in [identity_card,needs_card]:
 		var paper = card.get_theme_stylebox("panel") as StyleBoxFlat
-		var shared_paper = status_paper.visible and not (home_care_row and card == needs_card)
+		var shared_paper = status_paper.visible and not (card==needs_card and home_care_row)
 		paper.draw_center = not shared_paper
-		paper.set_border_width_all(0 if shared_paper else 2)
+		paper.set_border_width_all(0 if shared_paper or home_care_row else 2)
 		paper.content_margin_top = 0 if shared_paper and card==needs_card else 14
+		if card==needs_card:
+			paper.content_margin_top=144 if home_care_row else paper.content_margin_top
+			paper.content_margin_bottom=24 if home_care_row else 14
+			paper.set_corner_radius_all(40 if home_care_row else 24)
 	var inline_needs = home_care_row or (portrait and available.x>=560)
 	needs_card.get_child(0).columns = 4 if inline_needs else 2
 	for key in meters:
@@ -412,12 +449,20 @@ func arrange_screen() -> void:
 		var line = meter_labels[key].get_parent()
 		var caption = col.get_node("Caption") if col.has_node("Caption") else line.get_node("Caption")
 		var tip: Button = col.get_meta("tip_button")
-		var tip_parent = col if home_care_row else line
+		var tip_parent = meters[key] if home_care_row else line
+		line.visible=not home_care_row
+		meters[key].custom_minimum_size.y=16 if home_care_row else 10
 		if tip.get_parent()!=tip_parent:
 			tip.reparent(tip_parent)
 			tip_parent.move_child(tip,0)
 		tip.icon = null if home_care_row else UI.care_icon(key)
-		tip.text = Game.need_label(key) if home_care_row else ""
+		tip.text=""
+		if home_care_row:
+			tip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			tip.offset_top=-12
+			tip.offset_bottom=16
+		else:
+			tip.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		tip.accessibility_name = Game.need_label(key)+" details"
 		tip.add_theme_font_size_override("font_size",24)
 		caption.visible = not home_care_row
@@ -433,6 +478,7 @@ func arrange_screen() -> void:
 	if portrait:
 		header.add_theme_constant_override("separation",10)
 		page_label.clip_text = true
+		page_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER if joined else HORIZONTAL_ALIGNMENT_LEFT
 		page_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		identity_card.position = Vector2(0,0 if page=="Home" and not back_button.visible else 84)
 		var width = available.x-(menu_button.get_combined_minimum_size().x+8 if page=="Home" else 0)
@@ -448,18 +494,26 @@ func arrange_screen() -> void:
 		travel.position = Vector2(0,available.y-238)
 		if home_care_row:
 			status_paper.size = Vector2(available.x,maxf(72,identity_card.size.y))
-			travel.position.y = status_paper.position.y + status_paper.size.y + 10
-			needs_card.position.y = travel.position.y + 88
+			travel.position.y = status_paper.position.y + status_paper.size.y + 16
+			needs_card.position.y = available.y-needs_card.size.y
+		dismiss_task.visible=home_care_row
 		travel.size = Vector2(available.x,80)
 		for button in travel.get_children():
-			button.custom_minimum_size.x = (available.x-10)/2
+			button.custom_minimum_size.x = available.x*.40 if button==island_button else available.x*.60-10
 			button.custom_minimum_size.y = 80
 		actions.vertical = false
 		actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_dock.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 		action_dock.offset_top = needs_card.get_rect().end.y+5
 		action_dock.offset_bottom = action_dock.offset_top+112
-		for button in action_buttons.values(): button.custom_minimum_size.x = (available.x-36)/4
+		if home_care_row:
+			action_dock.offset_top = needs_card.position.y+3
+			action_dock.offset_bottom = action_dock.offset_top+136
+		elif joined:
+			status_paper.visible=true
+			status_paper.position=Vector2.ZERO
+			status_paper.size=Vector2(available.x,78)
+		for button in action_buttons.values(): button.custom_minimum_size = Vector2((available.x-66)/4,136 if home_care_row else 100)
 		camera_button.visible = false
 		page_label.add_theme_font_size_override("font_size",32)
 		page_label.custom_minimum_size.x = 0
@@ -482,7 +536,7 @@ func arrange_screen() -> void:
 		action_dock.offset_left = -116
 		action_dock.offset_top = -190
 		action_dock.offset_bottom = 262
-		for button in action_buttons.values(): button.custom_minimum_size.x = 116
+		for button in action_buttons.values(): button.custom_minimum_size = Vector2(116,100)
 		camera_button.visible = false
 	ScreenLayout.fit_content(body,available.x)
 	for child in get_children():
@@ -534,15 +588,28 @@ func _process(delta: float) -> void:
 		button.disabled = remaining > 0 or not blocked.is_empty()
 		var caption: Label = button.get_meta("caption")
 		# Changing font overrides invalidates the layout. Only do that on a state change.
-		var compact = remaining > 0 or not blocked.is_empty()
-		var font_size = 17 if compact else 22
+		var compact = not blocked.is_empty()
+		var font_size = 17 if compact else (26 if size.y>size.x and size.x>=580 else 22)
 		if caption.get_theme_font_size("font_size") != font_size:
 			caption.add_theme_font_size_override("font_size",font_size)
-		caption.offset_top = -50 if compact else -36
-		button.get_meta("picture").offset_bottom = -54 if compact else -36
+		caption.offset_top = -58 if compact else (-46 if size.y>size.x else -36)
+		var picture=button.get_meta("picture")
+		if picture.anchor_bottom==0:
+			picture.offset_bottom=minf(button.size.y-38,73 if compact else 89)
+			picture.offset_top=8
+			var low=Game.needs[{"Feed":"Hunger","Play":"Happiness","Care":"Cleanliness","Rest":"Energy"}[kind]]<35
+			var pulse=0.045*sin(Time.get_ticks_msec()*.004) if low and not Game.reduce_motion and not button.disabled else 0.0
+			picture.pivot_offset=picture.size*.5
+			picture.scale=Vector2.ONE*(1.0+pulse)
+			if button.get_meta("low_need",false)!=low:
+				button.set_meta("low_need",low)
+				button.get_theme_stylebox("normal").bg_color=Color("ffe4ad") if low else Color.TRANSPARENT
+		else:
+			picture.offset_bottom = -54 if compact else -36
 		button.tooltip_text = blocked if not blocked.is_empty() else ("Getting ready. Try again shortly." if remaining > 0 else kind)
 		if kind != "Rest":
-			UI.button_caption(button, kind + ("\nWait" if remaining > 0 else ("\n" + {"Visit Vet first":"Visit Vet", "Wake at Home first":"Wake first", "Needs a nap":"Needs rest"}.get(blocked,blocked) if not blocked.is_empty() else "")))
+			var reason={"Visit Vet first":"Visit Vet", "Wake at Home first":"Wake first", "Needs a nap":"Needs rest"}.get(blocked,blocked)
+			UI.button_caption(button,kind if blocked.is_empty() else kind+"\n"+reason)
 			UI.button_wait(button, remaining, 6.0)
 	if is_instance_valid(home_suggestion_card):
 		var hint = home_hint()
@@ -682,10 +749,16 @@ func _update_needs() -> void:
 	if daily_button.text!=task_name or daily_heading.text!=heading:
 		daily_heading.text=heading
 		UI.button_caption(daily_button,task_name)
-		daily_button.get_meta("caption").text=task_name if gift_ready else task.get("short_title",task_name)
-		daily_button.get_meta("picture").texture=preload("res://assets/manga/ui/coin.svg") if gift_ready else load("res://assets/manga/ui/"+task.get("icon","sunset")+".svg")
+		var prompt=task_name if gift_ready else task.get("short_title",task_name)
+		var art=preload("res://assets/manga/ui/coin.svg") if gift_ready else load("res://assets/manga/ui/"+task.get("icon","sunset")+".svg")
+		if not gift_ready and task.get("focus","")=="Feed" and size.y>size.x:
+			prompt="Feed "+Game.puppy_name
+			art=UI.island_icon("Feed")
+		daily_button.get_meta("caption").text=prompt
+		daily_button.get_meta("picture").texture=art
 		daily_button.tooltip_text = heading+" · "+task_name
 		daily_button.accessibility_name = daily_button.tooltip_text
+	daily_button.visible=page=="Home" and dismissed_task!=task_name+IslandLife.today()
 	var gained = Game.coins - last_coins
 	last_coins = Game.coins
 	if gained > 0 and is_inside_tree():
@@ -693,7 +766,7 @@ func _update_needs() -> void:
 	for key in meters:
 		if key=="Hunger" and page=="Home" and is_instance_valid(habitat):
 			continue
-		meters[key].value = Game.needs[key]
+		set_meter(key,Game.needs[key])
 		meter_labels[key].text = str(int(Game.needs[key]))
 		meter_labels[key].tooltip_text = "%s: %d" % [Game.need_label(key), int(Game.needs[key])]
 	name_label.text = Game.puppy_name
@@ -707,20 +780,39 @@ func _update_needs() -> void:
 		travel.position.y = 196 if health_badge.visible else 156
 	update_home_care_feedback()
 
+func set_meter(key: String, value: float) -> void:
+	var bar=meters[key]
+	var previous=bar.get_meta("target",-1.0)
+	if is_equal_approx(previous,value): return
+	bar.set_meta("target",value)
+	if meter_tweens.has(key): meter_tweens[key].kill()
+	if previous<0 or absf(value-bar.value)<1 or Game.reduce_motion or page!="Home":
+		bar.value=value
+		return
+	meter_tweens[key]=bar.create_tween()
+	meter_tweens[key].tween_property(bar,"value",value,.35).set_trans(Tween.TRANS_SINE)
+
 func update_home_care_feedback() -> void:
+	if is_instance_valid(meter_tip):
+		var stat=meter_tip.get_meta("stat")
+		var score=int(Game.needs[stat])
+		if stat=="Hunger" and is_instance_valid(habitat) and habitat.puppy.waiting_for_bite():
+			score=int(meter_labels.Hunger.text)
+		meter_tip.get_meta("score_label").text="%s  %d/100" % [Game.need_label(stat),score]
 	var resting_caption = "Wake" if Game.resting else "Rest"
 	if page=="Home" and is_instance_valid(habitat) and is_instance_valid(habitat.puppy):
 		var dog = habitat.puppy
 		if Game.resting and dog.settling_for_rest:
 			resting_caption = "Settling…"
 		if not dog.waiting_for_bite() and meter_labels.Hunger.text!=str(int(Game.needs.Hunger)):
-			meters.Hunger.value = Game.needs.Hunger
+			set_meter("Hunger",Game.needs.Hunger)
 			meter_labels.Hunger.text = str(int(Game.needs.Hunger))
 			meter_labels.Hunger.tooltip_text = "Fullness: %d" % int(Game.needs.Hunger)
 	if rest_button.get_meta("caption").text != resting_caption:
 		UI.button_caption(rest_button,resting_caption)
 
 func clear_body() -> void:
+	clear_meter_tip()
 	habitat = null
 	for parent in [body, world_host]:
 		for child in parent.get_children():
@@ -734,6 +826,7 @@ func update_navigation() -> void:
 			BeachStyle.style_button(button,BeachStyle.PAPER)
 		else:
 			BeachStyle.restore_button(button)
+	if size.y>size.x and page in LOCATION_PAGES: UI.toolbar_action(back_button)
 	camera_button.icon = preload("res://assets/manga/ui/beach_camera.svg")
 	var header = menu_button.get_parent()
 	# Keep map controls together on the left, clear of the distant tower.
@@ -761,7 +854,7 @@ func update_navigation() -> void:
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
 	page_label.text = {"Life:Photos":"Photo Album", "Life:Home":"Home Décor", "Life:Finds":"Keepsakes", "Life:Dog":"My Dog", "Life:Training":"Training", "Life:Wardrobe":"Wardrobe", "Life:Friends":"Friends", "Lighthouse Room":"Lighthouse Visit", "Life:Stories":"Island Stories", "Life:Dog Friends":"Dog Friends", "Life:Beach Activities":"Beach games", "Life:Daily":"To-do Today", "Life:Health Record": "Health History", "Life:Lantern":"Harbor light", "Life:Deliveries": "Harbor Parcels", "Life:Playdate": "Puppy Playdate", "Island": "Island Map", "Shop": "June’s Shop", "Vet Supplies": "Vet Supplies", "Bag": "Your Bag", "Journal": "Puppy Journal", "My Dogs": "My Dog"}.get(page, "Puppy Playdate" if page == "Life:Playdate" else ("Island Life" if page.begins_with("Life") else page))
-	daily_button.visible = page == "Home"
+	daily_button.visible = page=="Home" and dismissed_task!=daily_button.text+IslandLife.today()
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
 		back_button.text = "‹ Back"
@@ -824,7 +917,13 @@ func greet_at_home() -> void:
 	if not is_instance_valid(habitat): return
 	Game.home_greeted = true
 	return_memory_pending = Game.welcome_away_seconds>=1800 or Game.fetches>0
-	habitat.puppy.welcome_player(Game.welcome_away_seconds)
+	var dog=habitat.puppy
+	dog.welcome_player(Game.welcome_away_seconds)
+	if dog.welcome_ball and dog.welcome_duration>0:
+		var show_ball_note=func():
+			if page=="Home" and is_instance_valid(dog) and dog.welcome_duration>0 and dog.expression_time>0 and not has_open_overlay() and not is_instance_valid(notice_overlay):
+				show_feedback(Game.puppy_name+" brought the ball!")
+		get_tree().create_timer(.2+dog.welcome_hops*.6).timeout.connect(show_ball_note,CONNECT_ONE_SHOT)
 	Game.welcome_away_seconds = 0.0
 
 func open_item_browser() -> Control:
@@ -846,6 +945,7 @@ func has_open_overlay() -> bool:
 	return false
 
 func show_page(dest: String, defer_picnic: bool = false) -> void:
+	if is_instance_valid(navigation_overlay): close_navigation()
 	if dest.begins_with("Festival:") and dest.get_slice(":",1) not in IslandFestivals.EVENTS:
 		dest = "Life:Events"
 	if dest=="Tug" and (not Game.can_explore() or Game.cooldowns.get("Play",0)>0):
@@ -994,6 +1094,12 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 			body.add_child(trail)
 		"Home":
 			set_scenery("Home")
+			# Start on the saved values. Only changes during this visit should animate.
+			for key in meters:
+				if meter_tweens.has(key): meter_tweens[key].kill()
+				meters[key].value=Game.needs[key]
+				meters[key].set_meta("target",Game.needs[key])
+				meter_labels[key].text=str(int(Game.needs[key]))
 			var open_space = Control.new()
 			open_space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			open_space.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1174,6 +1280,7 @@ func page_panel(compact: bool=false) -> VBoxContainer:
 func journal_page() -> void:
 	var col = page_panel()
 	col.add_child(UI.label(Game.puppy_name + "'s Growth Journey", 30))
+	col.add_child(UI.button("Photos",show_page.bind("Life:Photos"),Color("c2ecf4")))
 	col.add_child(UI.button("Island stories",show_page.bind("Life:Stories"),Color("f9d8e2")))
 	var scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1300,6 +1407,7 @@ func dogs_page() -> void:
 	col.add_child(UI.label(Game.puppy_name, 30))
 	col.add_child(dog_portrait(clampf(size.y*.23,150,320)))
 	col.add_child(UI.label(Game.breed+" · "+Game.growth_stage(),24,UI.TEAL))
+	col.add_child(UI.button("To-do Today",show_page.bind("Life:Daily"),Color("fff0bd")))
 	col.add_child(UI.button("Growth Journal",show_page.bind("Journal"),Color("c8eddd")))
 	col.add_child(UI.button("Personality, Wardrobe and Photos",show_page.bind("Life"),Color("f9d8e2")))
 
@@ -1603,113 +1711,152 @@ func close_leave_prompt() -> void:
 	leave_overlay = null
 
 func open_navigation() -> void:
+	clear_meter_tip()
 	if has_open_overlay():
 		return
 	pause_outing_for_dialog()
 	navigation_overlay = Control.new()
 	navigation_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(navigation_overlay)
-	var shade = ColorRect.new()
-	shade.color = Color(0.1, 0.18, 0.22, 0.18)
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	navigation_overlay.add_child(shade)
-	var center = CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	navigation_overlay.add_child(center)
 	navigation_overlay.set_meta("screen_layout_manual",true)
-	var panel = UI.card()
+	var outside=Button.new()
+	for state in ["normal","hover","pressed","focus"]:
+		outside.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	outside.flat=true
+	outside.mouse_default_cursor_shape=Control.CURSOR_ARROW
+	outside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outside.pressed.connect(close_navigation)
+	navigation_overlay.add_child(outside)
+	var center=CenterContainer.new()
+	center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	navigation_overlay.add_child(center)
+	var panel=UI.card()
+	var sheet=UI.style(BeachStyle.PAPER,40)
+	sheet.set_border_width_all(0)
+	sheet.content_margin_top=22
+	sheet.content_margin_bottom=22
+	panel.add_theme_stylebox_override("panel",sheet)
 	center.add_child(panel)
-	var content = UI.column(10)
+	var content=UI.column(12)
 	panel.add_child(content)
-	var heading=HBoxContainer.new()
-	content.add_child(heading)
-	var title=UI.label("Menu",34,UI.TEAL)
+	var header_row=HBoxContainer.new()
+	content.add_child(header_row)
+	var title=UI.control_caption("Menu",36,BeachStyle.PAPER)
 	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	heading.add_child(title)
-	var close_button=UI.button("Close",close_navigation,Color("fff6e5"))
-	close_button.custom_minimum_size=Vector2(120,64)
-	close_button.size_flags_horizontal=Control.SIZE_SHRINK_END
-	heading.add_child(close_button)
+	header_row.add_child(title)
+	var camera=UI.button("Take photo",func():
+		close_navigation()
+		open_photo_mode()
+	)
+	camera.visible=page in ["Home"]+LOCATION_PAGES or page.begins_with("Moment:")
+	camera.icon=preload("res://assets/manga/ui/camera.svg")
+	camera.expand_icon=true
+	camera.add_theme_constant_override("icon_max_width",36)
+	camera.custom_minimum_size=Vector2(172,60)
+	camera.add_theme_font_size_override("font_size",20)
+	UI.toolbar_action(camera)
+	header_row.add_child(camera)
+	var close=UI.button("×",close_navigation,UI.PRIMARY)
+	UI.pill(close,UI.PRIMARY)
+	close.accessibility_name="Close menu"
+	close.custom_minimum_size=Vector2(64,64)
+	close.size_flags_horizontal=Control.SIZE_SHRINK_END
+	header_row.add_child(close)
 	var scroller=ScrollContainer.new()
 	scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroller.follow_focus=true
 	content.add_child(scroller)
 	var grid=GridContainer.new()
 	grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",10)
-	grid.add_theme_constant_override("v_separation",8)
+	grid.add_theme_constant_override("v_separation",10)
 	scroller.add_child(grid)
-	var entries=[
-		["Bag","Bag",preload("res://assets/manga/ui/menu_bag.svg"),Color("c8eddd")],
-		["Journal","Journal",preload("res://assets/manga/ui/menu_journal.svg"),Color("f9d8e2")],
-		["My Dogs","My Dog",preload("res://assets/manga/ui/club.svg"),Color("fff0bd")],
-		["Life","Island life",preload("res://assets/manga/ui/island.svg"),Color("c2ecf4")],
-		["Life:Events","Events",preload("res://assets/manga/ui/sunset.svg"),Color("ffdfb5")]
-	]
-	if page in ["Home"]+LOCATION_PAGES or page.begins_with("Moment:"):
-		entries.append(["Photo","Take photo",preload("res://assets/manga/ui/camera.svg"),Color("f9d8e2")])
-	for entry in entries:
-		var destination: String=entry[0]
-		var row=UI.button(entry[1],func():
-			close_navigation()
-			if destination=="Photo": open_photo_mode()
-			else:
-				request_page(destination)
-				if page=="Life:Events": event_origin="Home"
-		,entry[3])
-		row.icon=entry[2]
-		row.expand_icon=true
-		row.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		row.add_theme_constant_override("icon_max_width",54)
-		row.add_theme_constant_override("h_separation",12)
-		row.add_theme_font_size_override("font_size",27)
-		grid.add_child(row)
-	var footer=BoxContainer.new()
-	footer.add_theme_constant_override("separation",12)
-	content.add_child(footer)
-	var motion=UI.motion_toggle()
-	motion.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	footer.add_child(motion)
+	var preferences=UI.column(10)
+	preferences.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	preferences.hide()
+	scroller.add_child(preferences)
+	UI.add_preferences(preferences)
 	var title_button=UI.button("Title screen",func():
 		close_navigation()
 		request_page("Menu")
-	,Color("fff6e5"))
-	title_button.custom_minimum_size=Vector2(150,64)
-	title_button.size_flags_horizontal=Control.SIZE_SHRINK_END
-	title_button.add_theme_font_size_override("font_size",22)
-	footer.add_child(title_button)
+	,Color("fff0da"))
+	title_button.custom_minimum_size.y=66
+	preferences.add_child(title_button)
 	var arrange=func():
+		if not is_instance_valid(center) or not center.is_inside_tree() or not center.is_visible_in_tree(): return
 		var safe=UI.safe_insets(20)
-		center.offset_left=safe.left
-		center.offset_right=-safe.right
-		center.offset_top=safe.top
-		center.anchor_bottom=0 if size.y>size.x else 1
-		center.offset_bottom=safe.top if size.y>size.x else -safe.bottom
 		var portrait=size.y>size.x
-		var utility_height=84 if portrait else 64
-		close_button.custom_minimum_size.y=utility_height
-		title_button.custom_minimum_size.y=utility_height
-		var width=minf(610 if portrait else 750,size.x-safe.left-safe.right)
-		panel.custom_minimum_size.x=width
-		footer.vertical=width<440
-		grid.columns=(3 if width>=480 else 2) if portrait else 3
-		for row in grid.get_children():
-			row.clip_text=true
-			row.custom_minimum_size=Vector2(0,118 if portrait else 90)
-			row.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
-			row.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP if portrait else VERTICAL_ALIGNMENT_CENTER
-			row.alignment=HORIZONTAL_ALIGNMENT_CENTER if portrait else HORIZONTAL_ALIGNMENT_LEFT
-			row.add_theme_font_size_override("font_size",22 if portrait else 27)
-		var outside_rows=panel.get_theme_stylebox("panel").get_minimum_size().y+heading.get_combined_minimum_size().y+footer.get_combined_minimum_size().y+2*content.get_theme_constant("separation")
+		var width=minf(760,size.x-safe.left-safe.right)
+		var available=size.y-safe.top-safe.bottom
+		title.visible=width>=460 or not camera.visible
+		title.autowrap_mode=TextServer.AUTOWRAP_OFF
+		title.add_theme_font_size_override("font_size",36 if width>=460 else 26)
+		var tile_height=166 if portrait and width>=580 else 122
+		grid.columns=3 if width>=480 else 2
+		for tile in grid.get_children():
+			tile.custom_minimum_size.y=tile_height
+			tile.add_theme_font_size_override("font_size",24 if width>=580 else 20)
+			tile.add_theme_constant_override("icon_max_width",tile_height-54)
 		var rows=ceili(float(grid.get_child_count())/grid.columns)
-		var rows_height=rows*grid.get_child(0).custom_minimum_size.y+(rows-1)*grid.get_theme_constant("v_separation")
-		scroller.custom_minimum_size.y=minf(rows_height,maxf(grid.get_child(0).custom_minimum_size.y,size.y-safe.top-safe.bottom-outside_rows))
+		scroller.custom_minimum_size.y=minf(available-130,preferences.get_combined_minimum_size().y if preferences.visible else rows*(tile_height+10))
+		panel.custom_minimum_size.x=width
+		center.size=Vector2(width,0)
+		center.reset_size()
+		center.position=Vector2((size.x-width)*.5,size.y-safe.bottom-center.size.y if portrait else safe.top+(available-center.size.y)*.5)
+		# Extend the paper, keeping all touch targets within the device insets.
+		var phone=portrait and size.x<=860
+		sheet.expand_margin_left=center.position.x if phone else 0
+		sheet.expand_margin_right=center.position.x if phone else 0
+		sheet.expand_margin_bottom=safe.bottom+44 if phone else 0
+		# Frame the whole Home illustration together, without moving the puppy
+		# relative to its bowl or changing the simulation's coordinates.
+		if page=="Home":
+			travel.visible=not phone
+			var lift=clampf(size.y*.82-center.position.y,0,size.y*.36) if phone else 0.0
+			world_host.position.y=-lift
+	var settings=func(active: bool):
+		title.text="Settings" if active else "Menu"
+		grid.visible=not active
+		preferences.visible=active
+		camera.visible=not active and (page in ["Home"]+LOCATION_PAGES or page.begins_with("Moment:"))
+		scroller.scroll_vertical=0
+		arrange.call_deferred()
+	var back=UI.button("‹ Menu",settings.bind(false))
+	back.custom_minimum_size.y=62
+	preferences.add_child(back)
+	for entry in [["My Puppy","My Dogs"],["Island Map","Island"],["Bag","Bag"],["Memories","Journal"],["Events","Life:Events"],["Settings","Settings"]]:
+		var dest=entry[1]
+		var tile=UI.button(entry[0],func():
+			if dest=="Settings":
+				settings.call(true)
+				return
+			close_navigation()
+			if dest==page: return
+			var leaving_festival=page.begins_with("Festival:")
+			request_page(dest)
+			# Preserve the host restored by show_page when returning from a festival.
+			if dest=="Life:Events" and page==dest and not leaving_festival: event_origin="Home"
+		)
+		tile.icon=UI.island_icon(entry[0])
+		tile.expand_icon=true
+		tile.clip_text=true
+		tile.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
+		tile.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		tile.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		UI.toolbar_action(tile)
+		grid.add_child(tile)
+		if entry[0]=="Events" and Game.life.festivals[IslandFestivals.featured()].claimed<IslandLife.today(): UI.event_dot(tile)
 	navigation_overlay.resized.connect(arrange)
 	arrange.call()
+	arrange.call_deferred()
 
 func close_navigation() -> void:
+	if is_instance_valid(navigation_overlay) and navigation_overlay.find_children("*","HSlider",true,false).any(func(slider):return slider.is_visible_in_tree()):
+		Game.save_game()
 	resume_outing_after_dialog()
 	if is_instance_valid(navigation_overlay):
+		world_host.position.y=0
+		travel.visible=page=="Home"
 		navigation_overlay.hide()
 		navigation_overlay.queue_free()
 	navigation_overlay = null
@@ -1875,8 +2022,43 @@ func capture_photo() -> void:
 	photo_busy = false
 	show_feedback("Photo saved to your island album." if result == OK else "Photo could not be saved. Please try again.")
 
+var meter_tip: PanelContainer
+
+func clear_meter_tip() -> void:
+	if is_instance_valid(meter_tip):
+		meter_tip.hide()
+		meter_tip.queue_free()
+		meter_tip=null
+
 func show_need_tip(key: String) -> void:
-	if has_open_overlay():
+	if has_open_overlay(): return
+	if page=="Home" and size.y>size.x:
+		clear_meter_tip()
+		var tip=UI.card()
+		meter_tip=tip
+		tip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var line=HBoxContainer.new()
+		line.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		tip.add_child(line)
+		var image=TextureRect.new()
+		image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.custom_minimum_size=Vector2(48,44)
+		image.texture=UI.island_icon({"Hunger":"Feed","Happiness":"Play","Cleanliness":"Care","Energy":"Rest"}[key])
+		image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		line.add_child(image)
+		var value=UI.control_caption("%s  %d/100" % [Game.need_label(key),int(Game.needs[key])],26,BeachStyle.PAPER)
+		value.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		value.autowrap_mode=TextServer.AUTOWRAP_OFF
+		tip.name="CareReading"
+		tip.set_meta("stat",key)
+		line.add_child(value)
+		tip.set_meta("score_label",value)
+		add_child(tip)
+		tip.reset_size()
+		var x=meters[key].get_global_rect().get_center().x-tip.size.x*.5
+		tip.position=Vector2(clampf(x,20,size.x-tip.size.x-20),needs_card.global_position.y-tip.size.y-8)
+		get_tree().create_timer(2).timeout.connect(tip.queue_free)
 		return
 	pause_outing_for_dialog()
 	var tips = {"Hunger": "Feed a fresh meal at Home. Treats add a little extra.", "Happiness": "Play, pet your puppy, or enjoy a Walk or Fetch together.", "Energy": "Choose Rest for a cozy nap. Wake when you're ready.", "Cleanliness": "Choose Care at Home, or use shampoo from your Bag."}

@@ -6,6 +6,7 @@ signal conversation_framing_changed
 
 var location = "Home"
 var scene_page = ""
+var paired_fetch = false
 var sand_fetch = false
 var location_presentation = false
 var framing_conversation := false
@@ -238,8 +239,9 @@ func conversation_drop() -> float:
 	if not framing_conversation or size.y<=size.x: return 0.0
 	# Use part of the space freed by the action dock. Leave room for the puppy
 	# at the front of the floor and for the chart below the exam table.
-	var share=.43 if location=="Puppy Club" else .32
-	return BeachStyle.dock_height(size)*share
+	if location=="Puppy Club": return size.y*.065
+	if location=="Vet Clinic": return size.y*.058
+	return BeachStyle.dock_height(size)*.32
 
 func _resize_world() -> void:
 	if size.x<=0 or size.y<=0: return
@@ -290,10 +292,16 @@ func _resize_world() -> void:
 					var safe=UI.safe_insets(24)
 					var stage=BeachStyle.stage_width(size,safe)
 					var club=location=="Puppy Club"
-					puppy.position=Vector2(safe.left+stage*(.57 if club else .758),BeachStyle.resident_floor(location,size)+size.y*(.093 if club else .022))
+					puppy.position=Vector2(safe.left+stage*(.5 if club else (.78 if location=="Keeper’s Cottage" else .758)),BeachStyle.resident_floor(location,size)+size.y*(.216 if club else .022))
 					puppy.position.y+=conversation_drop()
+					if club and Game.resting: puppy.position.y-=size.y*.074
 					puppy.screen_width_limit=stage*(.42 if club else .445)
 					puppy.portrait_height=BeachStyle.dog_height_beside_adult(BeachStyle.standing_height(size,safe),Game.growth_fraction())
+					if club:
+						# Leave the front of the rug for the Shiba, below both visitors' paths.
+						puppy.portrait_height=minf(puppy.portrait_height,size.y*.182)
+					elif location=="Keeper’s Cottage":
+						puppy.portrait_height*=1.065
 					puppy.portrait_width=puppy.portrait_height*puppy.widest_travel_ratio
 				if scene_page=="Life:Beach Activities":
 					puppy.screen_width_limit=INF
@@ -355,10 +363,11 @@ func _resize_world() -> void:
 					puppy.screen_width_limit=616.0
 					if scene_page=="Fetch":
 						puppy.activity_height = lerpf(625,695,Game.growth_fraction())
-						puppy.screen_width_limit = 842
+						puppy.screen_width_limit = 748 if paired_fetch else 842
 						# Leave space for a full stride and a ball held at the muzzle.
 						var inset = puppy.screen_width_limit*.5+44
-						var lane = PackedVector2Array([Vector2(inset,0),Vector2(1280-inset,0),Vector2(1280-inset,720),Vector2(inset,720)])
+						var right_edge = 452.0 if paired_fetch else 1280-inset
+						var lane = PackedVector2Array([Vector2(inset,0),Vector2(right_edge,0),Vector2(right_edge,720),Vector2(inset,720)])
 						puppy.walk_area = Geometry2D.intersect_polygons(WalkArea.AREAS.Park,lane)[0]
 						puppy.position = WalkArea.nearest(puppy.walk_area,puppy.position)
 						puppy.target = WalkArea.nearest(puppy.walk_area,puppy.target)
@@ -385,7 +394,7 @@ func _resize_world() -> void:
 			var visible_floor = PackedVector2Array([Vector2(0,0),Vector2(1280,0),Vector2(1280,floor_bottom),Vector2(0,floor_bottom)])
 			if size.y>size.x:
 				# Use one body reference for every facing direction and leave room for growth.
-				puppy.screen_width_limit=size.x*.60*PuppyActor.PLAY_ZOOM*lerpf(.96,1.05,Game.growth_fraction())/factor
+				puppy.screen_width_limit=PuppyActor.home_stride_width(size.x)/factor
 				var half=puppy.screen_width_limit*0.5+8
 				var left=(-world.position.x)/factor
 				var right=(size.x-world.position.x)/factor
@@ -479,7 +488,19 @@ func _gui_input(event: InputEvent) -> void:
 			return
 		var puppy_point = puppy.sprite.to_local(world.to_global(point))
 		if puppy.sprite.is_visible_in_tree() and puppy.sprite.get_rect().has_point(puppy_point):
-			Game.pet_puppy()
+			var before=int(Game.needs.Happiness)
+			if Game.pet_puppy() and location=="Home" and int(Game.needs.Happiness)>before:
+				var gain=UI.label("+%d" % (int(Game.needs.Happiness)-before),38,Color("bd4056"))
+				gain.add_theme_color_override("font_outline_color",BeachStyle.PAPER)
+				gain.add_theme_constant_override("outline_size",8)
+				gain.mouse_filter=Control.MOUSE_FILTER_IGNORE
+				add_child(gain)
+				gain.position=(get_global_transform().affine_inverse()*world.to_global(point)+Vector2(32,-100)).clamp(Vector2(20,20),size-Vector2(90,80))
+				var rise=gain.create_tween()
+				if not Game.reduce_motion: rise.tween_property(gain,"position:y",gain.position.y-38,.5)
+				rise.tween_interval(.55)
+				rise.tween_property(gain,"modulate:a",0,.25)
+				rise.tween_callback(gain.queue_free)
 			puppy.notice_point(point)
 			accept_event()
 			return

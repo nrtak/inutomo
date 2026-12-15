@@ -194,7 +194,7 @@ func show_door_guest() -> void:
 
 func position_door_guest() -> void:
 	var room: Habitat=host.habitat
-	var nav=host.action_dock.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
+	var nav=host.travel.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
 	var safe=UI.safe_insets(20)
 	if room.size.y<=room.size.x:
 		door_guest.global_position=Vector2(room.global_position.x+(room.size.x-door_guest.size.x)*.5,nav.end.y+10)

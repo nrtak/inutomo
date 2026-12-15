@@ -19,8 +19,11 @@ static func frame(group: String, key: String) -> Texture2D:
 static func resident(person: String, date: String = "") -> Texture2D:
 	if person in ["Nora","Ren","Kai"]: return Art.standing_frame(person.to_lower(),"full",date)
 	var wardrobe = Art.season(date)
+	if person == "Owen":
+		if wardrobe == "summer": return load("res://assets/manga/characters/owen_dock.webp")
+		# Only the first dock pose has both open eyes and the full rope.
+		return Art.seasonal_frames("owen",wardrobe,"work")[0]
 	if wardrobe != "summer": return Art.seasonal_frames(person.to_lower(),wardrobe,"event")[0]
-	if person == "Owen": return load("res://assets/manga/characters/owen_dock.webp")
 	return frame("residents", person)
 
 static func dog(breed: String, pose: String, dressed: bool = false) -> Texture2D:

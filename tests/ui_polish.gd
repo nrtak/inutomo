@@ -38,8 +38,8 @@ func run():
 		await settle()
 		var icons=main.needs_card.find_children("*","Button",true,false)
 		if dimensions.y>dimensions.x:
-			check(icons[0].text=="Fullness" and icons[0].accessibility_name=="Fullness details","The food meter and its spoken label both say Fullness")
-			check(icons[1].icon==null and icons[1].text=="Happiness","Portrait care meters use tappable names above the matching actions")
+			check(icons[0].get_parent()==main.meters.Hunger and icons[0].accessibility_name=="Fullness details","The food meter has a spoken label for Fullness")
+			check(icons[1].get_parent()==main.meters.Happiness and icons[1].size.y>=40,"Care details are available by tapping the bar")
 		else:
 			check(icons[1].icon==UI.care_icon("Happiness") and UI.CARE_ICONS.Happiness=="heart","The game and widget share a clear heart for happiness")
 		for key in main.meter_labels:
@@ -62,7 +62,7 @@ func run():
 			var bounds=hub.talk_button.get_global_rect()
 			check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(bounds) and (not hub.portrait_dock or not hub.beach_scroll.get_global_rect().intersects(bounds)),"The welcome Talk action fits beside the activity cards: "+location+" "+str(dimensions))
 			var style=hub.talk_button.get_theme_stylebox("normal") as StyleBoxFlat
-			check(style.bg_color==Color("e7dff2"),"Talking has its own quiet lavender color")
+			check(style.bg_color==(BeachStyle.PAPER if hub.portrait_dock else Color("e7dff2")),"Talking uses a paper marker on phones")
 			hub.talk_button.pressed.emit()
 			check(is_instance_valid(main.resident_overlay),"The Talk action opens the current resident")
 			close_conversation(main)
@@ -177,6 +177,7 @@ func check_home_care(main,game):
 		dog._process(1.0/60)
 		main.update_home_care_feedback()
 		if not dog.waiting_for_bite(): break
+	await create_timer(.45).timeout
 	check(main.meters.Hunger.value==game.needs.Hunger and dog.reaction_kind=="Feed","The first bite catches the displayed Hunger up to the saved value")
 	main.home_action("Rest")
 	dog._process(.1)

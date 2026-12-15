@@ -7,6 +7,13 @@ func check(value: bool,message: String):
 		failures+=1
 func settle():
 	for frame in 10: await process_frame
+func check_fetch_spacing(fetch):
+	var player=fetch.habitat.puppy.sprite
+	var guest=fetch.companion
+	var player_box: Rect2=player.get_global_transform()*player.get_rect()
+	var guest_box: Rect2=guest.get_global_transform()*guest.get_rect()
+	check(not player_box.intersects(guest_box),"Both Fetch dogs stay visible throughout the game")
+	check(fetch.habitat.get_global_rect().encloses(guest_box),"The visiting Fetch dog stays inside the field")
 func prepare(game,kind: String,buddy: String = "Momo"):
 	var persistent=game.life.surprises.duplicate(true)
 	game.life.surprises=IslandSurprises.fresh()
@@ -99,7 +106,10 @@ func run():
 		if dimensions.y>dimensions.x:
 			var dog=main.habitat.puppy.sprite
 			var dog_rect=dog.get_global_transform()*dog.get_rect()
-			check(basket.get_global_rect().end.y<dog_rect.position.y,"The returned basket stays up on the shop shelf above the dog")
+			var speech=main.world_host.get_node("LocationGreeting").get_child(1)
+			check(not basket.get_global_rect().intersects(dog_rect),"The basket clears the puppy")
+			check(not basket.get_global_rect().intersects(speech.get_global_rect()),"June's greeting stays readable after returning her basket")
+			check(not basket.get_global_rect().intersects(main.body.get_child(0).talk_button.get_global_rect()),"The basket and Talk have separate tap targets")
 		var tap=InputEventMouseButton.new()
 		tap.button_index=MOUSE_BUTTON_LEFT
 		tap.position=basket.get_global_rect().get_center()
@@ -157,6 +167,8 @@ func run():
 	click.pressed=false
 	view.push_input(click,true)
 	check(main.page=="Fetch" and main.body.get_child(0).companion_name=="Momo","A tap on the visible visitor starts a game with that dog")
+	await settle()
+	check_fetch_spacing(main.body.get_child(0))
 	game.life.welcome_day=WelcomeDay.fresh()
 	game.set_process(false)
 	IslandSurprises.clear_active(game.life.surprises)
@@ -299,6 +311,7 @@ func run():
 		var previous=fetch.companion.position
 		fetch.update_companion(1.0/60)
 		check(WalkArea.clear_segment(previous,fetch.companion.position,dog.active_barriers(),true),"The Fetch friend follows the same physical boundaries as our dog")
+	check_fetch_spacing(fetch)
 	for round in 3:
 		fetch.bar.value=fetch.profile.center
 		fetch._throw()
@@ -307,6 +320,8 @@ func run():
 			if fetch.leg=="handoff": fetch.throw_button.pressed.emit()
 			fetch._process(1.0/60)
 			dog._process(1.0/60)
+			check_fetch_spacing(fetch)
+		check_fetch_spacing(fetch)
 	check(fetch.complete and game.life.surprises.kind.is_empty() and game.life.surprises.history.Pippin=="Fetch","Finishing Buddy Fetch completes the visit and remembers the shared game")
 	coins=game.coins
 	fetch.finish_fetch()
