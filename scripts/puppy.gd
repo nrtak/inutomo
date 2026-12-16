@@ -85,6 +85,7 @@ const CURL_DURATION := 1.05
 const FIRST_BITE := 0.65
 var reaction_above_head = false
 var illustrated_pose = ""
+var illustrated_face_left = false
 var illustrated_width = 0.0
 var illustrated_height = 0.0
 var dressed_walk = false
@@ -374,6 +375,14 @@ func show_expression() -> void:
 			return
 	show_reaction_pose(expression_kind)
 
+func sniff_height_ratio() -> float:
+	return .95 if Game.breed=="Shiba Inu" else .68
+
+func sniff_offset() -> Vector2:
+	var frame=MomentArt.dog(Game.breed,"Sniff",outfit_equipped()).get_size()
+	var factor=minf(available_sprite_width()/frame.x,pose_height()*sniff_height_ratio()/frame.y)
+	return (SNIFF_MUZZLES[Game.breed]-Vector2(.5,1))*frame*factor
+
 func show_reaction_pose(pose: String) -> void:
 	var dressed = outfit_equipped()
 	sprite.texture = MomentArt.dog(Game.breed,pose,dressed)
@@ -387,10 +396,10 @@ func show_reaction_pose(pose: String) -> void:
 		style_material.set_shader_parameter("bandana",Goods.ITEMS[accessory].color)
 		style_material.set_shader_parameter("sleeping_cutout",false)
 	var height = pose_height()
-	# The bow and sniff illustrations have independent crops. Their lowered posture uses the same standing reference.
+	# The Shiba's curled tail stays at the same height as its head lowers.
+	# Other breeds use their original, differently cropped meal poses.
 	if pose in ["Sniff","Bow"]:
-		var ratio=0.68 if pose=="Sniff" else 0.82
-		if illustrated_pose=="Bow": ratio=.95
+		var ratio=sniff_height_ratio() if pose=="Sniff" else (.95 if Game.breed=="Shiba Inu" or illustrated_pose=="Bow" else .82)
 		base_scale = height*ratio/visible_size.y
 	else:
 		base_scale = height/Art.expression_texture(Game.breed,"Tilt",dressed).get_height()
@@ -463,10 +472,9 @@ func meal_approach() -> Vector2:
 		reach=(313.0-192.0)*factor
 		mouth_height=(317.0-246.0)*factor
 	else:
-		var sniff=MomentArt.dog(Game.breed,"Sniff",outfit_equipped()).get_size()
-		var width=minf(screen_width_limit,sniff.x*pose_height()*.68/sniff.y)
-		reach=(SNIFF_MUZZLES[Game.breed].x-.5)*width
-		mouth_height=(1.0-SNIFF_MUZZLES[Game.breed].y)*width*sniff.y/sniff.x
+		var nose=sniff_offset()
+		reach=nose.x
+		mouth_height=-nose.y
 	var distance=maxf(bowl.size.x*.5+2,bowl.size.x*.22+reach)
 	return bowl.get_center()+Vector2(signf(waiting.x-bowl.get_center().x)*distance,mouth_height-bowl.size.y*0.57)
 
@@ -691,7 +699,7 @@ func update_action_item(delta: float) -> void:
 		action_item.modulate.a=1.0 if invitation else minf(1,expression_time*5)
 		action_item.rotation=0
 		action_item.position=transform.affine_inverse()*fetch_muzzle()
-		action_item.scale=Vector2.ONE*(visible_size.y*base_scale*.165/action_item.texture.get_width())
+		action_item.scale=Vector2.ONE*(pose_height()*.21/action_item.texture.get_width())
 		return
 	var previous=action_item_time
 	action_item_time=maxf(0,action_item_time-delta)
@@ -718,7 +726,7 @@ func update_action_item(delta: float) -> void:
 			action_item.scale*=lerpf(.3,1.0,action_item_time/action_item_duration)
 		"Play":
 			if action_item.texture==Goods.picture("Toy") and is_contact_pose():
-				action_item.scale=Vector2.ONE*(pose_height()*.16/action_item.texture.get_width())
+				action_item.scale=Vector2.ONE*(pose_height()*.21/action_item.texture.get_width())
 				var paw=contact_point(4,PAW_TIP)
 				var roll=smoothstep(0,.48,elapsed)
 				var ground=paw+Vector2((1 if sprite.flip_h else -1)*height*.14*(1-roll),0)
@@ -776,6 +784,7 @@ func _animate(delta: float) -> void:
 		return
 	if not illustrated_pose.is_empty() and not Game.resting and not PuppyHealth.unwell(Game):
 		show_reaction_pose(illustrated_pose)
+		sprite.flip_h=illustrated_face_left
 		if illustrated_width > 0:
 			base_scale = minf(base_scale,illustrated_width/visible_size.x)
 		if illustrated_height > 0:
@@ -929,6 +938,9 @@ func _animate(delta: float) -> void:
 		var bounce = 0.0 if Game.reduce_motion else absf(sin(reaction_time * 7))
 		match reaction_kind:
 			"Feed":
+				var elapsed=reaction_duration-reaction_time
+				if elapsed>=FIRST_BITE and elapsed-delta<FIRST_BITE:
+					Sound.play_effect("feed",-19)
 				show_meal_reaction()
 				return
 			"Play","Pet":
@@ -1214,9 +1226,9 @@ func update_upper_lip() -> void:
 	var bite: Vector2=GRIPS[contact_frame]
 	var edge=PackedVector2Array([Vector2(-30,-35),Vector2(30,-35),Vector2(30,-21),Vector2(7,-11),Vector2(-4,-9),Vector2(-19,-11),Vector2(-30,-16)])
 	if contact_frame==6:
-		edge=PackedVector2Array([Vector2(-25,-36),Vector2(33,-36),Vector2(33,-16),Vector2(13,-5),Vector2(2,-6),Vector2(-9,-12),Vector2(-18,-22)])
+		edge=PackedVector2Array([Vector2(-42,-50),Vector2(42,-50),Vector2(42,-20),Vector2(13,-5),Vector2(2,-6),Vector2(-9,-12),Vector2(-18,-22)])
 	elif contact_frame==7:
-		edge=PackedVector2Array([Vector2(-30,-36),Vector2(30,-36),Vector2(30,-30),Vector2(18,-17),Vector2(5,-10),Vector2(-7,-11),Vector2(-22,-15),Vector2(-30,-20)])
+		edge=PackedVector2Array([Vector2(-48,-50),Vector2(38,-50),Vector2(38,-36),Vector2(18,-17),Vector2(5,-10),Vector2(-7,-11),Vector2(-22,-15),Vector2(-48,-28)])
 	upper_lip.texture=sprite.texture
 	upper_lip.material=sprite.material
 	upper_lip.polygon=edge
@@ -1400,6 +1412,7 @@ func show_trick_pose() -> void:
 	if Game.reduce_motion:
 		index = raised_paw if trick_command=="Paw" else 1
 	draw_trick_frame(trick_command,index)
+	if trick_command=="Paw": sprite.flip_h=illustrated_face_left
 
 func draw_trick_frame(command: String,index: int) -> void:
 	var frames = Art.trick_frames(Game.breed,command,outfit_equipped())

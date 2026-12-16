@@ -78,10 +78,12 @@ func _draw() -> void:
 				stamp(load("res://assets/manga/ui/"+icon+".svg"),Vector2(x,212),17)
 				x+=30
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	# Keep the earned toys and water bowl on the rug, clear of the activity dock.
+	var rug_y=BeachStyle.resident_floor("Puppy Club",size)+size.y*.216
 	if place=="Puppy Club" and celebrated("Tidy"):
-		var basket=size*Vector2(.86,.835)
+		var basket=Vector2(size.x*.86,rug_y-size.x*.065)
 		stamp(preload("res://assets/manga/goods/woven_picnic_basket.webp"),basket,size.x*.14)
 		for i in 3:
 			stamp(Goods.picture(["Toy","TugRope","PlushToy"][i]),basket+size.x*Vector2((i-1)*.04,-.015),size.x*.05)
 	if place=="Puppy Club" and Game.life.memories.has("water_stop"):
-		stamp(preload("res://assets/manga/ui/water_bowl.svg"),size*Vector2(.13,.83),size.x*.12)
+		stamp(preload("res://assets/manga/ui/water_bowl.svg"),Vector2(size.x*.13,rug_y-size.x*.04),size.x*.12)

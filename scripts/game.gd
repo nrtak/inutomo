@@ -27,6 +27,7 @@ var active_outing: Dictionary = {}
 var saved_outings: Dictionary = {}
 var nap_actor: WeakRef
 var home_greeted = false
+var first_home_visit_today = false
 var welcome_away_seconds = 0.0
 var pending_home_reaction = ""
 var pending_stage = ""
@@ -92,7 +93,7 @@ func advance(seconds: float, active: bool = true) -> void:
 		cooldowns[key] = maxf(0, cooldowns[key] - seconds)
 	changed.emit()
 
-func action(kind: String) -> void:
+func action(kind: String, announce_success: bool = true) -> void:
 	if kind == "Play" and PuppyHealth.unwell(self):
 		say("Mochi needs gentle care while recovering. Visit Vet Clinic or Rest at Home.")
 		return
@@ -102,14 +103,14 @@ func action(kind: String) -> void:
 		say("A cozy nap under the island breeze." if resting else "Mochi is ready to explore!")
 	else:
 		if cooldowns.get(kind, 0.0) > 0:
-			say("Give Mochi a moment before another " + kind.to_lower() + ".")
+			say("Give Mochi a moment before another " + IslandLife.action_label(kind).to_lower() + ".")
 			return
 		var target = {"Feed": "Hunger", "Play": "Happiness", "Care": "Cleanliness"}.get(kind, "")
 		if target == "":
 			return
 		if float(needs[target]) >= 99.0:
 			if kind == "Feed":
-				say("Mochi is full. Try Play or Care for a little bonding time.")
+				say("Mochi is full. Try Play or Brush for a little bonding time.")
 			elif kind == "Play" and not can_explore():
 				say("A little rest first. Mochi needs at least 15 energy.")
 			else:
@@ -118,7 +119,7 @@ func action(kind: String) -> void:
 				first_day.Care = true
 				IslandLife.record(self, kind)
 				care_performed.emit(kind)
-				say("A little Play, just for fun!" if kind == "Play" else "A gentle brush, just for the cuddles!")
+				if announce_success: say("A little Play, just for fun!" if kind == "Play" else "A gentle brush, just for the cuddles!")
 				changed.emit()
 				save_game()
 			return
@@ -140,10 +141,10 @@ func action(kind: String) -> void:
 			needs.Energy = maxf(0, needs.Energy - 6.0)
 			PuppyHealth.exertion(self)
 		cooldowns[kind] = 6.0
-		grow("A little " + kind.to_lower() + " made today brighter.")
+		grow({"Care":"Brushed Mochi’s coat until it was soft and fluffy.", "Feed":"Shared a meal with Mochi at home.", "Play":"Played together at home with Mochi."}[kind])
 		first_day.Care = true
 		IslandLife.record(self, kind)
-		if kind != "Feed":
+		if kind != "Feed" and announce_success:
 			say("Happy paws, happy heart!" if kind=="Play" else "All clean and fluffy!")
 	care_performed.emit(kind)
 	changed.emit()
@@ -344,7 +345,7 @@ func clinic_checkup() -> String:
 	for key in NEEDS:
 		if needs[key] < needs[lowest]:
 			lowest = key
-	var advice = {"Hunger": "A meal at Home would feel lovely.", "Happiness": "A little Play, Fetch or a Walk would brighten the day.", "Energy": "A cozy Rest at Home is a good next step.", "Cleanliness": "Try Care at Home, or a gentle grooming here."}[lowest]
+	var advice = {"Hunger": "A meal at Home would feel lovely.", "Happiness": "A little Play, Fetch or a Walk would brighten the day.", "Energy": "A cozy Rest at Home is a good next step.", "Cleanliness": "Try Brush at Home, or a gentle grooming here."}[lowest]
 	return personalize("Let's check on Mochi! ") + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)+(" I’ll set out water for the pups at Nora’s picnic." if first_water_stop else "")
 
 func need_label(key: String) -> String:
@@ -354,7 +355,7 @@ func clinic_groom() -> String:
 	if needs.Cleanliness >= 99:
 		return personalize("Mochi already feels clean and fluffy!")
 	if coins < 12:
-		return "Grooming costs 12 coins. Care at Home is always free."
+		return "Grooming costs 12 coins. Brush at Home is always free."
 	coins -= 12
 	needs.Cleanliness = minf(100, needs.Cleanliness + 25)
 	GrowthRoutes.record(self,"Grooming")
@@ -408,6 +409,9 @@ func grow(entry: String) -> void:
 func begin_growth_visit(date: String = "") -> void:
 	if date.is_empty(): date=Time.get_date_string_from_system(false)
 	if not LocalDate.valid(date) or date<=last_growth_visit: return
+	if intro_seen and not last_growth_visit.is_empty():
+		first_home_visit_today=true
+		home_greeted=false
 	last_growth_visit=date
 	if intro_seen and is_puppy() and pending_stage.is_empty() and earned_stage_index()>stage_index():
 		pending_stage=STAGE_NAMES[earned_stage_index()]
@@ -722,7 +726,7 @@ func growth_milestone() -> Dictionary:
 	var time_progress = clampf((active_seconds-STAGE_SECONDS[current])/(STAGE_SECONDS[next]-STAGE_SECONDS[current]),0,1)
 	var hint = ""
 	if care_left > 0:
-		hint = "%d more care moments. Feed, Play, and Care all help." % care_left
+		hint = "%d more care moments. Feed, Play, and Brush all help." % care_left
 	if minutes_left > 0:
 		hint += ("\n" if not hint.is_empty() else "") + "%d more minutes together in the game. There is no rush." % minutes_left
 	if hint.is_empty(): hint="Nora will visit when you return on a new day."

@@ -161,9 +161,25 @@ func run():
 		check(not visitor_bounds.intersects(player_bounds),"The Home visitor invitation leaves the player's dog clear at "+str(dimensions))
 		if dimensions.y>dimensions.x:
 			check(visitor_bounds.grow(16).intersects(player_bounds),"The playdate button sits next to the dog")
+	var brush=main.action_buttons.Care
+	check(brush.text=="Brush" and brush.get_meta("caption").text=="Brush","Home shows Brush after the controls refresh")
+	for buddy in IslandSurprises.OWNERS:
+		game.life.surprises.buddy=buddy
+		invitation._process(0)
+		await settle()
+		visitor=invitation.door_guest
+		var portrait=visitor.find_child("VisitorPortrait",true,false)
+		var box=visitor.get_theme_stylebox("normal")
+		var width=visitor.get_theme_font("font").get_string_size(visitor.text,HORIZONTAL_ALIGNMENT_LEFT,-1,visitor.get_theme_font_size("font_size")).x
+		check(visitor.visible and visitor.text=="Play with "+buddy and visitor.size.y>=96,"Large invitation for "+buddy)
+		check(portrait.get_global_rect().end.x<visitor.global_position.x+box.content_margin_left and width<=visitor.size.x-box.content_margin_left-box.content_margin_right,"Portrait leaves room for the full name of "+buddy)
+	game.life.surprises.buddy="Momo"
+	invitation._process(0)
+	await settle()
+	visitor=invitation.door_guest
 	var click=InputEventMouseButton.new()
 	click.button_index=MOUSE_BUTTON_LEFT
-	click.position=visitor.get_global_rect().get_center()
+	click.position=visitor.find_child("VisitorPortrait",true,false).get_global_rect().get_center()
 	click.pressed=true
 	view.push_input(click,true)
 	click.pressed=false

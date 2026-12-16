@@ -64,7 +64,7 @@ static func complete(game: Node, kind: String) -> Dictionary:
 	var message = ""
 	match kind:
 		"Home":
-			game.action("Play")
+			game.action("Play",false)
 			state.home = mini(1000, state.home + 1)
 			message = game.puppy_name + " brings the toy back for another turn!"
 			if state.home == 1:

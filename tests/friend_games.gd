@@ -27,6 +27,7 @@ func run() -> void:
 	game.intro_seen = true
 	game.name_chosen = true
 	game.home_greeted = true
+	game.breed = "Shiba Inu"
 	game.resting = false
 	game.paused_at = 0
 	game.cooldowns.clear()
@@ -38,6 +39,8 @@ func run() -> void:
 	view.add_child(main)
 	await process_frame
 	for side in [0,1]:
+		game.last_stage = "Adult" if side==0 else "Tiny puppy"
+		view.size = Vector2i(720,1558) if side==0 else Vector2i(720,1280)
 		game.cooldowns.clear()
 		game.reduce_motion = side == 1
 		main.show_page("Moment:Home")
@@ -45,6 +48,7 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		var entry = moment.content.find_children("*","Button",true,false).filter(func(b): return b.text=="Which hand?")[0]
+		check(moment.prop.texture.get_width()*moment.prop.global_scale.x>=view.size.x*.11,"The rollable ball is easy to see and grab")
 		tap(view,entry)
 		check(is_instance_valid(moment.hand_game),"Home play opens Which hand from its button")
 		if not is_instance_valid(moment.hand_game): continue
@@ -53,6 +57,9 @@ func run() -> void:
 		await process_frame
 		await process_frame
 		check(not hands.hands[0].get_global_rect().intersects(hands.hands[1].get_global_rect()),"Hand targets are separate on the portrait screen")
+		for hand in hands.hands:
+			check(hand.size.x>=view.size.x*.24 and hand.get_global_rect().end.y<=view.size.y,"Large hand targets fit the screen")
+		var bow_height=dog.visible_size.y*dog.sprite.global_scale.y
 		tap(view,hands.hands[side])
 		moment.set_photo_mode(true)
 		hands._process(40)
@@ -61,6 +68,12 @@ func run() -> void:
 		var phases = {}
 		for frame in 1800:
 			dog._process(1.0/60)
+			if hands.stage in ["sniff_first","sniff_second"] and not phases.has(hands.stage+" checked"):
+				var index=0 if hands.stage=="sniff_first" else 1
+				var nose=dog.to_global(dog.sniff_offset()*Vector2(-1 if dog.sprite.flip_h else 1,1))
+				check(absf(nose.x-hands.hands[index].get_global_rect().get_center().x)<12,"The snout tracks the correct hand")
+				check(absf(dog.visible_size.y*dog.sprite.global_scale.y-bow_height)<bow_height*.05,"Sniffing preserves the size of the bow")
+				phases[hands.stage+" checked"]=true
 			hands._process(1.0/60)
 			phases[hands.stage] = true
 			if hands.stage=="open": break
@@ -75,6 +88,9 @@ func run() -> void:
 		moment.end_hand_game()
 		moment.end_hand_game()
 		check(moment.phase=="waiting" and moment.prop.visible,"Back to play restores the ball")
+		check(dog.position==moment.return_point and not dog.illustrated_face_left,"Both hand choices restore the play stance beside the ball")
+	game.last_stage="Adult"
+	view.size=Vector2i(720,1558)
 	game.reduce_motion = false
 	for buddy in ["Milo","Pippin"]:
 		game.life.playdate = IslandLife.fresh().playdate

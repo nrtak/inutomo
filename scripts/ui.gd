@@ -271,6 +271,11 @@ class ConversationPanel extends PanelContainer:
 		if not is_instance_valid(actor):
 			size=Vector2(width,get_combined_minimum_size().y)
 			position=Vector2(room.position.x,clampf(header_bottom,room.position.y,maxf(room.position.y,room.end.y-size.y)))
+			if parent.name=="PuppyWelcome":
+				position.y=room.position.y
+				if parent.size.y>parent.size.x:
+					position.x=room.get_center().x-size.x*.5
+					position.y+=maxf(0,(room.size.y*.52-size.y)*.55)
 			return
 		var bounds: Rect2=parent.get_global_transform().affine_inverse()*actor.get_global_rect()
 		var face=UI.speaker_face(actor,bounds)

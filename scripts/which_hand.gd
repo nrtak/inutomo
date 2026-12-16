@@ -2,7 +2,9 @@ extends Control
 
 const CLOSED = preload("res://assets/manga/ui/treat_hand.svg")
 const OPEN = preload("res://assets/manga/ui/treat_palm.svg")
-const SPOTS = [Vector2(525,632), Vector2(744,632)]
+# Keep both hands still. The dog's nose extends farther than a raised paw.
+const SPOTS = [Vector2(505,632), Vector2(775,632)]
+const HANDS = [Vector2(415,632), Vector2(865,632)]
 
 var moment: Control
 var dog: PuppyActor
@@ -48,10 +50,12 @@ func arrange() -> void:
 	card.custom_minimum_size.x = width
 	card.size = Vector2(width,card.get_combined_minimum_size().y)
 	for i in range(hands.size()):
-		var point = get_global_transform().affine_inverse() * moment.host.habitat.world.to_global(SPOTS[i])
-		var span = clampf(size.x*.14,65,112)
-		hands[i].size = Vector2(span,span*.84)
-		hands[i].position = Vector2(clampf(point.x-span*.5,safe.left,size.x-safe.right-span),minf(point.y+3,size.y-safe.bottom-hands[i].size.y))
+		var point = get_global_transform().affine_inverse() * moment.host.habitat.world.to_global(HANDS[i])
+		var span = minf((size.x-safe.left-safe.right)*.30, (size.y-safe.bottom-point.y)/.74) if size.y>size.x else 126.0
+		span=clampf(span,96,244)
+		hands[i].size = Vector2(span,span*5.0/6.0)
+		var lift=.36 if stage=="open" and i==chosen else .11
+		hands[i].position = Vector2(clampf(point.x-span*.5,safe.left,size.x-safe.right-span),minf(point.y-span*lift,size.y-safe.bottom-hands[i].size.y))
 
 func press_hand(index: int) -> void:
 	if moment.photo_paused or Game.paused_at > 0 or not moment.is_processing(): return
@@ -69,7 +73,9 @@ func press_hand(index: int) -> void:
 		hands[index].texture_normal = OPEN
 		for hand in hands: hand.disabled = true
 		dog.trick_command = ""
-		Game.action("Play")
+		dog.illustrated_face_left = false
+		arrange()
+		Game.action("Play",false)
 		dog.react_to_care("Treat")
 		hint.set_hint("Found it! "+Game.puppy_name+" takes the treat.")
 		moment.host.set_event_finished(true)
@@ -77,15 +83,21 @@ func press_hand(index: int) -> void:
 func approach(index: int, next: String) -> void:
 	stage = next
 	dog.illustrated_pose = ""
+	dog.illustrated_face_left = false
 	dog.reaction_time = 0
 	dog.expression_time = 0
 	dog.trick_command = ""
 	dog.decision = 3600
-	dog.target = SPOTS[index]
+	if next=="choose":
+		dog.target = SPOTS[index]
+	else:
+		var nose=dog.sniff_offset().x*dog.scale.x
+		dog.target=HANDS[index]+Vector2(nose if index==0 else -nose,0)
 	if Game.reduce_motion: dog.position = dog.target
 
 func hold_pose(pose: String, seconds: float, next: String) -> void:
 	dog.illustrated_pose = pose
+	dog.illustrated_face_left = next=="sniff_first"
 	remaining = seconds
 	stage = next
 
@@ -95,6 +107,7 @@ func _process(delta: float) -> void:
 		stage = "blocked"
 		dog.target = dog.position
 		dog.illustrated_pose = ""
+		dog.illustrated_face_left = false
 		hint.set_hint("Time for a rest. We can play again later.")
 		return
 	remaining -= delta
@@ -115,8 +128,10 @@ func _process(delta: float) -> void:
 			if dog.position.distance_to(dog.target)<2:
 				stage = "open"
 				dog.react_to_care("Paw")
-				dog.offer_other_paw = chosen == 1
+				dog.offer_other_paw = true
+				dog.illustrated_face_left = chosen == 0
 				dog.trick_elapsed = .85
+				arrange()
 				hint.set_hint("A paw on the "+["left","right"][chosen]+" hand! Tap to open it.")
 		"open":
 			# Keep the offered paw in place until the player opens that hand.

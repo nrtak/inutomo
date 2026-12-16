@@ -54,6 +54,11 @@ func run() -> void:
 	game.needs.Hunger=12
 	check(IslandJourney.next(game).focus=="Feed","Care comes first even during a race")
 	game.needs.Hunger=86
+	var cleanliness=game.needs.Cleanliness
+	game.needs.Cleanliness=12
+	var brushing=IslandJourney.next(game)
+	check(brushing.short_title=="Brush" and brushing.focus=="Care","Brush suggestion routes to the original grooming action")
+	game.needs.Cleanliness=cleanliness
 	check(IslandJourney.next(game).place=="Festival:Run","The race is saved")
 	for step in [1,2]: IslandFestivals.advance(game,"Run",step)
 	check(IslandJourney.next(game).place=="Life:Welcome Day","The runners introduce Nora")

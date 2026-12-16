@@ -10,6 +10,7 @@ var host: Control
 var selected = "Home"
 var canvas: Control
 var map_image: TextureRect
+var sky_edge: TextureRect
 var pins: Dictionary = {}
 var map_rect = Rect2()
 var map_dog: PuppyActor
@@ -121,6 +122,12 @@ func _ready() -> void:
  map_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
  map_image.stretch_mode = TextureRect.STRETCH_SCALE
  map_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ # Continue the sky under tall phone insets without stretching the landmarks.
+ sky_edge = TextureRect.new()
+ sky_edge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ sky_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ sky_edge.hide()
+ canvas.add_child(sky_edge)
  canvas.add_child(map_image)
  var ambience = AmbientLife.new()
  ambience.location = "Island"
@@ -183,12 +190,15 @@ func _ready() -> void:
   map_dog.set_breed()
   place_pins()
  )
- pan_hint = UI.label("Drag to explore · Pinch to zoom",20,UI.INK)
- pan_hint.custom_minimum_size=Vector2(320,30)
+ pan_hint = UI.control_caption("Tap a place · Pinch to zoom",22,BeachStyle.PAPER)
+ var paper = UI.style(BeachStyle.PAPER,24)
+ paper.set_border_width_all(0)
+ paper.content_margin_top=8
+ paper.content_margin_bottom=8
+ pan_hint.add_theme_stylebox_override("normal",paper)
+ pan_hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  pan_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
  pan_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
- pan_hint.add_theme_constant_override("outline_size",4)
- pan_hint.add_theme_color_override("font_outline_color",Color("fff6e5"))
  add_child(pan_hint)
  locate=UI.button("Find my dog",center_on_dog,Color("fff6e5"))
  locate.custom_minimum_size=Vector2(155,64)
@@ -298,6 +308,13 @@ func place_pins() -> void:
  if portrait_map!=portrait:
   portrait_map=portrait
   map_image.texture=PORTRAIT_ART if portrait else Art.ISLAND
+  if portrait:
+   # Only sample clear sky. The beacon starts just below the clouds.
+   var sky=AtlasTexture.new()
+   sky.atlas=map_image.texture
+   sky.region=Rect2(Vector2.ZERO,sky.atlas.get_size()*Vector2(1,.035))
+   sky.filter_clip=true
+   sky_edge.texture=sky
   var location="Island Portrait" if portrait else "Island"
   map_image.material=Daylight.material_for(location)
   for child in map_image.get_children():
@@ -313,9 +330,13 @@ func place_pins() -> void:
  var zoom = maxf(canvas.size.x/artwork_size.x,canvas.size.y/artwork_size.y)
  if portrait:
   # Keep the roof signs below the header and both waterfront stops above the bottom inset.
-  zoom=minf(zoom,(canvas.size.y-safe.top-safe.bottom-110)/(artwork_size.y*.77))
+  var span=PortraitIsland.SIGNS["Harbor"].y-PortraitIsland.SIGNS["Lighthouse"].y
+  zoom=minf(zoom,(canvas.size.y-safe.top-safe.bottom-176)/(artwork_size.y*span))
   zoom=minf(zoom,canvas.size.x/(artwork_size.x*.86))
  var drawn_size = artwork_size*zoom*zoom_level
+ if portrait:
+  # A short phone with large safe insets can otherwise show side gutters.
+  drawn_size.x=maxf(drawn_size.x,minf(canvas.size.x*zoom_level,drawn_size.x*1.18))
  var overflow = drawn_size-canvas.size
  if previous_view_size!=canvas.size:
   pointers.clear()
@@ -326,16 +347,27 @@ func place_pins() -> void:
   else:
    view_origin=Vector2(-overflow.x*.5,-overflow.y*.2)
   previous_view_size=canvas.size
- if portrait and is_equal_approx(zoom_level,1):
+ var overview=portrait and is_equal_approx(zoom_level,1)
+ if overview:
   view_origin.x=-overflow.x*.5
-  view_origin.y=maxf(-overflow.y*.25,safe.top+96-drawn_size.y*.1065)
+  var top=safe.top+132-drawn_size.y*PortraitIsland.SIGNS["Lighthouse"].y
+  var bottom=canvas.size.y-safe.bottom-44-drawn_size.y*PortraitIsland.SIGNS["Harbor"].y
+  view_origin.y=clampf(-overflow.y*.25,top,maxf(top,bottom))
  view_origin.x=clampf(view_origin.x,-overflow.x,0) if overflow.x>0 else -overflow.x*.5
- view_origin.y=clampf(view_origin.y,-overflow.y,0) if overflow.y>0 else -overflow.y*.5
+ if not overview:
+  var sky_limit=maxf(0,safe.top+132-drawn_size.y*PortraitIsland.SIGNS["Lighthouse"].y) if portrait else 0.0
+  view_origin.y=clampf(view_origin.y,-overflow.y,sky_limit) if overflow.y>0 else -overflow.y*.5
+ sky_edge.visible=portrait and view_origin.y>0
+ if sky_edge.visible:
+  sky_edge.material=map_image.material
+  sky_edge.size=Vector2(drawn_size.x,view_origin.y+1)
+  sky_edge.position=Vector2(view_origin.x,0)
  map_rect=Rect2(view_origin,drawn_size)
- if portrait and not explored:
-  pan_hint.text="Tap a place · Pinch to zoom"
  pan_hint.visible=portrait and not explored and not travelling
- pan_hint.position=Vector2(safe.left,canvas.size.y-safe.bottom-pan_hint.size.y-8)
+ pan_hint.reset_size()
+ pan_hint.position=Vector2((canvas.size.x-pan_hint.size.x)*.5,canvas.size.y-safe.bottom-pan_hint.size.y-8)
+ if pan_hint.visible and pan_hint.get_rect().grow(12).intersects(landmark_rect("Harbor")):
+  pan_hint.position.x=canvas.size.x-safe.right-pan_hint.size.x
  var foot=map_rect.position+foot_points[foot_location(selected)]*drawn_size
  locate.visible=portrait and not travelling and (zoom_level>1.01 or not Rect2(Vector2.ZERO,canvas.size).grow(-70).has_point(foot))
  locate.position=canvas.size-Vector2(safe.right,safe.bottom)-locate.size

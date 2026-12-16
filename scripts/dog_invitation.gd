@@ -199,26 +199,54 @@ func position_remembered_ball() -> void:
 func show_door_guest() -> void:
 	var habitat: Habitat=host.habitat
 	var buddy: String=Game.life.surprises.buddy
+	var fill=Color("ffda81")
 	door_guest=UI.button("Play with "+buddy,func():
 		if not unobstructed_home() or not IslandSurprises.eligible(Game) or Game.life.surprises.buddy!=buddy or Game.life.surprises.accepted: return
 		if IslandSurprises.respond(Game,true).ok and IslandSurprises.choose_visit(Game,"Fetch"):
 			host.start_activity("Fetch")
-	,Color("e7dff2"))
+	,fill)
 	door_guest.name="DoorVisitor"
 	door_guest.set_meta("buddy",buddy)
+	UI.pill(door_guest,fill)
+	# Reserve the portrait and arrow even when the label or button state changes.
+	for state in UI.CONTROL_STATES:
+		var box=door_guest.get_theme_stylebox(state)
+		box.content_margin_left=108
+		box.content_margin_right=56
+		box.set_corner_radius_all(52)
+		box.shadow_color=Color("533d2638")
+		box.shadow_size=5
+		box.shadow_offset=Vector2(0,4)
+	door_guest.add_theme_font_size_override("font_size",30)
+	door_guest.custom_minimum_size=Vector2(400,104)
+	door_guest.size=door_guest.get_combined_minimum_size()
+	var badge=Panel.new()
+	badge.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	var paper=UI.style(UI.ON_PRIMARY,44)
+	paper.set_border_width_all(0)
+	badge.add_theme_stylebox_override("panel",paper)
+	badge.position=Vector2(8,8)
+	badge.size=Vector2(88,88)
+	door_guest.add_child(badge)
 	var icon=TextureRect.new()
+	icon.name="VisitorPortrait"
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.texture=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
 	icon.material=UI.buddy_ink(buddy)
 	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	icon.position=Vector2(10,8)
-	icon.size=Vector2(46,46)
-	door_guest.add_child(icon)
-	door_guest.alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	door_guest.add_theme_font_size_override("font_size",22)
-	door_guest.custom_minimum_size=Vector2(232,62)
+	icon.position=Vector2(6,6)
+	icon.size=Vector2(76,76)
+	badge.add_child(icon)
+	var arrow=UI.control_caption("›",40,fill)
+	arrow.autowrap_mode=TextServer.AUTOWRAP_OFF
+	arrow.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	arrow.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	door_guest.add_child(arrow)
+	arrow.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	arrow.offset_left=-56
+	arrow.offset_right=-8
 	door_guest.accessibility_name=door_guest.text
 	habitat.add_child(door_guest)
 	position_door_guest()
@@ -228,9 +256,6 @@ func position_door_guest() -> void:
 	var room: Habitat=host.habitat
 	var nav=host.travel.get_global_rect() if room.size.y>room.size.x else host.header.get_global_rect()
 	var safe=UI.safe_insets(20)
-	if room.size.y<=room.size.x:
-		door_guest.global_position=Vector2(room.global_position.x+(room.size.x-door_guest.size.x)*.5,nav.end.y+10)
-		return
 	if door_guest.button_pressed: return
 	var sprite=room.puppy.sprite
 	var dog: Rect2=sprite.get_global_transform()*sprite.get_rect()

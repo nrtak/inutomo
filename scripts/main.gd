@@ -74,10 +74,10 @@ var intro_text: CommandHint
 var intro_progress: Label
 var intro_next: Button
 const INTRO_PAGES = [
-	"Welcome to Puppy Island! I’m Nora from the Puppy Club. Let’s meet your little friend.",
-	"This is Mochi, your Shiba Inu! A gentle pat is a lovely way to say hello.",
-	"Feed, play, care and rest. Little moments help Mochi grow.",
-	"Open Island to explore. Find me at the Puppy Club, and follow your journey in the Journal!"
+	"Welcome to Puppy Island! I’m Nora. Someone’s been waiting to meet you.",
+	"Meet Mochi, your Shiba Inu. Tap your puppy for a gentle pat.",
+	"Look at that little heart! Feed, Play, Brush and Rest help Mochi grow.",
+	"Try Feed for your first meal. Then tap Island and come see me at the Puppy Club!"
 ]
 var intro_overlay: Control
 var status_clock = 0.0
@@ -207,16 +207,16 @@ func _ready() -> void:
 	)
 	UI.toolbar_action(dismiss_task)
 	dismiss_task.accessibility_name="Dismiss today's reminder"
-	dismiss_task.custom_minimum_size=Vector2(62,64)
+	dismiss_task.custom_minimum_size=Vector2(76,76)
 	dismiss_task.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
-	dismiss_task.offset_left=-62
+	dismiss_task.offset_left=-76
 	daily_button.add_child(dismiss_task)
 	if size.y>size.x:
 		daily_heading.hide()
 		daily_button.get_child(2).hide()
 		UI.pill(daily_button,BeachStyle.PAPER)
 		var task_caption=daily_button.get_meta("caption")
-		task_caption.offset_right=-59
+		task_caption.offset_right=-76
 		task_caption.offset_top=0
 	travel.add_child(daily_button)
 	camera_button = UI.button("Take photo", open_photo_mode, Color("f9d8e2"))
@@ -317,7 +317,7 @@ func _ready() -> void:
 	header.add_child(menu_gap)
 	header.add_child(camera_button)
 	menu_button = UI.icon_button("Menu", preload("res://assets/manga/ui/menu.svg"), open_navigation, UI.PRIMARY)
-	menu_button.custom_minimum_size = Vector2(72, 68)
+	menu_button.custom_minimum_size = Vector2(78, 78) if size.y>size.x else Vector2(72,68)
 	menu_button.get_meta("caption").visible = false
 	menu_button.get_meta("picture").offset_bottom = -9
 	menu_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -372,7 +372,7 @@ func _ready() -> void:
 	var action_colors = [Color("ffd387"), Color("9ed9b9"), Color("9ed9ed"), Color("c8bbec")]
 	for i in 4:
 		var kind: String = ["Feed", "Play", "Care", "Rest"][i]
-		var b = UI.icon_button(kind, load("res://assets/manga/ui/" + kind.to_lower() + ".svg"), home_action.bind(kind), action_colors[i])
+		var b = UI.icon_button(IslandLife.action_label(kind), load("res://assets/manga/ui/" + kind.to_lower() + ".svg"), home_action.bind(kind), action_colors[i])
 		b.expand_icon = true
 		b.add_theme_constant_override("icon_max_width", 44)
 		b.add_theme_constant_override("h_separation", 12)
@@ -606,10 +606,11 @@ func _process(delta: float) -> void:
 				button.get_theme_stylebox("normal").bg_color=Color("ffe4ad") if low else Color.TRANSPARENT
 		else:
 			picture.offset_bottom = -54 if compact else -36
-		button.tooltip_text = blocked if not blocked.is_empty() else ("Getting ready. Try again shortly." if remaining > 0 else kind)
+		var action_name=IslandLife.action_label(kind)
+		button.tooltip_text = blocked if not blocked.is_empty() else ("Getting ready. Try again shortly." if remaining > 0 else action_name)
 		if kind != "Rest":
 			var reason={"Visit Vet first":"Visit Vet", "Wake at Home first":"Wake first", "Needs a nap":"Needs rest"}.get(blocked,blocked)
-			UI.button_caption(button,kind if blocked.is_empty() else kind+"\n"+reason)
+			UI.button_caption(button,action_name if blocked.is_empty() else action_name+"\n"+reason)
 			UI.button_wait(button, remaining, 6.0)
 	if is_instance_valid(home_suggestion_card):
 		var hint = home_hint() if page=="Home" and size.x>=size.y else ""
@@ -643,7 +644,7 @@ func home_hint() -> String:
 		if Game.needs[key] < Game.needs[lowest]:
 			lowest = key
 	if Game.needs[lowest] >= 45:
-		return "Try next →\n"+IslandMemories.suggestion(Game).text if Game.points>0 else "Try Feed, Play or Care."
+		return "Try next →\n"+IslandMemories.suggestion(Game).text if Game.points>0 else "Try Feed, Play or Brush."
 	return Game.puppy_name + {"Hunger":" could use a meal.","Happiness":" would enjoy a little play.","Energy":" could use a nap.","Cleanliness":" could use a brush."}[lowest]
 
 func _notice(text: String) -> void:
@@ -654,14 +655,18 @@ func _notice(text: String) -> void:
 func home_message_position(message_size: Vector2) -> Vector2:
 	var safe = UI.safe_insets(20)
 	var preferred = Vector2(safe.left,identity_card.get_global_rect().end.y+12)
+	if size.y>size.x:
+		preferred.x=(size.x-message_size.x)*.5
+		preferred.y=travel.get_global_rect().end.y+20
 	var blocked: Array[Rect2] = []
+	if is_instance_valid(reward_notice) and reward_notice.visible: blocked.append(reward_notice.get_global_rect().grow(8))
 	for control in [identity_card,island_button,daily_button,camera_button,needs_card,menu_button,actions]:
 		if control.is_visible_in_tree(): blocked.append(control.get_global_rect().grow(8))
 	if is_instance_valid(habitat):
 		blocked.append(habitat.puppy.sprite.get_global_transform()*habitat.puppy.sprite.get_rect())
 		for prop in habitat.decor_sprites.values():
 			blocked.append(prop.get_global_transform()*prop.get_rect())
-	var xs = [preferred.x,size.x-safe.right-message_size.x]
+	var xs = [preferred.x,safe.left,size.x-safe.right-message_size.x]
 	var ys = [preferred.y,size.y-safe.bottom-message_size.y]
 	for rect in blocked:
 		xs.append(rect.end.x+8)
@@ -702,11 +707,15 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	overlay.set_meta("save_error", persistent_save_error)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var at_home = page == "Home"
+	var portrait_home = at_home and size.y>size.x
+	var notice_width=210.0
 	if at_home:
 		var safe = UI.safe_insets(20)
+		if portrait_home:
+			notice_width=minf(clampf(text.length()*15+48,310,570),size.x-safe.left-safe.right)
 		overlay.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 		overlay.offset_left = safe.left
-		overlay.offset_right = safe.left+210
+		overlay.offset_right = safe.left+notice_width
 		overlay.offset_top = -safe.bottom-150
 		overlay.offset_bottom = -safe.bottom
 		overlay.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -718,8 +727,12 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	var panel = UI.card()
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.add_child(panel)
-	var text_label = UI.hint_label(text, 22)
-	text_label.custom_minimum_size.x = 170 if at_home else clampf(text.length() * 9.0, 220, 520)
+	var text_label = UI.hint_label(text, 26 if portrait_home else 22)
+	if portrait_home:
+		var paper=UI.style(BeachStyle.PAPER,34)
+		paper.set_border_width_all(0)
+		panel.add_theme_stylebox_override("panel",paper)
+	text_label.custom_minimum_size.x = notice_width-40 if at_home else clampf(text.length() * 9.0, 220, 520)
 	text_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	panel.add_child(text_label)
@@ -730,14 +743,14 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 			var notice = overlay_ref.get_ref()
 			var card = panel_ref.get_ref()
 			if not is_instance_valid(notice) or not is_instance_valid(card): return
-			notice.size = Vector2(210,card.get_combined_minimum_size().y)
+			notice.size = Vector2(notice_width,card.get_combined_minimum_size().y)
 			notice.position = home_message_position(notice.size)
 		panel.minimum_size_changed.connect(arrange)
 		arrange.call_deferred()
 	if persistent_save_error:
 		return
 	notice_tween = create_tween()
-	notice_tween.tween_interval(2.2)
+	notice_tween.tween_interval(clampf(text.length()*.048,2.2,4.8))
 	notice_tween.tween_property(overlay, "modulate:a", 0.0, 0.3)
 	notice_tween.tween_callback(overlay.queue_free)
 
@@ -867,11 +880,13 @@ func update_navigation() -> void:
 	if page.begins_with("Festival:"):
 		page_label.text=IslandFestivals.EVENTS.get(page.get_slice(":",1),{}).get("name","Island gathering")
 	if page=="Life:Events": page_label.text="Festivals"
-	if page_label.text=="Keeper’s Cottage" and page.begins_with("Moment:"): page_label.text="Cottage"
+	if page_label.text=="Keeper’s Cottage" and (page.begins_with("Moment:") or size.y>size.x): page_label.text="Cottage"
+	if page=="Lighthouse Room" and size.y>size.x: page_label.text="Lookout"
 	var back_to = back_target()
 	var back_name: String = {"My Dogs":"My Dog","Life:Dog":"My Dog","Life:Home":"Home Décor","Life:Photos":"Photo Album","Life:Finds":"Keepsakes","Life:Events":"Festivals","Shop":"Shop","Life:Daily":"Today","Life:Wardrobe":"Wardrobe","Life:Dog Friends":"Dog Friends","Life:Health Record":"Health History","Shop Goods":"Shop","Life":"Island life"}.get(back_to,back_to.get_slice(":",1) if back_to.begins_with("Life:") else back_to)
 	if back_to.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage plans","Vet Clinic":"More care","Shop":"Picks & errands","Lighthouse Room":"Lookout plans"}.get(back_to.get_slice(":",1),back_to.get_slice(":",1)+" plans")
 	if page.begins_with("Plans:"): back_name={"Keeper’s Cottage":"Cottage","Lighthouse Room":"Lookout room"}.get(back_to,back_name)
+	if size.y>size.x and back_name=="Keeper’s Cottage": back_name="Cottage"
 	if back_name.length()<=16 and not back_to.begins_with("Moment:"):
 		back_button.text = "‹ Back to "+back_name
 		back_button.custom_minimum_size.x = 190 if back_name.length()<11 else 250
@@ -908,6 +923,7 @@ func set_scenery(location: String) -> void:
 	if page == "Home" and not Game.pending_home_reaction.is_empty():
 		habitat.puppy.react_to_care(Game.pending_home_reaction)
 		Game.pending_home_reaction = ""
+		Game.first_home_visit_today = false
 		Game.home_greeted = true
 		Game.welcome_away_seconds = 0.0
 	elif page=="Home" and Game.intro_seen and not Game.home_greeted:
@@ -915,6 +931,8 @@ func set_scenery(location: String) -> void:
 
 func greet_at_home() -> void:
 	if not is_instance_valid(habitat): return
+	var first_today=Game.first_home_visit_today
+	Game.first_home_visit_today=false
 	Game.home_greeted = true
 	return_memory_pending = Game.welcome_away_seconds>=1800 or Game.fetches>0
 	var dog=habitat.puppy
@@ -924,7 +942,21 @@ func greet_at_home() -> void:
 			if page=="Home" and is_instance_valid(dog) and dog.welcome_duration>0 and dog.expression_time>0 and not has_open_overlay() and not is_instance_valid(notice_overlay):
 				show_feedback(Game.puppy_name+" brought the ball!")
 		get_tree().create_timer(.2+dog.welcome_hops*.6).timeout.connect(show_ball_note,CONNECT_ONE_SHOT)
+	elif first_today and Game.pending_stage.is_empty() and Game.can_explore() and Game.save_error.is_empty():
+		# Defer until Home has laid out its controls. Never replace a task response or celebration.
+		var greeting={
+			"Playful":"Mochi is ready to play!",
+			"Curious":"Where will you and Mochi explore today?",
+			"Cuddly":"Mochi would love a pat."
+		}[IslandLife.personality(Game)]
+		if dog.napping: greeting="Mochi is dreaming of you."
+		show_daily_greeting.call_deferred(dog,Game.personalize(greeting))
 	Game.welcome_away_seconds = 0.0
+
+func show_daily_greeting(dog: PuppyActor, greeting: String) -> void:
+	if page!="Home" or not is_instance_valid(dog) or not is_instance_valid(habitat) or dog!=habitat.puppy: return
+	if has_open_overlay() or is_instance_valid(notice_overlay) or not Game.is_processing(): return
+	show_feedback(greeting)
 
 func open_item_browser() -> Control:
 	var browser = body.get_node_or_null("GoodsBrowser") if is_instance_valid(body) else null
@@ -1241,6 +1273,7 @@ func start_activity(kind: String, return_to: String="") -> void:
 
 func island() -> void:
 	var map = load("res://scripts/island_map.gd").new()
+	Sound.set_location("Island")
 	map.host = self
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_host.add_child(map)
@@ -1425,30 +1458,51 @@ func show_intro() -> void:
 	Game.set_process(false)
 	hud.visible = false
 	intro_overlay = Control.new()
+	intro_overlay.name = "PuppyWelcome"
+	intro_overlay.gui_input.connect(welcome_touch)
 	intro_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(intro_overlay)
 	var col = UI.conversation_body(intro_overlay,"Nora")
+	var heading = col.get_parent().get_child(0)
+	heading.get_child(0).custom_minimum_size=Vector2(88,88)
+	heading.get_child(1).add_theme_font_override("font",UI.control_font())
 	intro_progress = UI.label("", 21, UI.TEAL)
-	col.add_child(intro_progress)
+	intro_progress.autowrap_mode = TextServer.AUTOWRAP_OFF
+	heading.add_child(intro_progress)
 	intro_text = UI.hint_label("", 27)
 	intro_text.custom_minimum_size.y = 100
 	col.add_child(intro_text)
 	intro_next = UI.button("Next", advance_intro, UI.PRIMARY)
-	intro_next.custom_minimum_size = Vector2(230, 68)
-	intro_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UI.pill(intro_next,UI.PRIMARY)
+	intro_next.custom_minimum_size = Vector2(230, 88)
 	col.add_child(intro_next)
 	update_intro()
 
+func welcome_touch(event: InputEvent) -> void:
+	if intro_step!=1 or not is_instance_valid(habitat): return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		var sprite=habitat.puppy.sprite
+		if sprite.get_rect().has_point(sprite.to_local(intro_overlay.get_global_transform()*event.position)):
+			intro_overlay.accept_event()
+			advance_intro()
+
 func update_intro() -> void:
 	intro_progress.text = "●".repeat(intro_step + 1) + "○".repeat(INTRO_PAGES.size() - intro_step - 1)
-	intro_text.text = Game.personalize(INTRO_PAGES[intro_step])
-	intro_next.text = "Let's go home!" if intro_step == INTRO_PAGES.size() - 1 else "Next"
+	intro_text.set_hint(Game.personalize(INTRO_PAGES[intro_step]))
+	intro_next.text = ["Meet my puppy","Give a gentle pat","Next","Let's go home!"][intro_step]
 
 func advance_intro() -> void:
+	if not is_instance_valid(intro_overlay): return
+	if intro_step==1 and is_instance_valid(habitat):
+		# Show a real response while needs are paused. Replaying the guide earns no extra credit.
+		habitat.puppy.react_to_care("Pet")
+		Sound.play_effect("happy",-24)
 	if intro_step < INTRO_PAGES.size() - 1:
 		intro_step += 1
 		update_intro()
 		return
+	if not Game.intro_seen:
+		Game.remember("Gave Mochi a first gentle pat at home.")
 	Game.intro_seen = true
 	Game.save_game()
 	intro_overlay.hide()
@@ -2068,7 +2122,7 @@ func show_need_tip(key: String) -> void:
 		get_tree().create_timer(2).timeout.connect(tip.queue_free)
 		return
 	pause_outing_for_dialog()
-	var tips = {"Hunger": "Feed a fresh meal at Home. Treats add a little extra.", "Happiness": "Play, pet your puppy, or enjoy a Walk or Fetch together.", "Energy": "Choose Rest for a cozy nap. Wake when you're ready.", "Cleanliness": "Choose Care at Home, or use shampoo from your Bag."}
+	var tips = {"Hunger": "Feed a fresh meal at Home. Treats add a little extra.", "Happiness": "Play, pet your puppy, or enjoy a Walk or Fetch together.", "Energy": "Choose Rest for a cozy nap. Wake when you're ready.", "Cleanliness": "Choose Brush at Home, or use shampoo from your Bag."}
 	tip_overlay = Control.new()
 	tip_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(tip_overlay)
@@ -2175,8 +2229,8 @@ func show_coin_reward(amount: int) -> void:
 	var safe = UI.safe_insets()
 	card.offset_left = -safe.right - 190
 	card.offset_right = -safe.right
-	card.offset_top = safe.top + 110
-	card.offset_bottom = safe.top + 162
+	card.offset_top = travel.get_global_rect().end.y+14 if page=="Home" and size.y>size.x else safe.top+110
+	card.offset_bottom = card.offset_top+52
 	add_child(card)
 	card.add_child(UI.label("+%d coins" % reward_total,26,Color("28784f")))
 	var tween = card.create_tween()

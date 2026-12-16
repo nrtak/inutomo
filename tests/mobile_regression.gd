@@ -294,6 +294,16 @@ func run() -> void:
  check(is_equal_approx(game.effects_volume, 0.33), "Effects slider adjusts its own mix level")
  sliders[1].value = 77
  check(is_equal_approx(game.ambience_volume, 0.77) and is_equal_approx(game.effects_volume, 0.33), "Ambience and effects are independent")
+ var sound=root.get_node("Sound")
+ sound.set_enabled(true,false)
+ sound.set_location("Beach")
+ var shore_db=sound.ambience.volume_db
+ sound.set_location("Vet Clinic")
+ check(sound.ambience.volume_db<shore_db,"Indoor waves are quieter than at the shore")
+ sound.set_levels(.33,0,false)
+ sound.set_location("Harbor")
+ check(not sound.ambience.playing and game.ambience_volume==0,"Visiting the harbor keeps a muted ocean silent")
+ sound.set_levels(.33,.77,false)
  game.save_game()
  game.effects_volume = 1
  game.ambience_volume = 1

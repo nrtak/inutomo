@@ -978,7 +978,7 @@ func stories() -> void:
 		button.add_theme_font_size_override("font_size",20)
 		box.add_child(button)
 		if status.step==1:
-			box.add_child(UI.label("%d of %d %s" % [status.progress,status.goal,status.task.to_lower()],20))
+			box.add_child(UI.label("%s · %d of %d" % [IslandLife.action_label(status.task),status.progress,status.goal],20))
 			var place: String = {"Playdate":"Life:Playdate","Training":"Life:Training","Feed":"Home","Care":"Home","Delivery":"Life:Deliveries","Beach":"Beach","Walk":"Beach"}[status.task]
 			var go = UI.button("Go to activity",host.request_page.bind(place),Color("c2ecf4"))
 			go.custom_minimum_size.y = 58

@@ -623,7 +623,7 @@ func animate_playdate(step: int) -> void:
 		ball.rotation = 0
 		ball.visible = true
 		ball.position = Vector2(625,580)
-		ball.scale = Vector2.ONE * (38.0 / ball.texture.get_width())
+		size_fetch_ball()
 		playdate_tween.tween_method(roll_ball_to,ball.position,Vector2(750,580),0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		playdate_tween.tween_method(roll_ball_to,Vector2(750,580),ball.position,0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		playdate_tween.parallel().tween_property(playmate,"position:y",574.0,0.3)
@@ -654,7 +654,7 @@ func start_buddy_turn() -> void:
 		playmate.flip_h = true
 		ball.show()
 		ball.position = buddy_turn_origin + Vector2(-32,-12)
-		ball.scale = Vector2.ONE * (48.0 / ball.texture.get_width())
+		size_fetch_ball()
 		ball.rotation = 0
 	else:
 		buddy_turn = "chase"
@@ -729,6 +729,8 @@ func roll_ball_to(point: Vector2) -> void:
 func size_fetch_ball() -> void:
 	var short_side = minf(size.x,size.y)/world.scale.x
 	var diameter = clampf(puppy.pose_height()*.145,short_side*.063,short_side*.084)
+	if size.y>size.x:
+		diameter=clampf(puppy.pose_height()*.22,short_side*.105,short_side*.12)
 	ball.scale = Vector2.ONE * (diameter/ball.texture.get_width())
 
 func roll_sand_ball() -> void:
@@ -927,7 +929,7 @@ func animate_welcome_picnic(step: int) -> void:
 	if step==2:
 		ball.position=buddy_origin()-Vector2(45,2)
 		ball.rotation=0
-	ball.scale = Vector2.ONE * (42.0 / ball.texture.get_width())
+	size_fetch_ball()
 	update_welcome_picnic()
 
 func update_welcome_picnic() -> void:
@@ -967,7 +969,7 @@ func prepare_welcome_roll() -> void:
 	ball_dragging = false
 	ball.position = ball_origin
 	ball.visible = true
-	ball.scale = Vector2.ONE * (58.0 / ball.texture.get_width())
+	size_fetch_ball()
 	puppy.react_to_care("Come")
 	puppy.target = Vector2(555,580)
 	puppy.awake_remaining = 120

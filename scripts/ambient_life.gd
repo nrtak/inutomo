@@ -56,7 +56,8 @@ func _draw() -> void:
   return
  var texture_size = Vector2(background.texture.get_size())
  var factor = maxf(background.size.x/texture_size.x,background.size.y/texture_size.y)
- var drawn = texture_size*factor
+ # The map fits the painted coastline to its bounds. Other scenes use a centered crop.
+ var drawn = background.size if background.stretch_mode==TextureRect.STRETCH_SCALE else texture_size*factor
  var origin = (background.size-drawn)*0.5
  if location == "Beach Arrival":
   for wave in 3:

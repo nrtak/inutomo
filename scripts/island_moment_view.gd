@@ -88,10 +88,14 @@ func _ready() -> void:
 	prop = Sprite2D.new()
 	prop.texture = Goods.picture("Toy") if kind == "Home" else MomentArt.prop("Shell" if kind == "Beach" else ("Star" if kind == "Lighthouse" else "Glass"))
 	prop.material = UI.art_cutout()
-	prop.scale = Vector2.ONE * ((94.0 if kind == "Home" else 85.0) / prop.texture.get_width())
+	var diameter=94.0 if kind=="Home" else 85.0
+	if portrait and kind=="Home":
+		# Keep the same ball all the way from the rug to the dog's mouth.
+		diameter=clampf(dog_height*.245,108,122)
+	prop.scale = Vector2.ONE * (diameter / prop.texture.get_width())
 	prop.position = home_ball_point() if kind == "Home" else (Vector2(735,641) if kind == "Beach" else Vector2(830,630))
 	if kind=="Home" and IslandLife.personality(Game)=="Playful":
-		prop.position=return_point+Vector2(64,5)
+		prop.position=nudge_start()
 	prop.visible = kind in ["Home", "Lighthouse"]
 	if kind == "Lighthouse": prop.position = Vector2(675,650)
 	habitat.world.add_child(prop)
@@ -271,8 +275,12 @@ func end_hand_game() -> void:
 	hand_game.queue_free()
 	hand_game = null
 	var dog = host.habitat.puppy
+	dog.illustrated_face_left = false
 	dog.trick_command = ""
-	dog.target = dog.position
+	dog.position = return_point
+	dog.target = return_point
+	dog.motion_velocity = Vector2.ZERO
+	dog.action_item_time = 0
 	dog.decision = 3600
 	panel.show()
 	bubble.show()
@@ -372,6 +380,10 @@ func cancel_drag() -> void:
 		dragging = false
 		prop.position = home_ball_point()
 
+func nudge_start() -> Vector2:
+	var dog=host.habitat.puppy
+	return return_point+Vector2(dog.sniff_offset().x*dog.scale.x,5)
+
 func home_ball_point() -> Vector2:
 	var index=int(Game.life.moments.home)%3
 	if host.size.y>host.size.x:
@@ -393,7 +405,7 @@ func _process(delta: float) -> void:
 			var progress=clampf((nudge_clock-2.3)/.55,0,1)
 			dog.illustrated_pose="Sniff" if progress<.7 else "Bow"
 			var roll=smoothstep(0,1,progress) if not Game.reduce_motion else floorf(progress)
-			Habitat.roll_to(prop,return_point+Vector2(64,5)+Vector2(46,14)*roll)
+			Habitat.roll_to(prop,nudge_start()+Vector2(92,14)*roll)
 			nudge_finished=progress>=1
 	if not Game.can_explore() and phase in ["outbound","pickup","returning","release","ready"]:
 		phase = "waiting"

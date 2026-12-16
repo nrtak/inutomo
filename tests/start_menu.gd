@@ -31,6 +31,20 @@ func run() -> void:
 	check(menu.scene_file_path=="res://scenes/start_menu.tscn","New players still begin with the title and name picker")
 	await process_frame
 	check(menu.start_button.text == "Start Adventure", "First visit offers Start Adventure")
+	var phone=SubViewport.new()
+	root.add_child(phone)
+	UI.safe_override={"left":20,"right":20,"top":112,"bottom":60}
+	var title=load("res://scenes/start_menu.tscn").instantiate()
+	phone.add_child(title)
+	for dimensions in [Vector2i(720,1560),Vector2i(720,1280)]:
+		phone.size=dimensions
+		for frame in 4: await process_frame
+		var dog=title.puppy.get_rect()
+		check(dog.size.y>300 and absf(dog.get_center().x-dimensions.x*.5)<1,"The title puppy is centered on the terrace")
+		check(title.title.get_rect().end.y<dog.position.y and dog.end.y<title.controls.position.y and title.controls.get_rect().end.y<=dimensions.y-59,"The portrait welcome leaves space for the puppy and home indicator")
+	UI.safe_override={}
+	phone.queue_free()
+	await process_frame
 	var energy: float = game.needs.Energy
 	await create_timer(0.2).timeout
 	check(game.needs.Energy == energy, "Needs pause while viewing the menu")
@@ -53,8 +67,19 @@ func run() -> void:
 		check(current_scene.intro_step == step, "Welcome pages advance in order")
 		if step==1:
 			check("Sora" in current_scene.intro_text.text and "Shiba Inu" in current_scene.intro_text.text,"Nora introduces the named Shiba on the first visit")
+			var sprite=current_scene.habitat.puppy.sprite
+			var tap=InputEventMouseButton.new()
+			tap.button_index=MOUSE_BUTTON_LEFT
+			tap.position=sprite.to_global(sprite.get_rect().get_center())
+			tap.pressed=true
+			root.push_input(tap,true)
+			tap.pressed=false
+			root.push_input(tap,true)
+			check(current_scene.intro_step==2 and current_scene.habitat.puppy.reaction_kind=="Pet" and not game.is_processing(),"A pat during the introduction shows affection while needs remain paused")
+			if current_scene.intro_step==2: continue
 		current_scene.advance_intro()
 	check(game.intro_seen, "Welcome completes only after the last page")
+	check("Sora" in game.journal[0] and game.points==0,"The first pat saves a named memory without speeding up growth")
 	check(not is_instance_valid(current_scene.intro_overlay), "Welcome closes")
 	check(game.is_processing(), "Needs resume after welcome")
 	var puppy = current_scene.habitat.puppy
@@ -99,9 +124,24 @@ func run() -> void:
 	puppy.set_pose(false)
 	check(is_equal_approx(puppy.sprite.region_rect.size.y * puppy.base_scale, 320), "Adult size stays unchanged")
 	current_scene.show_intro()
+	var memory_count=game.journal.size()
 	check(current_scene.intro_step == 0, "Nora's reminder restarts at the beginning")
 	for step in 4:
 		current_scene.advance_intro()
+	check(game.journal.size()==memory_count,"Replaying the guide never duplicates the first memory")
+	game.last_growth_visit="2020-01-01"
+	game.pending_stage=""
+	game.fetches=0
+	game.begin_growth_visit("2020-01-02")
+	current_scene._process(0)
+	await process_frame
+	await process_frame
+	check(not game.first_home_visit_today and is_instance_valid(current_scene.notice_overlay),"The first return of the day greets the player")
+	var greeting=current_scene.notice_overlay
+	game.begin_growth_visit("2020-01-02")
+	current_scene._process(0)
+	await process_frame
+	check(game.home_greeted and current_scene.notice_overlay==greeting,"A same-day resume does not repeat the greeting")
 	current_scene.show_page("Menu")
 	await process_frame
 	await process_frame

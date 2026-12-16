@@ -175,7 +175,7 @@ static func next(game: Node) -> Dictionary:
 	for key in ["Hunger","Cleanliness","Happiness"]:
 		if game.needs[key] >= (35 if key=="Cleanliness" else 45): continue
 		var focus: String={"Hunger":"Feed","Cleanliness":"Care","Happiness":"Play"}[key]
-		var care=idea({"Feed":"Feed your puppy","Care":"Brush your puppy","Play":"Play together"}[focus],focus,"Home",focus.to_lower(),"A little time together before heading out.","Care")
+		var care=idea({"Feed":"Feed your puppy","Care":"Brush your puppy","Play":"Play together"}[focus],IslandLife.action_label(focus),"Home",focus.to_lower(),"A little time together before heading out.","Care")
 		care.focus=focus
 		return care
 	var task=unfinished(game)

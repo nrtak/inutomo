@@ -5,7 +5,7 @@ const PEOPLE = {"Kai": "Walk","Ren": "Care","Nora": "Care", "Ben": "Fetch", "Jun
 const FAVOR_TITLES = {"Kai":"Beach patrol", "Ren":"Brush out the tangles", "Nora":"A brush for club day", "Ben":"Fetch practice", "June":"Mealtime helper", "Leah":"Coat care", "Owen":"Shoreline stroll"}
 const FAVOR_ACTIONS = {
 	"Walk":{"place":"Beach", "instruction":"Finish a walk from the Beach."},
-	"Care":{"place":"Home", "instruction":"Give your dog a brush using Care at Home."},
+	"Care":{"place":"Home", "instruction":"Choose Brush at Home to groom your dog."},
 	"Fetch":{"place":"Park", "instruction":"Finish a game of Fetch at the Park."},
 	"Feed":{"place":"Home", "instruction":"Feed your dog a meal at Home."}
 }
@@ -13,6 +13,10 @@ const COMMANDS = ["Sit", "Stay", "Come", "Paw", "Spin", "Bow", "Roll Over"]
 const KEEPSAKES = ["Heart leaf", "Pearl shell", "Sea glass"]
 const KEEPSAKE_ICONS = ["leaf", "shell", "sea_glass"]
 const PERSONALITIES = ["Curious", "Cuddly", "Playful"]
+# Keep the saved activity key for progress, cooldowns and rewards.
+static func action_label(kind: String) -> String:
+	return "Brush" if kind=="Care" else kind
+
 static func valid_event_origin(place: Variant) -> bool:
 	return place is String and place in Art.BACKGROUNDS
 

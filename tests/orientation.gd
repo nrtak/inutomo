@@ -232,6 +232,17 @@ func run():
 	await settle()
 	var island=main.world_host.get_child(-1)
 	check(island.map_image.texture==island.PORTRAIT_ART,"Portrait uses the tall illustrated island")
+	UI.safe_override={"left":20,"right":20,"top":120,"bottom":58}
+	for height in [1280,1558]:
+		view.size=Vector2i(720,height)
+		main.arrange_screen()
+		await settle()
+		island.place_pins()
+		check(island.signs["Lighthouse"].get_global_rect().position.y>main.menu_button.get_global_rect().end.y,"The lighthouse sign clears the menu on a notched phone")
+		check(island.pins["Harbor"].get_global_rect().end.y<=height-58,"Harbor is reachable above the home indicator")
+	UI.safe_override={"left":20,"right":20,"top":60,"bottom":45}
+	view.size=Vector2i(720,1280)
+	await settle()
 	for pin in island.pins.values(): in_view(pin,view.size,"All nine destinations fit on the overview")
 	island.zoom_level=2.5
 	island.view_origin.x=-island.map_rect.size.x
@@ -303,7 +314,7 @@ func run():
 				check(x-half_stride>=0 and x+half_stride<=dimensions.x,"The largest Fetch stride fits at every turn")
 			check(runner.pose_height()*main.habitat.world.scale.y>dimensions.x*.32,"Fetch keeps the dog prominent in portrait")
 			var diameter = main.habitat.ball.texture.get_width()*main.habitat.ball.global_scale.x
-			check(diameter>=dimensions.x*.062,"The tennis ball stays readable through a portrait resize")
+			check(diameter>=dimensions.x*.10,"The tennis ball stays readable through a portrait resize")
 			check(not main.back_button.get_global_rect().intersects(main.identity_card.get_global_rect()),"Portrait outing identity clears Back")
 	view.size=Vector2i(720,1558)
 	await settle()
@@ -389,7 +400,7 @@ func run():
 	room.roll_sand_ball()
 	room._resize_world()
 	check(is_equal_approx(room.puppy.travel_height(),standing_height),"Starting a sand roll keeps the player's standing scale")
-	check(room.ball.get_rect().size.x*room.ball.global_scale.x>=view.size.x*.062,"Sand fetch uses a clearly visible ball")
+	check(room.ball.get_rect().size.x*room.ball.global_scale.x>=view.size.x*.10,"Sand fetch uses a clearly visible ball")
 	check(room.puppy.target.distance_to(paws)>50,"Refreshing the beach tray preserves the sand fetch route")
 	main.queue_free()
 	view.queue_free()

@@ -246,11 +246,9 @@ func arrange() -> void:
 		var x=feet.x+item_width*.56 if feet.x<size.x*.5 else feet.x-item_width*1.56
 		var y=feet.y-item_width
 		if inspecting:
-			var sniff=MomentArt.dog(Game.breed,"Sniff",dog.outfit_equipped())
-			var sniff_width=minf(dog.pose_height()*.68*sniff.get_size().aspect(),dog.available_sprite_width())*dog.global_scale.x
-			var nose_offset=sniff_width*.36
-			x=feet.x+nose_offset-item_width*.13 if feet.x<size.x*.5 else feet.x-nose_offset-item_width*.87
-			y=feet.y-sniff_width/sniff.get_size().aspect()*.10-item_width*.73
+			var nose=dog.sniff_offset()*dog.global_scale
+			x=feet.x+nose.x-item_width*.13 if feet.x<size.x*.5 else feet.x-nose.x-item_width*.87
+			y=feet.y+nose.y-item_width*.73
 		var top=speaker.get_rect().end.y+8
 		var bottom=size.y-safe.bottom
 		recovered_item.position=Vector2(clampf(x,safe.left,right),clampf(y,top,maxf(top,bottom-item_width)))

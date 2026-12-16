@@ -826,7 +826,7 @@ func show_greeting() -> void:
   caption.add_theme_color_override("font_color",Color("d64c3c") if alert else UI.PRIMARY)
   caption.add_theme_font_size_override("font_size",40 if alert else 28)
   talk_button.accessibility_name=talk_button.text
-  talk_button.custom_minimum_size=Vector2(94,73)
+  talk_button.custom_minimum_size=Vector2(100,84)
   talk_button.size=talk_button.custom_minimum_size
   UI.pill(talk_button,BeachStyle.PAPER)
   var paper=talk_button.get_theme_stylebox("normal")
@@ -834,7 +834,7 @@ func show_greeting() -> void:
   paper.border_color=UI.INK
   var tail=Polygon2D.new()
   tail.color=BeachStyle.PAPER
-  tail.polygon=PackedVector2Array([Vector2(7,38),Vector2(-12,58),Vector2(15,54)])
+  tail.polygon=PackedVector2Array([Vector2(7,44),Vector2(-12,64),Vector2(15,60)])
   talk_button.add_child(tail)
   var outline=Line2D.new()
   outline.points=tail.polygon

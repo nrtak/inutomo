@@ -17,6 +17,8 @@ var voices: Array[AudioStreamPlayer] = []
 var next_voice = 0
 var suspended = false
 var ambience_base_db = -24.0
+var ambience_fade: Tween
+var last_step_ms = -1000
 
 func _ready() -> void:
  ambience = AudioStreamPlayer.new()
@@ -31,25 +33,26 @@ func _ready() -> void:
   add_child(voice)
   voices.append(voice)
  Game.care_performed.connect(func(kind: String):
+  # The Home dog plays the meal sound at the first bite, after walking to the bowl.
+  if kind=="Feed": return
   play_effect({"Pet": "care", "Treat": "feed", "Sniff": "care", "Sit": "play", "Stay":"play", "Come":"happy"}.get(kind, kind.to_lower()), -19)
-  if kind in ["Pet", "Play"]:
+  if kind=="Play" or (kind=="Pet" and not Game.resting and not Game.is_puppy_napping()):
    play_effect("happy", -27)
  )
  if DisplayServer.get_name() != "headless":
   set_enabled(Game.sound_enabled, false)
 
 func set_location(location: String) -> void:
- ambience_base_db = -10 if location == "Beach" else -16
- apply_mix()
+ var level=-24.0 if location in Art.ROOM_PORTRAITS else -16.0
+ if location in ["Beach","Harbor","Lighthouse"]: level=-12.0
+ if ambience_base_db==level: return
+ ambience_base_db=level
+ apply_mix(true)
 
 func set_enabled(enabled: bool, persist: bool = true) -> void:
  Game.sound_enabled = enabled
  apply_mix()
- if enabled and not suspended:
-  if not ambience.playing:
-   ambience.play()
- else:
-  ambience.stop()
+ if not enabled or suspended:
   for voice in voices:
    voice.stop()
  if persist:
@@ -58,6 +61,11 @@ func set_enabled(enabled: bool, persist: bool = true) -> void:
 func play_effect(kind: String, volume: float = -23) -> void:
  if DisplayServer.get_name() == "headless" or not Game.sound_enabled or suspended or Game.effects_volume <= 0 or not EFFECTS.has(kind):
   return
+ if kind=="step":
+  var now=Time.get_ticks_msec()
+  if now-last_step_ms<105: return
+  last_step_ms=now
+  volume-=4
  var voice = voices[next_voice]
  next_voice = (next_voice + 1) % voices.size()
  voice.stream = EFFECTS[kind]
@@ -84,10 +92,20 @@ func _exit_tree() -> void:
   voice.stop()
   voice.stream = null
 
-func apply_mix() -> void:
+func apply_mix(smooth: bool = false) -> void:
+ if ambience_fade and ambience_fade.is_valid(): ambience_fade.kill()
  if is_instance_valid(ambience):
-  ambience.volume_db = ambience_base_db + linear_to_db(maxf(0.001, Game.ambience_volume))
-  ambience.stream_paused = Game.ambience_volume <= 0
+  if not Game.sound_enabled or suspended or Game.ambience_volume<=0:
+   ambience.stop()
+   return
+  var target=ambience_base_db + linear_to_db(maxf(0.001, Game.ambience_volume))
+  if smooth and ambience.playing and Game.ambience_volume>0:
+   ambience_fade=create_tween()
+   ambience_fade.tween_property(ambience,"volume_db",target,.55).set_trans(Tween.TRANS_SINE)
+  else:
+   ambience.volume_db=target
+  if not ambience.playing and DisplayServer.get_name()!="headless":
+   ambience.play()
 
 func set_levels(effects: float, waves: float, persist: bool = true) -> void:
  Game.effects_volume = clampf(effects, 0, 1)

@@ -16,6 +16,9 @@ var name_overlay: Control
 var name_input: LineEdit
 var name_error: Label
 var sound_button: Button
+var title: Label
+var puppy: TextureRect
+var controls: PanelContainer
 
 func _ready() -> void:
 	add_to_group("responsive_scenes")
@@ -32,45 +35,66 @@ func _ready() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(shade)
-	var margin = MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var safe_edges = UI.safe_insets(40)
-	for edge in safe_edges:
-		margin.add_theme_constant_override("margin_" + edge, safe_edges[edge])
-	add_child(margin)
-	var row = BoxContainer.new()
-	row.add_theme_constant_override("separation", 32)
-	margin.add_child(row)
-	var panel = UI.card()
-	panel.custom_minimum_size.x = 490
-	panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(panel)
-	var content = UI.column(24)
-	panel.add_child(content)
-	content.add_child(UI.label(ProjectSettings.get_setting("application/config/name"), 60))
+	title = UI.control_caption(ProjectSettings.get_setting("application/config/name"), 76, UI.PRIMARY)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_outline_color", UI.PRIMARY)
+	title.add_theme_constant_override("outline_size", 16)
+	title.add_theme_color_override("font_shadow_color", Color("19474380"))
+	title.add_theme_constant_override("shadow_offset_y", 9)
+	add_child(title)
+	controls = UI.card()
+	controls.set_meta("screen_layout_manual", true)
+	var surface = UI.style(BeachStyle.PAPER, 42)
+	surface.set_border_width_all(0)
+	controls.add_theme_stylebox_override("panel", surface)
+	add_child(controls)
+	var content = UI.column(12)
+	controls.add_child(content)
 	start_button = UI.button("Continue" if Game.intro_seen else "Start Adventure", enter_game, UI.PRIMARY)
-	start_button.custom_minimum_size.y = 88
+	UI.pill(start_button, UI.PRIMARY)
+	start_button.add_theme_font_size_override("font_size", 31)
+	start_button.custom_minimum_size.y = 96
 	content.add_child(start_button)
 	var secondary = HBoxContainer.new()
 	secondary.add_theme_constant_override("separation", 12)
 	content.add_child(secondary)
 	var help_button = UI.button("How to Play", show_guide, Color("fff0cf"))
+	UI.pill(help_button, Color("ffdfa0"))
 	help_button.add_theme_font_size_override("font_size", 23)
 	secondary.add_child(help_button)
 	sound_button = UI.button("Settings", show_sound_settings, Color("fff0cf"))
+	UI.pill(sound_button, Color("c8e7df"))
 	sound_button.add_theme_font_size_override("font_size", 23)
 	secondary.add_child(sound_button)
-	var puppy = TextureRect.new()
-	puppy.texture = Art.dog_pose(Game.breed)
+	puppy = TextureRect.new()
+	puppy.texture = Art.sitting_pose(false) if Game.breed=="Shiba Inu" else Art.dog_pose(Game.breed)
+	puppy.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	puppy.material = UI.art_cutout()
 	puppy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	puppy.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	puppy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	puppy.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	puppy.custom_minimum_size.y = 240
 	puppy.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(puppy)
-	resized.connect(func(): ScreenLayout.schedule())
+	add_child(puppy)
+	resized.connect(arrange_screen)
+	arrange_screen()
+
+func arrange_screen() -> void:
+	if not is_instance_valid(puppy): return
+	var safe = UI.safe_insets(28)
+	var room = Rect2(Vector2(safe.left,safe.top), size-Vector2(safe.left+safe.right,safe.top+safe.bottom))
+	var tall = size.y > size.x
+	var center = room.get_center()
+	var column_x = center.x if tall else room.position.x + room.size.x*.25
+	title.add_theme_font_size_override("font_size",clampi(int(room.size.x*(.113 if tall else .083)),42,86))
+	title.reset_size()
+	controls.size = Vector2(minf(620,room.size.x*(1.0 if tall else .48)),controls.get_combined_minimum_size().y)
+	controls.position = Vector2(column_x-controls.size.x*.5,room.end.y-controls.size.y if tall else center.y-50)
+	title.position = Vector2(column_x-title.size.x*.5,room.position.y+room.size.y*.09 if tall else controls.position.y-title.size.y-36)
+	# Use the rug as the baseline. Short screens also need room for both button rows.
+	var floor_y = minf(size.y*.74,controls.position.y-24) if tall else size.y*.80
+	var height = minf(room.size.x*.67,floor_y-title.get_rect().end.y-20) if tall else minf(room.size.x*.39,room.size.y*.62)
+	puppy.size = Vector2.ONE*maxf(0,height)
+	puppy.position = Vector2((center.x if tall else room.position.x+room.size.x*.76)-puppy.size.x*.5,floor_y-puppy.size.y)
 
 func enter_game() -> void:
 	if not Game.name_chosen and not Game.intro_seen:
@@ -112,11 +136,11 @@ func show_guide() -> void:
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
 	content.add_child(UI.label("Your first little adventure", 34, UI.TEAL))
-	content.add_child(UI.hint_label(Game.personalize("HOME\nFeed, Play, Care and Rest keep Mochi's four needs happy. Feed raises Fullness. A higher bar means Mochi is more comfortable."), 25))
-	content.add_child(UI.hint_label("ISLAND\nTap a location to go there. Start Fetch at the Park or a Walk at the Beach. Outings need 15 Energy and an awake puppy. Completed steps save if you take a break.", 25))
-	content.add_child(UI.hint_label("BAG & SHOP\nBrowse Food, Toys, Care, Comfort and Accessories. Give food and treats from your Bag. Choose beds and toys in Decor, and bandanas in Wardrobe. Owned care benefits apply automatically. Normal care stays free.", 25))
-	content.add_child(UI.hint_label("GROWTH\nAdulthood takes 40 care moments and 60 minutes together. When your dog is ready, Nora celebrates on your first visit of a new day.", 25))
-	content.add_child(UI.hint_label("Open Journal for Island Life: training, friends, events and decorating. Tap the camera to take a picture; find it in Photos. Progress saves automatically.", 22))
+	content.add_child(UI.hint_label(Game.personalize("HOME\nTap Mochi for a pat. Each bar sits under its button. Feed fills a tummy, Play lifts spirits, Brush cleans a coat and Rest restores energy."), 25))
+	content.add_child(UI.hint_label("ISLAND\nTap a building or pinch to zoom. Try Fetch at the Park or a Walk at the Beach. You need an awake puppy with at least 15 Energy.", 25))
+	content.add_child(UI.hint_label("BAG & SHOP\nSpend island coins at June’s Shop. Open Menu and choose Bag for treats. Everyday care is free.", 25))
+	content.add_child(UI.hint_label("GROWTH\nAdulthood takes 40 care moments and 60 minutes together. Once your puppy is ready, Nora celebrates on your first visit of a new day.", 25))
+	content.add_child(UI.hint_label("MEMORIES\nAt Home, open Menu and choose Take photo. Tap Capture to save it in your album. Progress saves automatically.", 25))
 	content.add_child(UI.button("Got it!", close_guide, Color("bdeab0")))
 	var overlay = guide_overlay
 	var fit_guide = func():
@@ -198,6 +222,7 @@ func show_name_picker() -> void:
 	, Color("fff0cf")))
 
 func confirm_name() -> void:
+	if entering or not is_instance_valid(name_overlay): return
 	var old_name = Game.puppy_name
 	var old_choice = Game.name_chosen
 	Game.choose_name(name_input.text)
