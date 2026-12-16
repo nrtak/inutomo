@@ -13,6 +13,8 @@ const EFFECTS = {
  "step": preload("res://assets/audio/step.wav")
 }
 var ambience: AudioStreamPlayer
+# Audio tests can exercise playback through Godot's silent driver.
+var playback_enabled := DisplayServer.get_name() != "headless"
 var voices: Array[AudioStreamPlayer] = []
 var next_voice = 0
 var suspended = false
@@ -39,7 +41,7 @@ func _ready() -> void:
   if kind=="Play" or (kind=="Pet" and not Game.resting and not Game.is_puppy_napping()):
    play_effect("happy", -27)
  )
- if DisplayServer.get_name() != "headless":
+ if playback_enabled:
   set_enabled(Game.sound_enabled, false)
 
 func set_location(location: String) -> void:
@@ -59,7 +61,7 @@ func set_enabled(enabled: bool, persist: bool = true) -> void:
   Game.save_game()
 
 func play_effect(kind: String, volume: float = -23) -> void:
- if DisplayServer.get_name() == "headless" or not Game.sound_enabled or suspended or Game.effects_volume <= 0 or not EFFECTS.has(kind):
+ if not playback_enabled or not Game.sound_enabled or suspended or Game.effects_volume <= 0 or not EFFECTS.has(kind):
   return
  if kind=="step":
   var now=Time.get_ticks_msec()
@@ -104,7 +106,7 @@ func apply_mix(smooth: bool = false) -> void:
    ambience_fade.tween_property(ambience,"volume_db",target,.55).set_trans(Tween.TRANS_SINE)
   else:
    ambience.volume_db=target
-  if not ambience.playing and DisplayServer.get_name()!="headless":
+  if playback_enabled and not ambience.playing:
    ambience.play()
 
 func set_levels(effects: float, waves: float, persist: bool = true) -> void:

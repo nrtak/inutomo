@@ -295,20 +295,28 @@ func run() -> void:
  sliders[1].value = 77
  check(is_equal_approx(game.ambience_volume, 0.77) and is_equal_approx(game.effects_volume, 0.33), "Ambience and effects are independent")
  var sound=root.get_node("Sound")
+ sound.playback_enabled=true
  sound.set_enabled(true,false)
  sound.set_location("Beach")
+ if sound.ambience_fade and sound.ambience_fade.is_valid():
+  sound.ambience_fade.custom_step(1.0)
  var shore_db=sound.ambience.volume_db
  sound.set_location("Vet Clinic")
+ if sound.ambience_fade and sound.ambience_fade.is_valid():
+  sound.ambience_fade.custom_step(1.0)
  check(sound.ambience.volume_db<shore_db,"Indoor waves are quieter than at the shore")
  sound.set_levels(.33,0,false)
  sound.set_location("Harbor")
  check(not sound.ambience.playing and game.ambience_volume==0,"Visiting the harbor keeps a muted ocean silent")
  sound.set_levels(.33,.77,false)
+ check(sound.ambience.playing,"Raising the ocean volume resumes ambience")
  game.save_game()
  game.effects_volume = 1
  game.ambience_volume = 1
  game.load_game()
  check(is_equal_approx(game.ambience_volume, 0.77) and is_equal_approx(game.effects_volume, 0.33), "Audio levels survive reopening")
+ sound.set_enabled(false,false)
+ await create_timer(0.12).timeout
  menu.queue_free()
  await process_frame
  await process_frame

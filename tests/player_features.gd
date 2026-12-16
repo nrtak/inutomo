@@ -30,6 +30,7 @@ func run() -> void:
 	check(game.puppy_name.length() == 16, "Names fit the mobile UI")
 	game.choose_name("Mochita")
 	check(game.personalize("Meet Mochi!") == "Meet Mochita!", "Names can contain the default name")
+	sound.playback_enabled = true
 	sound.set_enabled(false)
 	sound.play_effect("feed")
 	check(not sound.ambience.playing, "Mute stops the ambience")
