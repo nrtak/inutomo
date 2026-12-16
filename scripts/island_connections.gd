@@ -210,6 +210,20 @@ static func greeting(game: Node, person: String, fallback: String) -> String:
 	var visits: int = game.life.connections.arrivals.get(person,0)
 	if visits%3==2: return fallback
 	var name: String = game.puppy_name
+	if person=="June" and game.life.festivals.Shells.visits>0:
+		return "Kai brought over the pink shell. Look at it on my wall!"
+	if person=="Owen" and game.life.memories.has("ferry_friend"):
+		return "Pippin still noses through my mailbag whenever I mention "+name+"."
+	if person=="Leah" and game.life.memories.has("water_stop"):
+		return "Nora put our water bowl by the rug. Look for it next time you’re at the Club."
+	if person=="Ben" and game.life.festivals.Run.visits>0:
+		return "Remember those flags? Nora helped me hang them for your race."
+	if person=="Kai" and game.life.festivals.Shells.visits>0:
+		return "June framed a shell from our hunt. Go have a look at the shop!"
+	if person=="Ren" and game.life.festivals.Lanterns.visits>0:
+		return "Owen kept the lanterns on the pier. I can see them from here."
+	if person=="Nora" and game.life.moments.gathered and IslandFestivals.fairground_open(game) and IslandJourney.available_season(game)!="":
+		return "Remember our first picnic? Now it’s your turn to host at the Fairground!"
 	if person=="Nora" and game.life.connections.mystery==5:
 		return "Our welcome star is back, thanks to you both!"
 	if person=="Ren" and game.life.moments.gathered:

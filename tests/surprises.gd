@@ -13,6 +13,8 @@ func check_fetch_spacing(fetch):
 	var player_box: Rect2=player.get_global_transform()*player.get_rect()
 	var guest_box: Rect2=guest.get_global_transform()*guest.get_rect()
 	check(not player_box.intersects(guest_box),"Both Fetch dogs stay visible throughout the game")
+	var reference=fetch.habitat.puppy.travel_height()*fetch.habitat.world.global_scale.y
+	check(guest_box.size.y>=reference*.65 and guest_box.size.y<=reference*1.15,"Fetch visitors remain at companion scale across poses")
 	check(fetch.habitat.get_global_rect().encloses(guest_box),"The visiting Fetch dog stays inside the field")
 func prepare(game,kind: String,buddy: String = "Momo"):
 	var persistent=game.life.surprises.duplicate(true)
@@ -169,6 +171,7 @@ func run():
 	check(main.page=="Fetch" and main.body.get_child(0).companion_name=="Momo","A tap on the visible visitor starts a game with that dog")
 	await settle()
 	check_fetch_spacing(main.body.get_child(0))
+	check(main.body.get_child(0).companion.material.get_shader_parameter("black_coat")==true,"Momo keeps her black coat during Fetch")
 	game.life.welcome_day=WelcomeDay.fresh()
 	game.set_process(false)
 	IslandSurprises.clear_active(game.life.surprises)
@@ -198,6 +201,14 @@ func run():
 		await settle()
 		var home_friend: Rect2=main.habitat.playmate.get_global_transform()*main.habitat.playmate.get_rect()
 		check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(home_friend),"An accepted visitor also fits the ordinary Home screen")
+		if dimensions.y>dimensions.x:
+			var player=main.habitat.puppy.sprite
+			var box: Rect2=player.get_global_transform()*player.get_rect()
+			check(not box.intersects(home_friend),"The visitor has a separate place at Home")
+			# The player's idle pose may already be curled up asleep.
+			var standing=main.habitat.puppy.travel_height()*main.habitat.world.global_scale.y
+			check(home_friend.size.y>=standing*.75 and home_friend.size.y<=standing*1.2,"The visitor matches the player's standing scale at Home")
+			check(main.habitat.playmate.material.get_shader_parameter("black_coat")==true,"Momo wears the black coat at Home")
 		main.show_page("Surprise")
 		await settle()
 		var surprise=main.world_host.get_node("NeighborSurpriseView")

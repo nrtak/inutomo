@@ -65,6 +65,10 @@ static func offer(game: Node) -> bool:
 		state.door_intro=true
 		state.kind="Visit"
 		state.buddy="Momo"
+	elif game.life.delivery.completed>0 and not game.life.memories.has("ferry_friend"):
+		state.kind="Visit"
+		state.buddy="Pippin"
+		IslandMemories.unlock(game,"ferry_friend")
 	elif random.randf()<0.35:
 		state.kind=["Visit","Visit","Toy","Basket","Parcel"][random.randi_range(0,4)]
 		if state.kind=="Visit": state.buddy=OWNERS.keys()[random.randi_range(0,2)]
@@ -80,6 +84,8 @@ static func info(game: Node) -> Dictionary:
 		var previous: String=state.history.get(state.buddy,"")
 		var text=state.buddy+" remembers you! Another little game?" if familiar else OWNERS[state.buddy]+" brought "+state.buddy+" for a gentle visit. Say hello?"
 		if familiar and previous=="Fetch": text=state.buddy+" remembers your last ball game and looks ready to play!"
+		if state.buddy=="Pippin" and game.life.memories.get("ferry_friend","")==state.day and state.day!="":
+			text="Owen brought Pippin over after your parcel run. Say hello?"
 		return {"text":text,"join":"Visit with "+state.buddy if state.accepted else "Welcome them","reaction":"Pet"}
 	if state.accepted: return {}
 	var spec: Dictionary=REQUESTS[state.kind]

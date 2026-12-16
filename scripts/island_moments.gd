@@ -93,11 +93,15 @@ static func complete(game: Node, kind: String) -> Dictionary:
 				game.remember("Our dog found sea glass beside Ren's sailing-boat mosaic.")
 			message = "Ren recognizes the sea glass. You can use this keepsake for his light display."
 		"Lighthouse":
+			message = "A light to come home to. Your sunshine bandana keeps this day with you."
 			if not state.gathered:
 				state.gathered = true
 				game.items.SunshineBandana = 1
 				game.remember("A light for everyone: Nora, Ren, Momo and our dog gathered by the restored lighthouse.")
-			message = "A light to come home to. Your sunshine bandana keeps this day with you."
+				if IslandJourney.available_season(game)!="":
+					message += " Nora saved you a place to host at the Fairground."
+				elif not IslandFestivals.fairground_open(game):
+					message += " Join two different festivals to open the Fairground."
 	if kind not in ["Home", "Recall"]:
 		game.cooldowns.IslandMoment = 5.0
 		game.needs.Happiness = minf(100, game.needs.Happiness + 3)

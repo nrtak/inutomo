@@ -26,7 +26,7 @@ func _ready() -> void:
 	dog.wake_briefly()
 	dog.expression_time=0
 	if state.kind!="Visit":
-		if state.route=="Beach": host.habitat.use_scenery(BeachStyle.BACKGROUND,"Beach Arrival")
+		if state.route=="Beach": host.habitat.use_scenery("Beach Arrival")
 		dog.walk_area=WalkArea.AREAS.Park
 		dog.barriers.clear()
 		dog.position=Vector2(640,600)
@@ -93,7 +93,6 @@ func _ready() -> void:
 		dog.bed_barrier=Rect2()
 		if host.habitat.decor_sprites.has("Feed"): host.habitat.decor_sprites.Feed.visible=false
 		host.habitat.visiting_buddy=state.buddy
-		host.habitat.surprise_guest_key=state.buddy
 		host.habitat.show_playmate()
 		var familiar=int(Game.life.adventure.buddies.get(state.buddy,{}).get("visits",0))>=2
 		host.habitat.playmate.position=WalkArea.destination(dog.walk_area,dog.active_barriers(),Vector2(745 if familiar else 835,560))

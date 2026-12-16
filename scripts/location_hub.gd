@@ -22,8 +22,6 @@ var plans_mode = false
 var secondary_store: VBoxContainer
 var shell_patch: TextureButton
 var invitation_ball: TextureButton
-var invitation_art: TextureRect
-var arrival_clock=0.0
 
 static func plans_title(place: String) -> String:
  return {"Vet Clinic":"Care & health records","Shop":"Picks & errands","Park":"Park plans","Beach":"Walks & beach plans","Harbor":"Harbor stories","Keeper’s Cottage":"Cottage plans","Lighthouse":"Lighthouse plans","Lighthouse Room":"Lookout plans","Puppy Club":"Neighbor requests"}.get(place,place+" plans")
@@ -189,6 +187,11 @@ func _ready() -> void:
    var guest=IslandFestivals.fair_guest()
    var stall=IslandFestivals.FAIR_STALLS[guest]
    add_primary(stall[0],Art.speaker_face(guest),func(): host.show_resident(IslandFestivals.PORTRAITS[guest],guest,stall[0],stall[1]),Color("c8eddd"))
+   var season=IslandJourney.available_season(Game)
+   if season!="" and Game.life.adventure.hosting=="":
+    add_primary("Host a gathering",preload("res://assets/manga/ui/welcome_ribbon.svg"),host_gathering,Color("f9d8e2"))
+   elif season!="" and IslandJourney.hosting_finale(Game)!=gathering:
+    add_primary("Hosting plans",preload("res://assets/manga/ui/menu_journal.svg"),host.request_page.bind("Life:Daily"))
    if not Game.life.memories.has("fair_pennant"):
     var pennant=add_primary("Sign pennant",preload("res://assets/manga/ui/welcome_ribbon.svg"),hang_pennant,Color("f9d8e2"))
     pennant.name="WelcomePennant"
@@ -280,6 +283,7 @@ func _ready() -> void:
 func add_invitation_ball() -> void:
  var greeting=host.world_host.get_node("LocationGreeting")
  host.habitat.puppy.offers_fetch=true
+ if Game.can_explore(): host.habitat.puppy.arrival_frame=7
  invitation_ball=TextureButton.new()
  invitation_ball.name="FetchInvitation"
  invitation_ball.ignore_texture_size=true
@@ -287,13 +291,6 @@ func add_invitation_ball() -> void:
  invitation_ball.tooltip_text="Roll the ball"
  invitation_ball.accessibility_name="Roll the ball to "+Game.puppy_name
  invitation_ball.size=Vector2(76,76)
- invitation_art=TextureRect.new()
- invitation_art.texture=Goods.picture("Toy")
- invitation_art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
- invitation_art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- invitation_art.mouse_filter=Control.MOUSE_FILTER_IGNORE
- invitation_art.material=UI.art_cutout()
- invitation_ball.add_child(invitation_art)
  greeting.add_child(invitation_ball)
  invitation_ball.visible=Game.can_explore()
  invitation_ball.pressed.connect(func():
@@ -302,7 +299,7 @@ func add_invitation_ball() -> void:
   if host.page=="Fetch": host.body.get_child(0).roll_invitation_ball()
  )
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
  if plans_mode or not is_instance_valid(host) or not is_instance_valid(host.habitat) or host.page!=location: return
  if Game.paused_at>0 or host.has_open_overlay(): return
  var room=host.habitat
@@ -312,26 +309,12 @@ func _process(delta: float) -> void:
   if is_instance_valid(invitation_ball): invitation_ball.hide()
   set_process(false)
   return
- arrival_clock+=delta
  if location=="Park" and is_instance_valid(invitation_ball):
-  var paws=room.get_global_transform().affine_inverse()*dog.global_position
-  var diameter=clampf(dog.pose_height()*dog.global_scale.y/room.get_global_transform().get_scale().y*.21,20,68)
-  invitation_art.size=Vector2.ONE*diameter
-  invitation_art.position=(invitation_ball.size-invitation_art.size)*.5
+  # The dog draws the toy under its muzzle. Only the hit target lives in the HUD.
+  dog.arrival_frame=7
   invitation_ball.show()
-  var lane_right=room.size.x-UI.safe_insets(24).right-BeachStyle.column_width(room.size,UI.safe_insets(24))
-  var portrait=room.size.y>room.size.x
-  var roll_distance=room.size.x*(-.14 if portrait else .12)
-  var resting_point=Vector2(clampf(paws.x+roll_distance,44,maxf(44,lane_right-44)),paws.y+(6 if portrait else -8))
-  if arrival_clock<1.45 and not Game.reduce_motion and Game.breed=="Shiba Inu":
-   dog.arrival_frame=6 if arrival_clock<.50 else 8+int((arrival_clock-.50)*8)%4
-   dog.arrival_offset=(1-smoothstep(.50,1.45,arrival_clock))*32.0
-   var mouth=room.get_global_transform().affine_inverse()*room.world.to_global(dog.fetch_muzzle())
-   invitation_ball.position=mouth.lerp(resting_point,smoothstep(.18,.54,arrival_clock))-invitation_ball.size*.5
-  else:
-   dog.arrival_frame=-1
-   invitation_ball.position=resting_point-invitation_ball.size*.5
-   set_process(false)
+  var center=dog.action_item.global_position if dog.action_item.visible else room.world.to_global(dog.fetch_muzzle())
+  invitation_ball.position=invitation_ball.get_parent().get_global_transform().affine_inverse()*center-invitation_ball.size*.5
 
 func add_shell_patch() -> void:
  var greeting=host.world_host.get_node("LocationGreeting")
@@ -394,6 +377,12 @@ func organize_dock() -> void:
    button.queue_free()
   elif button.text in daily_actions.get(location,[]):
    button.reparent(primary_actions)
+ # Give a current errand a slot without adding a second row.
+ for button in choices.get_children():
+  if button.text not in ["Pack picnic treats","Deliver parcel","Bring the star home"]: continue
+  if primary_actions.get_child_count()>=4: primary_actions.get_child(-1).reparent(choices)
+  button.reparent(primary_actions)
+  break
  for grid in [primary_actions,choices]:
   grid.visible=grid.get_child_count()>0
   if not grid.visible: continue
@@ -428,7 +417,7 @@ func dock_tile(button: Button) -> void:
   if button==groom_button: caption.text="Groom\n12 coins"
   var picture: Control=button.get_meta("picture")
   if button.get_parent()==primary_actions:
-   caption.text={"Food & treats":"Treats","Toys & care":"Toys","Style & beds":"Style","Go for a walk":"Walk","Resume Walk":"Resume","Beach cleanup":"Cleanup","Health history":"Records","Visit observation room":"Lookout","Take a keepsake photo":"Photo","Explore with Ren":"Explore","Collect lantern kit":"Lantern kit","Collect repair crate":"Repair crate"}.get(caption.text,caption.text)
+   caption.text={"Pack picnic treats":"Pack treats","Deliver parcel":"Deliver","Bring the star home":"Return star","Host a gathering":"Host","Hosting plans":"Hosting","Food & treats":"Treats","Toys & care":"Toys","Style & beds":"Style","Go for a walk":"Walk","Resume Walk":"Resume","Beach cleanup":"Cleanup","Health history":"Records","Visit observation room":"Lookout","Take a keepsake photo":"Photo","Explore with Ren":"Explore","Collect lantern kit":"Lantern kit","Collect repair crate":"Repair crate"}.get(caption.text,caption.text)
    var key={"Festivals":"Events","Treats":"Feed","Toys":"Play","Play Fetch":"Play","Resume Fetch":"Play","Records":"Stories","Story Journal":"Stories","Grooming":"Care","Parcels":"Bag"}.get(caption.text,caption.text)
    UI.dock_icon(button,"Care" if button==groom_button else key)
    if caption.text.length()>10: caption.add_theme_font_size_override("font_size",20)
@@ -1006,6 +995,12 @@ func add_today_menu() -> void:
 
 func beach_picture(index: int) -> Texture2D:
  return BeachStyle.activity_picture(index)
+
+func host_gathering() -> void:
+ if IslandJourney.start_hosting(Game):
+  host.request_page("Life:Daily")
+ else:
+  host.show_feedback("A little rest or care first. The neighbors will wait.")
 
 func hang_pennant() -> void:
  if not Game.can_explore():

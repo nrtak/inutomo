@@ -123,6 +123,11 @@ func run():
 				check(Rect2(Vector2.ZERO,Vector2(dimensions)).encloses(button.get_global_rect()),"Scene props remain reachable: "+id+str(dimensions)+str(button.get_global_rect()))
 			for stage in 3:
 				if id=="Run":
+					check(festival.buddies[0].material.get_shader_parameter("black_coat")==true,"Momo is distinct from the player's Shiba at the race")
+					if dimensions.y>dimensions.x:
+						var player_box: Rect2=dog.sprite.get_global_transform()*dog.sprite.get_rect()
+						for other in festival.buddies:
+							check(not player_box.intersects(other.get_global_transform()*other.get_rect()),"Race lanes keep paws clear of the player "+str(player_box)+" vs "+str(other.get_global_transform()*other.get_rect()))
 					festival.press_action()
 					festival.meter.value=50
 					festival.press_action()

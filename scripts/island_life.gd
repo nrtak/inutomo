@@ -250,6 +250,7 @@ static func deliver_parcel(game: Node, place: String) -> String:
 	if game.items.get("Treat",0) < Goods.ITEMS.Treat.limit:
 		game.items.Treat = game.items.get("Treat",0) + 1
 		bonus = " A puppy biscuit was added to your Bag."
+	if delivery.completed==1: bonus+=" Pippin followed the parcel cart. Owen will bring him by to say hello!"
 	game.remember("Delivered a Harbor parcel to " + person + ".")
 	game.changed.emit()
 	game.save_game()
@@ -315,6 +316,8 @@ static func valid(data: Variant) -> bool:
 		return false
 	if not IslandAdventure.valid(data.get("adventure", {})):
 		return false
+	var season=data.get("adventure",{}).get("hosting","")
+	if season!="" and (season in data.get("picture_pages",{}) or not data.get("moments",{}).get("gathered",false)): return false
 	if data.get("adventure",{}).get("tower_visited",false) and not data.get("story",{}).get("beacon_checked",false):
 		return false
 	if not IslandActivities.valid(data.get("beach", {})):

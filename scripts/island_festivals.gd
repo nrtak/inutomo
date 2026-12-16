@@ -122,7 +122,9 @@ static func advance(game: Node, id: String, expected: int, success: bool = true,
 		if all_joined: IslandMemories.unlock(game,"festival_tour")
 		for person in EVENTS[id].neighbors: IslandLife.talk(game,person)
 		game.remember("Shared the "+EVENTS[id].name+" with "+", ".join(EVENTS[id].neighbors)+".")
-		text="Everyone thanks you for joining! "+IslandLife.coin_reward_text(earned)+(" Happiness +%d." % happiness_gained if happiness_gained>0 else " A happy memory is saved.")
+		var ending=IslandJourney.finish_hosting(game,id)
+		if ending.is_empty(): ending="Everyone thanks you for joining!"
+		text=ending+" "+IslandLife.coin_reward_text(earned)+(" Happiness +%d." % happiness_gained if happiness_gained>0 else " A happy memory is saved.")
 		if not already_open and fairground_open(game):
 			text+=" Nora opened the Fairground gate at Puppy Club!"
 			game.remember("Nora opened the Fairground gate at Puppy Club.")

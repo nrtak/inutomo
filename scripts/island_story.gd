@@ -108,11 +108,12 @@ static func advance(game: Node, action: String) -> String:
     "repair_supplies":"Owen handed over the repair crate. Take it to Ren at the cottage.",
     "path_repaired":"The cottage path is tidy and repaired! Next, let's add a sea-glass display beside the lantern.",
     "lens_polished":"The display lens sparkles beside your sea glass. Your keepsake stays in your collection.",
-    "beacon_checked":"Ren checked the beacon while you waited safely at the cottage. A welcoming light again! You earned 15 coins. Ren can now welcome you into the lighthouse observation room."
+    "beacon_checked":"The beacon shines again! You earned 15 coins and Ren opened the observation room."
    }
    message = messages[action]
    memory = {"repair_supplies":"Collected Ren's repair crate.", "path_repaired":"Helped Ren repair the cottage path.", "lens_polished":"Helped polish Ren's sea-glass display lens.", "beacon_checked":"Finished Ren's restoration chapter and checked the beacon."}[action]
    if action == "beacon_checked":
+    message += " Bring Nora and Momo to see the light." if game.life.welcome_day.celebrated else " Meet Nora at Welcome Day and invite her to see it."
     IslandMemories.keep_page(game,"beacon")
     game.coins = mini(1000000, game.coins + 15)
   _:

@@ -59,13 +59,13 @@ func _ready() -> void:
 	if Game.can_explore(): dog.wake_briefly()
 	dog.expression_time=0
 	if event_id=="Run":
-		host.habitat.use_scenery(MomentArt.background("Recall"),"Moment:Recall")
+		host.habitat.use_scenery("Moment:Recall")
 	if event_id=="Shells":
-		host.habitat.use_scenery(BeachStyle.BACKGROUND,"Beach Arrival")
+		host.habitat.use_scenery("Beach Arrival")
 		dog.walk_area=WalkArea.AREAS.Park
 		dog.barriers.clear()
 	if host.event_origin=="Fairground" and event_id in ["Run","Picnic","Tricks"]:
-		host.habitat.use_scenery(Art.background("Fairground"),"Fairground")
+		host.habitat.use_scenery("Fairground")
 	dog.position=WalkArea.destination(dog.walk_area,dog.active_barriers(),Vector2(640,600))
 	dog.target=dog.position
 	if event_id=="Picnic":
@@ -100,7 +100,12 @@ func _ready() -> void:
 	var names=UI.label(" & ".join(spec.neighbors),22,UI.TEAL)
 	names.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	neighbors.add_child(names)
-	narration=UI.hint_label(spec.intro,22)
+	var intro: String=spec.intro
+	if IslandJourney.hosting_finale(Game)==event_id and state.step<3:
+		intro=IslandJourney.PROJECTS[Game.life.adventure.hosting][3]
+	elif IslandJourney.linked_festival(Game)==event_id and event_id!="Tricks":
+		intro=IslandJourney.FOLLOW_UP[event_id]
+	narration=UI.hint_label(intro,22)
 	speech.add_child(narration)
 	footer=UI.card()
 	add_child(footer)
@@ -128,10 +133,12 @@ func _ready() -> void:
 	action_button.custom_minimum_size.y=62
 	column.add_child(action_button)
 	if event_id in ["Run","Picnic","Tricks"]:
-		for breed in ["Shiba Inu","Golden Retriever"]:
+		for name in ["Momo","Pippin"]:
+			var breed: String=IslandAdventure.BUDDIES[name].breed
 			var buddy=Sprite2D.new()
 			buddy.texture=Art.dog_pose(breed)
-			buddy.material=UI.art_cutout()
+			buddy.material=UI.buddy_ink(name)
+			buddy.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			buddy.set_meta("breed",breed)
 			buddy.offset.y=-buddy.texture.get_height()*0.5
 			host.habitat.world.add_child(buddy)
@@ -214,7 +221,7 @@ func refresh() -> void:
 
 func race_friend(i: int, progress: float) -> Vector2:
 	if size.y>size.x:
-		return Vector2(lerpf(320.0+i*295,690.0+i*265,progress),275+i*20)
+		return Vector2(lerpf(295.0+i*375,610.0+i*375,progress),190+i*12)
 	return Vector2(390+430*progress,535+i*80)
 
 func buddy_height() -> float:
@@ -235,6 +242,10 @@ func arrange() -> void:
 	dog.scale=Vector2.ONE*(PuppyActor.SCENE_ZOOM*minf(2.3,280.0/maxf(1,dog.awake_height()*host.habitat.world.scale.y)) if portrait else 1.0)
 	# Three dogs share the front of the picnic and trick stages.
 	var width_share=.29 if event_id in ["Picnic","Tricks"] else .42*PuppyActor.SCENE_ZOOM
+	if event_id=="Run" and portrait:
+		# Leave a clear lane for the other two dogs even at the finish line.
+		width_share=.39
+		dog.scale=Vector2.ONE*minf(dog.scale.x,345.0/dog.awake_height())
 	dog.screen_width_limit=size.x*width_share/maxf(.01,host.habitat.world.scale.y*dog.scale.x) if portrait else INF
 	var width=minf(580,size.x-safe.left-safe.right) if portrait else minf(480,(size.x-safe.left-safe.right-28)*.5)
 	speaker_card.size=Vector2(width,speaker_card.get_combined_minimum_size().y)

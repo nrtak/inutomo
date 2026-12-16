@@ -153,7 +153,8 @@ func run():
 			check(dog.action_item.visible and dog.action_item_kind==kind,"Care, treats and play show the actual object being used: "+kind)
 	main.show_page("Moment:Lighthouse")
 	await settle()
-	check(main.habitat.background.material==lighting.material_for("Moment:Lighthouse"),"Lighthouse story artwork also follows night and weather lighting")
+	check(main.habitat.background.texture==Art.background("Moment:Lighthouse",true),"The gathering uses its portrait sunset terrace")
+	check(main.habitat.background.material==lighting.material_for("Moment:Lighthouse Portrait"),"Lighthouse story artwork also follows night and weather lighting")
 	IslandWeather.preview=""
 	lighting.refresh(true)
 	main.queue_free()

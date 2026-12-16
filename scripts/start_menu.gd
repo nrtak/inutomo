@@ -22,12 +22,11 @@ func _ready() -> void:
 	Game.set_process(false)
 	Sound.set_location("Home")
 	var background = TextureRect.new()
-	background.texture = Art.HOME
-	Daylight.apply_to(background)
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+	Daylight.apply_home(background)
 	var shade = ColorRect.new()
 	shade.color = Color(0.12, 0.20, 0.20, 0.10)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

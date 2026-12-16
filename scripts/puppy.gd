@@ -58,13 +58,13 @@ var contact_frame = 0
 var pickup_frame = 6
 # Lower lip centers in the original interaction sheet.
 const GRIPS = [Vector2(327,191),Vector2(667,129),Vector2(1025,110),Vector2(1396,179),
-	Vector2(288,566),Vector2(634,598),Vector2(985,645),Vector2(1395,556),
-	Vector2(336,862),Vector2(698,862),Vector2(1064,862),Vector2(1428,862)]
-var upper_lip: Sprite2D
+	Vector2(288,566),Vector2(634,598),Vector2(981,646),Vector2(1387,556),
+	Vector2(327,862),Vector2(689,862),Vector2(1055,862),Vector2(1417,862)]
+var upper_lip: Polygon2D
+var lip_frame=-1
 var shop_grip = false
 var arrival_frame = -1
 var offers_fetch = false
-var arrival_offset = 0.0
 const CONTACT_BARE = preload("res://assets/manga/puppies/shiba_interaction_bare.png")
 const CONTACT_DRESSED = preload("res://assets/manga/puppies/shiba_interaction_dressed.png")
 # Each cell shares a baseline for the paws. Bounds include the antialiased outline.
@@ -142,8 +142,8 @@ func _ready() -> void:
 	style_material.shader = preload("res://scripts/dog_style.gdshader")
 	pet_material = style_material.duplicate()
 	add_child(sprite)
-	upper_lip=Sprite2D.new()
-	upper_lip.region_enabled=true
+	upper_lip=Polygon2D.new()
+	upper_lip.antialiased=true
 	upper_lip.z_index=2
 	upper_lip.hide()
 	sprite.add_child(upper_lip)
@@ -169,6 +169,8 @@ func _ready() -> void:
 func set_breed() -> void:
 	reset_idle()
 	current_breed = Game.breed
+	for ink in [sleep_material,style_material,pet_material,wag_material]:
+		if ink: ink.set_shader_parameter("shiba_frames",current_breed=="Shiba Inu")
 	puppy_size = Game.is_puppy()
 	prepare_walk_frames()
 	var baby = Game.is_puppy()
@@ -319,6 +321,10 @@ func show_expression() -> void:
 	if expression_kind=="Watch Ben":
 		show_reaction_pose("Tilt")
 		sprite.flip_h=true
+		return
+	if expression_kind=="Offer ball":
+		show_contact_frame(7,pose_height())
+		reaction_icon.hide()
 		return
 	if expression_kind=="Ball memory":
 		if Game.breed=="Shiba Inu": show_quiet_frame(0)
@@ -630,7 +636,7 @@ func _process(delta: float) -> void:
 	update_action_item(delta)
 	update_upper_lip()
 	attention_time=maxf(0,attention_time-delta)
-	if attention_time>0 and not Game.resting and not napping and move_speed<1 and (reaction_time<=0 or reaction_kind not in ["Feed","Pet","Play"]) and trick_command.is_empty():
+	if attention_time>0 and not is_contact_pose() and not Game.resting and not napping and move_speed<1 and (reaction_time<=0 or reaction_kind not in ["Feed","Pet","Play"]) and trick_command.is_empty():
 		sprite.flip_h=attention_left
 		if not Game.reduce_motion: sprite.rotation+=sin(minf(1,attention_time)*PI)*(-0.025 if attention_left else 0.025)
 	celebration_time=maxf(0,celebration_time-delta)
@@ -675,11 +681,14 @@ func place_brush(elapsed: float) -> void:
 
 func update_action_item(delta: float) -> void:
 	if not is_instance_valid(action_item): return
-	if welcome_ball and welcome_duration>0 and expression_time>0 and expression_kind=="Greet" and is_contact_pose() and contact_frame==7 and not Game.reduce_motion and not Game.resting:
+	var invitation=offers_fetch and arrival_frame==7 and location_portrait
+	var bringing_ball=expression_kind=="Offer ball" or (welcome_ball and welcome_duration>0 and expression_kind=="Greet")
+	var greeting=bringing_ball and expression_time>0 and not Game.reduce_motion and is_contact_pose() and contact_frame==7
+	if (invitation or greeting) and not Game.resting:
 		action_item_kind="Play"
 		action_item.texture=Goods.picture("Toy")
 		action_item.visible=true
-		action_item.modulate.a=minf(1,expression_time*5)
+		action_item.modulate.a=1.0 if invitation else minf(1,expression_time*5)
 		action_item.rotation=0
 		action_item.position=transform.affine_inverse()*fetch_muzzle()
 		action_item.scale=Vector2.ONE*(visible_size.y*base_scale*.165/action_item.texture.get_width())
@@ -715,7 +724,10 @@ func update_action_item(delta: float) -> void:
 				var ground=paw+Vector2((1 if sprite.flip_h else -1)*height*.14*(1-roll),0)
 				var point=ground.lerp(fetch_muzzle(),smoothstep(.56,.85,elapsed)) if elapsed<.85 else fetch_muzzle()
 				action_item.position=transform.affine_inverse()*point
-				action_item.rotation=roll*PI if elapsed<.74 and not Game.reduce_motion else 0.0
+				if not Game.reduce_motion:
+					# The paw pushes toward the muzzle, then the seam holds its angle.
+					var radius=action_item.texture.get_width()*action_item.scale.x*.5
+					action_item.rotation=(-1 if sprite.flip_h else 1)*roll*height*.14/radius
 			else:
 				action_item.position=Vector2(width*.36,-object_size*.4)
 		_:
@@ -743,10 +755,9 @@ func _animate(delta: float) -> void:
 		set_breed()
 	if dressed_walk != outfit_equipped():
 		prepare_walk_frames()
-	if location_portrait and arrival_frame>=0 and not Game.resting and not Game.reduce_motion and Game.breed=="Shiba Inu":
-		sprite.flip_h=shop_grip
+	if location_portrait and arrival_frame>=0 and not Game.resting and (offers_fetch or not Game.reduce_motion) and Game.breed=="Shiba Inu":
+		sprite.flip_h=shop_grip or offers_fetch
 		show_contact_frame(arrival_frame,pose_height())
-		sprite.position.x=arrival_offset/maxf(.01,scale.x)
 		return
 	if expression_time>0:
 		if Game.resting or PuppyHealth.unwell(Game) or position.distance_to(target)>1:
@@ -1195,16 +1206,21 @@ func update_upper_lip() -> void:
 	var playing=action_item.visible and action_item_kind=="Play" and action_item.texture==Goods.picture("Toy")
 	upper_lip.visible=is_contact_pose() and contact_frame>=6 and (returning_ball or fetch_mouth_down or carrying_toy or playing or shop_grip)
 	if not upper_lip.visible: return
-	# Layer the upper lip over the ball, in the same pose and outfit as the body.
+	upper_lip.scale=Vector2(-1 if sprite.flip_h else 1,1)
+	upper_lip.position=contact_offset(contact_frame,GRIPS[contact_frame])*upper_lip.scale
+	if lip_frame==contact_frame and upper_lip.texture==sprite.texture: return
+	lip_frame=contact_frame
+	# Trace the jaw on the original sheet so the ball tucks under the muzzle.
 	var bite: Vector2=GRIPS[contact_frame]
-	var patch=Rect2(bite-Vector2(38,28),Vector2(68,20))
+	var edge=PackedVector2Array([Vector2(-30,-35),Vector2(30,-35),Vector2(30,-21),Vector2(7,-11),Vector2(-4,-9),Vector2(-19,-11),Vector2(-30,-16)])
+	if contact_frame==6:
+		edge=PackedVector2Array([Vector2(-25,-36),Vector2(33,-36),Vector2(33,-16),Vector2(13,-5),Vector2(2,-6),Vector2(-9,-12),Vector2(-18,-22)])
+	elif contact_frame==7:
+		edge=PackedVector2Array([Vector2(-30,-36),Vector2(30,-36),Vector2(30,-30),Vector2(18,-17),Vector2(5,-10),Vector2(-7,-11),Vector2(-22,-15),Vector2(-30,-20)])
 	upper_lip.texture=sprite.texture
 	upper_lip.material=sprite.material
-	upper_lip.region_rect=patch
-	upper_lip.flip_h=sprite.flip_h
-	var box: Rect2=CONTACT_BOUNDS[contact_frame]
-	upper_lip.position=patch.get_center()-box.position-Vector2(box.size.x*.5,box.size.y)
-	if sprite.flip_h: upper_lip.position.x*=-1
+	upper_lip.polygon=edge
+	upper_lip.uv=Transform2D(0,bite)*edge
 
 func fetch_muzzle() -> Vector2:
 	if is_contact_pose(): return contact_point(contact_frame,GRIPS[contact_frame])

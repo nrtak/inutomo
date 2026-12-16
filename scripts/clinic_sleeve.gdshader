@@ -13,7 +13,9 @@ void fragment() {
 	vec2 wrist = chest_offset * smoothstep(.42,.64+chest_offset.x,UV.x);
 	uv -= wrist * smoothstep(.235,.294+wrist.y,UV.y)
 		* (1.0-smoothstep(.398+wrist.y,.474,UV.y));
-	vec4 pixel = texture(TEXTURE,uv)*tint;
+	vec2 ink_uv = uv;
+	#include "res://scripts/portrait_sampling.gdshaderinc"
+	vec4 pixel = ink_sample*tint;
 	if (hand_only && (uv.x < .40 || uv.y < .29 || uv.y > .455)) pixel.a = 0.0;
 	COLOR = pixel;
 }

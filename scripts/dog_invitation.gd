@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 			IslandSurprises.offer(Game)
 		if host.return_memory_pending and home_clock>=6 and host.habitat.puppy.ready_for_growth_moment():
 			host.return_memory_pending=false
-			if Game.life.surprises.kind.is_empty():
+			if Game.life.surprises.kind.is_empty() and not show_story_cue():
 				IslandConnections.offer(Game,true)
 		if home_clock>=75:
 			home_clock = 0
@@ -137,6 +137,30 @@ func _process(delta: float) -> void:
 	join_button.disabled = not IslandSurprises.eligible(Game) if surprise_shown else IslandConnections.invitation_wait(Game)>0
 	arrange()
 
+# A familiar object hints at the next outing without adding a second prompt.
+func show_story_cue() -> bool:
+	var state: Dictionary=Game.life.connections
+	if state.invitation!="" or state.recall_day>=IslandLife.today() or not Game.active_outing.is_empty(): return false
+	var task=IslandJourney.next(Game)
+	if not task.has("thread"): return false
+	var dog=host.habitat.puppy
+	if Game.reduce_motion or dog.carrying_toy or dog.expression_time>0 or dog.action_item_time>0 or task.thread=="Care": return true
+	match task.place:
+		"Moment:Home","Fetch","Festival:Run":
+			if Game.breed!="Shiba Inu" or not dog.begin_expression("Offer ball",2.6): return false
+			dog.target=dog.position
+			dog.motion_velocity=Vector2.ZERO
+		"Moment:Beach","Festival:Shells":
+			if not Game.life.moments.shell: return true
+			dog.show_action_item(MomentArt.prop("Shell"),"Memory",2.8)
+		"Festival:Lanterns","Moment:Lighthouse":
+			dog.show_action_item(preload("res://assets/manga/ui/lantern.svg"),"Memory",2.8)
+		_:
+			return false
+	state.recall_day=IslandLife.today()
+	Game.save_game()
+	return true
+
 func place_remembered_ball() -> void:
 	var room: Habitat=host.habitat
 	var dog=room.puppy
@@ -182,9 +206,17 @@ func show_door_guest() -> void:
 	,Color("e7dff2"))
 	door_guest.name="DoorVisitor"
 	door_guest.set_meta("buddy",buddy)
-	door_guest.icon=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
-	door_guest.expand_icon=true
-	door_guest.add_theme_constant_override("icon_max_width",46)
+	var icon=TextureRect.new()
+	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.texture=Art.dog_pose(IslandAdventure.BUDDIES[buddy].breed)
+	icon.material=UI.buddy_ink(buddy)
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	icon.position=Vector2(10,8)
+	icon.size=Vector2(46,46)
+	door_guest.add_child(icon)
+	door_guest.alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	door_guest.add_theme_font_size_override("font_size",22)
 	door_guest.custom_minimum_size=Vector2(232,62)
 	door_guest.accessibility_name=door_guest.text
@@ -244,9 +276,8 @@ func arrange() -> void:
 	var width = minf(600 if face.visible else 400,host.size.x-safe.left-safe.right)
 	custom_minimum_size.x = width
 	size = Vector2(width,get_combined_minimum_size().y)
-	if face.visible:
+	if face.visible or host.size.y>host.size.x:
 		var header_bottom = host.travel.get_global_rect().end.y if host.size.y>host.size.x else host.header.get_global_rect().end.y
 		position = Vector2((host.size.x-size.x)*.5,clampf(host.size.y*.24,header_bottom+12,maxf(header_bottom+12,host.size.y-safe.bottom-size.y)))
 	else:
 		position = Vector2(safe.left,host.size.y-safe.bottom-size.y-8)
-		if host.size.y>host.size.x: position.y-=260

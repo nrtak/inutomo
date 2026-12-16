@@ -21,8 +21,7 @@ static func resident(person: String, date: String = "") -> Texture2D:
 	var wardrobe = Art.season(date)
 	if person == "Owen":
 		if wardrobe == "summer": return load("res://assets/manga/characters/owen_dock.webp")
-		# Only the first dock pose has both open eyes and the full rope.
-		return Art.seasonal_frames("owen",wardrobe,"work")[0]
+		return load(Art.SEASONAL_DIR+"owen_dock_"+wardrobe+".png")
 	if wardrobe != "summer": return Art.seasonal_frames(person.to_lower(),wardrobe,"event")[0]
 	return frame("residents", person)
 

@@ -106,9 +106,19 @@ const BACKGROUNDS = {"Fairground":"res://assets/manga/backgrounds/fairground.web
 	"Vet Clinic": "res://assets/manga/backgrounds/vet_anime.png",
 	"Lighthouse": "res://assets/manga/backgrounds/lighthouse_anime.png",
 }
-static func background(place: String, portrait_room: bool = false) -> Texture2D:
-	if portrait_room:
+const OUTDOOR_PORTRAITS = {
+	"Park":"res://assets/manga/backgrounds/park_portrait.png",
+	"Harbor":"res://assets/manga/backgrounds/harbor_portrait.png",
+	"Lighthouse":"res://assets/manga/backgrounds/lighthouse_portrait.png",
+	"Moment:Recall":"res://assets/manga/backgrounds/practice_portrait.png",
+	"Moment:Cottage":"res://assets/manga/backgrounds/discovery_portrait.png",
+	"Moment:Lighthouse":"res://assets/manga/backgrounds/gathering_portrait.png"
+}
+
+static func background(place: String, portrait: bool = false) -> Texture2D:
+	if portrait:
 		if place=="Home": return HOME_PORTRAIT
+		if place in OUTDOOR_PORTRAITS: return load(OUTDOOR_PORTRAITS[place])
 		if place in ROOM_PORTRAITS: return load(ROOM_PORTRAITS[place])
 	return load(BACKGROUNDS.get(place,BACKGROUNDS.Home))
 

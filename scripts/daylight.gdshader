@@ -35,7 +35,9 @@ void vertex() {
 }
 void fragment() {
  float motion_time = motion_enabled ? TIME : 0.0;
-	vec4 source = texture(TEXTURE,UV);
+	vec2 ink_uv = UV;
+	#include "res://scripts/portrait_sampling.gdshaderinc"
+	vec4 source = ink_sample;
  float blue = smoothstep(0.02,0.18,source.b-source.r)*smoothstep(-0.01,0.08,source.b-source.g*0.90);
  float green = smoothstep(0.02,0.16,source.g-max(source.r,source.b));
  float water = area_mask(UV,water_area)*blue;

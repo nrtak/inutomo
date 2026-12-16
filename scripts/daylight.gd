@@ -19,8 +19,17 @@ var location_materials: Dictionary = {}
 var current_weather = ""
 var weather_clock = 0.0
 var weather_transition: Tween
-const SKY_HEIGHTS = {"Fairground":.29,"Island Portrait":0.14,"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
+const SKY_HEIGHTS = {
+	"Park Portrait":.39, "Harbor Portrait":.373, "Lighthouse Portrait":.375,
+	"Moment:Recall Portrait":.298, "Moment:Cottage Portrait":.39, "Moment:Lighthouse Portrait":.39,
+	"Fairground":.29,"Island Portrait":0.14,"Beach Portrait":0.415,"Home Portrait":0.45,"Shop Portrait":0.21,"Island":0.16,"Home":0.30,"Moment:Home":0.30,"Shop":0.29,"Vet Clinic":0.26,"Lighthouse Room":0.28,"Park":0.38,"Puppy Club":0.36,"Beach":0.37,"Beach Arrival":0.40,"Harbor":0.36,"Keeper’s Cottage":0.34,"Lighthouse":0.40,"Moment:Recall":0.35,"Moment:Beach":0.40,"Moment:Cottage":0.36,"Moment:Lighthouse":0.44}
 const MOTION = {
+ "Park Portrait":[Vector4(.40,.392,.38,.055),Vector4.ZERO,Vector4.ZERO,Vector4(.43,.445,.14,.046)],
+ "Harbor Portrait":[Vector4(.56,.374,.44,.09)],
+ "Lighthouse Portrait":[Vector4(.12,.377,.36,.055)],
+ "Moment:Recall Portrait":[Vector4(.24,.30,.58,.075),Vector4.ZERO,Vector4.ZERO,Vector4(.82,.34,.10,.066)],
+ "Moment:Cottage Portrait":[Vector4(.49,.41,.42,.026)],
+ "Moment:Lighthouse Portrait":[Vector4(.18,.416,.62,.054)],
  "Vet Clinic Portrait":[Vector4(.77,.218,.19,.032)],
  "Puppy Club Portrait":[Vector4(.70,.269,.24,.035)],
  "Keeper’s Cottage Portrait":[Vector4(.67,.215,.26,.044)],
@@ -49,6 +58,12 @@ const MOTION = {
 }
 # Treetop-only masks: no flowers, ground cover, bushes, or indoor plants.
 const TREE_TOPS = {
+ "Park Portrait":[Vector4(0,.10,.27,.18),Vector4(.67,.09,.33,.19)],
+ "Harbor Portrait":[Vector4(0,.03,.23,.17),Vector4(.75,.03,.25,.17)],
+ "Lighthouse Portrait":[Vector4(0,.07,.4,.21),Vector4.ZERO],
+ "Moment:Recall Portrait":[Vector4(0,.09,.30,.14),Vector4(.74,.09,.26,.13)],
+ "Moment:Cottage Portrait":[Vector4(0,.20,.17,.11),Vector4(.89,.206,.11,.13)],
+ "Moment:Lighthouse Portrait":[Vector4(0,0,.36,.17),Vector4(.69,0,.31,.17)],
  "Island Portrait":[Vector4(.085,.139,.17,.052),Vector4(.716,.106,.079,.022)],
  "Beach Portrait":[Vector4(0,0,.25,.17),Vector4.ZERO],
  "Home Portrait":[Vector4.ZERO,Vector4(.76,0,.24,.13)],
@@ -186,7 +201,7 @@ func material_for(location: String) -> ShaderMaterial:
 		local.set_shader_parameter("water_shimmer",0.0)
 		local.set_shader_parameter("indoor",location in WeatherLayer.INDOOR)
 		local.set_shader_parameter("open_terrace",location == "Home Portrait")
-		local.set_shader_parameter("outdoor_sky",location in ["Home Portrait","Park","Harbor","Beach","Beach Portrait","Beach Arrival","Lighthouse","Fairground","Moment:Beach","Moment:Recall","Moment:Cottage","Moment:Lighthouse"])
+		local.set_shader_parameter("outdoor_sky",location.trim_suffix(" Portrait") in Art.OUTDOOR_PORTRAITS or location in ["Home Portrait","Beach","Beach Portrait","Beach Arrival","Fairground","Moment:Beach"])
 		var window: Rect2=WeatherLayer.WINDOWS.get(location,Rect2(0,0,1,1))
 		local.set_shader_parameter("weather_window",Vector4(window.position.x,window.position.y,window.size.x,window.size.y))
 		local.set_shader_parameter("sky_height",SKY_HEIGHTS.get(location,0.35))
@@ -199,6 +214,20 @@ func material_for(location: String) -> ShaderMaterial:
 		local.set_shader_parameter("foliage_b",treetops[1])
 		location_materials[location] = local
 	return location_materials[location]
+
+func apply_home(background: TextureRect) -> void:
+	var tall = background.size.y > background.size.x
+	background.texture = Art.background("Home",tall)
+	apply_to(background,"Home Portrait" if tall else "Home")
+	background.resized.connect(func():
+		var portrait = background.size.y > background.size.x
+		var key = "Home Portrait" if portrait else "Home"
+		if background.material == material_for(key): return
+		background.texture = Art.background("Home",portrait)
+		background.material = material_for(key)
+		for child in background.get_children():
+			if child is WeatherLayer: child.location = key
+	)
 
 func apply_to(background: CanvasItem, location: String = "Home") -> void:
 	if IslandWeather.current()!=current_weather: refresh_weather(true)

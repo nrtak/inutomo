@@ -70,11 +70,14 @@ func _process(delta: float) -> void:
 	var ground_offset=PuppyActor.contact_offset(6,PuppyActor.GRIPS[6])
 	ground_offset.x *= -1
 	floor_point=dog.transform*(dog.sprite.transform*ground_offset)
-	position=floor_point if recall else start.lerp(floor_point,smoothstep(.56,1.05,elapsed))
+	var delivery=smoothstep(.56,1.05,elapsed)
+	position=floor_point if recall else start.lerp(floor_point,delivery)
+	if toy=="Toy" and not recall:
+		rotation=(floor_point.x-start.x)*delivery/diameter
 	if elapsed>=1.8:
 		position=dog.fetch_muzzle()
 		# Hold a rope by its knot and a plush at its ear so the rest hangs below the muzzle.
-		var hang={"TugRope":Vector2(-.35,.35),"PlushToy":Vector2(-.16,.33),"Toy":Vector2(-.03,.08)}
+		var hang={"TugRope":Vector2(-.35,.35),"PlushToy":Vector2(-.16,.33),"Toy":Vector2.ZERO}
 		offset=texture.get_size()*Vector2(hang[toy])*smoothstep(1.8,2.15,elapsed)
 	dog.update_upper_lip()
 

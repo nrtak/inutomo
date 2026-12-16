@@ -2,7 +2,7 @@ class_name IslandAdventure
 extends RefCounted
 
 const BUDDIES = {
- "Momo":{"breed":"Shiba Inu","nature":"Playful","color":Color("ef8b9b")},
+ "Momo":{"breed":"Shiba Inu","black_coat":true,"nature":"Playful","color":Color("ef8b9b")},
  "Pippin":{"breed":"Golden Retriever","nature":"Gentle","color":Color("b4a1e1")},
  "Milo":{"breed":"Beagle","nature":"Curious","color":Color("f5c65b")}
 }
@@ -21,7 +21,7 @@ const TRAILS = [
 ]
 
 static func fresh() -> Dictionary:
- return {"playmate":"Momo","active_playmate":"","buddies":{},"chapters":{},"scent":{"origin":"Home","day":"","step":0,"route":0,"claimed":"","visits":0},"tower_visited":false}
+ return {"hosting":"","host_step":0,"playmate":"Momo","active_playmate":"","buddies":{},"chapters":{},"scent":{"origin":"Home","day":"","step":0,"route":0,"claimed":"","visits":0},"tower_visited":false}
 
 static func integer(value: Variant, maximum: int) -> bool:
  return (value is int or value is float) and is_finite(float(value)) and value >= 0 and value <= maximum and value == floorf(value)
@@ -32,6 +32,9 @@ static func date(value: Variant) -> bool:
 static func valid(data: Variant) -> bool:
  if not data is Dictionary or data.get("playmate","Momo") not in BUDDIES or data.get("active_playmate","") not in ["","Momo","Pippin","Milo"] or not data.get("tower_visited",false) is bool:
   return false
+ var hosting=data.get("hosting","")
+ if not hosting is String or (hosting!="" and hosting not in IslandJourney.SEASONS): return false
+ if not integer(data.get("host_step",0),2) or (hosting=="" and data.get("host_step",0)!=0): return false
  for field in ["buddies","chapters","scent"]:
   if not data.get(field,{}) is Dictionary:
    return false
@@ -65,6 +68,7 @@ static func valid(data: Variant) -> bool:
 static func normalized(data: Dictionary) -> Dictionary:
  var result = fresh()
  result.merge(data.duplicate(true),true)
+ result.host_step=int(result.host_step)
  var scent: Dictionary = fresh().scent
  scent.merge(result.scent,true)
  for field in ["step","route","visits"]:
@@ -147,6 +151,7 @@ static func shared_activity(game: Node, name: String, kind: String) -> String:
 static func record_task(game: Node, task: String) -> void:
  IslandConnections.record(game, task)
  WelcomeDay.record_task(game, task)
+ IslandJourney.record(game,task)
  for person in game.life.adventure.chapters:
   var chapter: Dictionary = game.life.adventure.chapters[person]
   if chapter.step == 1 and CHAPTERS[person].task == task:
@@ -178,7 +183,19 @@ static func chapter(game: Node, person: String) -> String:
  game.life.adventure.chapters[person] = entry
  game.changed.emit()
  game.save_game()
- return spec.intro if entry.step==1 else (spec.middle if entry.step==2 else spec.end)
+ if entry.step==3:
+  var follow_ups={
+   "Nora":"I saved a corner of the picnic blanket for you and Momo. Can you help us welcome the next puppy?",
+   "Ben":"You’ve practiced so patiently. I want you two beside me at the starting line for the Fun Run.",
+   "June":"Nora needs biscuits for the picnic. I’m packing the same ones we used to take to the harbor.",
+   "Leah":"Nora’s expecting lots of puppies. Will you help me keep their water bowls full at the Club picnic?",
+   "Owen":"This time the letter’s for Ren. When the ferry comes in, let’s light the path together.",
+   "Kai":"June wants a shell for the shop. I bet you two could find one at the treasure hunt.",
+   "Ren":"Next time the ferry comes in, bring Nora and the puppies. I want them to see the light from here."
+  }
+  var finished={"Nora":game.life.welcome_day.celebrated,"Ben":game.life.festivals.Run.visits>0,"June":game.life.welcome_day.treats,"Leah":game.life.festivals.Picnic.visits>0,"Owen":game.life.festivals.Lanterns.visits>0,"Kai":game.life.festivals.Shells.visits>0,"Ren":game.life.moments.gathered}
+  return spec.end if finished[person] else follow_ups[person]
+ return spec.intro if entry.step==1 else spec.middle
 
 static func begin_scent(game: Node, origin: String = "Home") -> bool:
  if not game.can_explore():

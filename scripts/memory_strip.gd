@@ -14,7 +14,22 @@ func illustrate(kind: String, page: Dictionary) -> void:
 			panel(Art.HOME,picture,page.breed,false,MomentArt.resident("Nora",date),accessory)
 		"buddy":
 			panel(Art.background("Puppy Club"),Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),"Hello, "+page.buddy,true)
+			last_scene.get_child(0).material=UI.buddy_ink(page.buddy)
 			panel(Art.PARK,picture,"Best friends",false,Art.dog_pose(IslandAdventure.BUDDIES[page.buddy].breed),accessory)
+			last_scene.get_child(0).material=UI.buddy_ink(page.buddy)
+		"spring","summer","fall","winter":
+			var host_name: String={"spring":"Ben","summer":"Kai","fall":"Leah","winter":"Ren"}[kind]
+			var first: String={"spring":"Park","summer":"Beach","fall":"Vet Clinic","winter":"Keeper’s Cottage"}[kind]
+			var party: String={"spring":"Fairground","summer":"Beach","fall":"Park","winter":"Harbor"}[kind]
+			var prop: String={"spring":"play","summer":"festival_shell_pink","fall":"training_treat","winter":"lantern"}[kind]
+			var wardrobe_date: String={"spring":"2000-04-01","summer":"2000-07-01","fall":"2000-10-01","winter":"2000-12-01"}[kind]
+			var portrait=Art.clinic_standing(wardrobe_date) if host_name=="Leah" else Art.floor_work_frames(host_name,wardrobe_date)[0]
+			panel(Art.background(first),portrait,"Plans with "+host_name,false)
+			var pose: String={"spring":"Greet","summer":"Sniff","fall":"Bow","winter":"Tilt"}[kind]
+			var caption: String={"spring":"Leading the pack","summer":"A trail of shells","fall":"Our final bow","winter":"The ferry whistle"}[kind]
+			panel(Art.background(party),MomentArt.dog(page.breed,pose,not accessory.is_empty()),caption,false,null,accessory)
+			var at_nose=kind=="summer"
+			figure(last_scene,load("res://assets/manga/ui/"+prop+".svg"),.70 if at_nose else .06,.87 if at_nose else .25,.76 if at_nose else .66)
 		"beacon":
 			panel(Art.background("Keeper’s Cottage"),MomentArt.resident("Ren",date),"Ren checks the lens",false)
 			panel(MomentArt.background("Lighthouse"),picture,"A light for the harbor",true,null,accessory)
@@ -49,6 +64,7 @@ func figure(scene: Control, texture: Texture2D, left: float, right: float, top: 
 	image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	image.texture=texture
+	image.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	image.material=UI.art_cutout()
 	if not accessory.is_empty():
 		var ink=ShaderMaterial.new()

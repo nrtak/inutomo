@@ -334,6 +334,14 @@ func run():
 	fetch.set_process(false)
 	var dog = main.habitat.puppy
 	dog.set_process(false)
+	var toy=main.habitat.ball
+	var radius=toy.texture.get_width()*toy.scale.x*.5
+	var start_angle=toy.rotation
+	game.set_reduce_motion(false,false)
+	main.habitat.roll_ball_to(toy.position+Vector2(radius,0))
+	check(is_equal_approx(toy.rotation,start_angle+1),"A ball rolling right turns clockwise by distance over radius")
+	main.habitat.roll_ball_to(toy.position-Vector2(radius,0))
+	check(is_equal_approx(toy.rotation,start_angle),"Rolling back the same distance restores the seam")
 	var previous_landing = Vector2(INF,INF)
 	for round in 3:
 		game.set_reduce_motion(round==1,false)
@@ -342,6 +350,9 @@ func run():
 		check(fetch.landing!=previous_landing,"Each throw uses a different landing area")
 		previous_landing = fetch.landing
 		var views = {}
+		var launch_angle=toy.rotation
+		fetch._process(.15)
+		check(is_equal_approx(launch_angle,toy.rotation)==game.reduce_motion,"Throw spin respects reduced motion")
 		fetch._process(6.0)
 		check(fetch.leg=="out" and fetch.busy,"Time alone cannot collect the ball")
 		var legs = {}
@@ -352,7 +363,9 @@ func run():
 			views[dog.run_view] = true
 			legs[fetch.leg]=true
 			if fetch.leg=="handoff":
+				var held_angle=toy.rotation
 				fetch._process(3)
+				check(is_equal_approx(held_angle,toy.rotation),"A ball held in the jaws stays still")
 				check(fetch.habitat.ball.position.distance_to(dog.fetch_muzzle())<1 and dog.upper_lip.visible,"The returned ball sits under the Shiba’s upper lip until released")
 				check(fetch.leg=="handoff" and not fetch.throw_button.disabled,"The dog waits with the ball until the player takes it")
 				var tap=InputEventMouseButton.new()
@@ -362,6 +375,8 @@ func run():
 				check(fetch.take_ball_at_muzzle(tap),"Tapping the ball begins the handoff")
 				legs[fetch.leg]=true
 			if fetch.leg=="pickup": check(dog.fetch_mouth_down and dog.position.distance_to(fetch.pickup_spot)<2,"The dog lowers its muzzle on reaching the ball")
+			if fetch.leg=="drop" and fetch.leg_clock>0 and fetch.leg_clock<.17:
+				check(toy.position.distance_to(dog.fetch_muzzle())<1,"The ball stays in the lowered mouth until release")
 			if fetch.leg=="drop": check(dog.position.distance_to(fetch.return_spot)<2 and fetch.throw_button.disabled,"The next throw waits for the handoff")
 			check(WalkArea.walkable(dog.walk_area,dog.active_barriers(),dog.position),"Fetch follows safe ground")
 		check(views.size()>1,"Fetch uses several viewing angles within a run")

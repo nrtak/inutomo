@@ -69,7 +69,7 @@ func choose(value: String) -> void:
 	host.request_page("Life:"+value)
 
 func daily_snapshot() -> String:
-	return str([IslandActivities.next_daily_task(Game),Game.life.surprises,Game.life.check_in])
+	return str([IslandJourney.next(Game),Game.life.surprises,Game.life.check_in])
 
 func health_snapshot() -> String:
 	return PuppyHealth.status(Game) + PuppyHealth.advice(Game) + str(Game.health.history.size())
@@ -784,10 +784,13 @@ func _exit_tree() -> void:
 	close_album_overlay()
 
 func daily_card() -> void:
-	var current = IslandActivities.next_daily_task(Game)
+	var current = IslandJourney.next(Game)
 	if current.is_empty():
 		content.add_child(UI.label("All done for today!",26,UI.TEAL))
 	else:
+		if current.has("why"):
+			content.add_child(UI.label(current.thread,25,UI.TEAL))
+			content.add_child(UI.hint_label(current.why,22))
 		tile(current.title,load("res://assets/manga/ui/"+current.icon+".svg"),host.daily_shortcut.bind(current),Color("c8eddd"))
 	var reward_content=UI.column(6)
 	content.add_child(reward_content)
@@ -802,13 +805,11 @@ func daily_card() -> void:
 		reward_content.add_child(UI.label(DailyCheckIn.next_gift_text(Game),20))
 	if not feedback.is_empty(): reward_content.add_child(UI.hint_label(feedback,21))
 	var request=Game.life.surprises
-	if request.kind!="" and not IslandSurprises.visit_expired(request):
+	if request.kind!="" and not request.accepted and not IslandSurprises.visit_expired(request):
 		var title="Visit with "+request.buddy if request.kind=="Visit" else "Help "+IslandSurprises.REQUESTS[request.kind].person
-		var returning=request.kind in IslandSurprises.REQUESTS and request.step==2
-		if returning: title="Return to "+IslandSurprises.REQUESTS[request.kind].person
 		if request.kind in IslandSurprises.REQUESTS and not request.accepted:
 			title="Talk to "+IslandSurprises.REQUESTS[request.kind].person+" now"
-		tile(title,preload("res://assets/manga/ui/heart.svg"),host.return_neighbor_item if returning else host.request_page.bind("Surprise"),Color("f9d8e2"))
+		tile(title,preload("res://assets/manga/ui/heart.svg"),host.request_page.bind("Surprise"),Color("f9d8e2"))
 
 func choose_beach(kind: String) -> void:
 	beach_mode = kind
@@ -922,11 +923,8 @@ func dog_friends() -> void:
 		var picture = UI.picture_button(name,Art.dog_pose(buddy.breed),select_buddy.bind(name))
 		picture.custom_minimum_size = Vector2(0,190)
 		picture.disabled = Game.life.playdate.day==IslandLife.today() and Game.life.playdate.step>0 and Game.life.playdate.step<3
-		var material = ShaderMaterial.new()
-		material.shader = preload("res://scripts/dog_style.gdshader")
-		material.set_shader_parameter("recolor",true)
-		material.set_shader_parameter("bandana",buddy.color)
-		picture.get_meta("picture").material = material
+		picture.get_meta("picture").material=UI.buddy_ink(name)
+		picture.get_meta("picture").texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		box.add_child(picture)
 		var visits = IslandAdventure.buddy_visits(Game,name)
 		box.add_child(UI.label(buddy.nature+" · "+IslandAdventure.buddy_level(visits),21))

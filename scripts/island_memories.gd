@@ -2,6 +2,8 @@ class_name IslandMemories
 extends RefCounted
 
 const ENTRIES = {
+	"ferry_friend":{"title":"A visitor from the ferry","text":"After our parcel run, Owen brought Pippin along to say hello.","icon":"harbor"},
+	"water_stop":{"title":"Leah’s water stop","text":"After our checkup, Leah found a shady spot for the puppies at Nora’s picnic.","icon":"clinic"},
 	"room_biscuit_molds":{"title":"June’s biscuit molds","text":"One edge of the bone cutter is bent. June says the puppies always pick that biscuit first.","icon":"feed"},
 	"room_paw_print":{"title":"The little blue paw print","text":"Leah kept the paw print of the first puppy she cared for on the island.","icon":"clinic"},
 	"room_club_snapshots":{"title":"The Puppy Club ribbon","text":"The ribbon is for best muddy paws. Both puppies in Nora’s photo won.","icon":"club"},
@@ -30,7 +32,7 @@ static func unlock(game: Node, key: String) -> bool:
 	game.remember("Memory: "+ENTRIES[key].title+".")
 	return true
 
-const PAGE_TITLES={"growth":"Those tiny paws","buddy":"Our first best friend","beacon":"A light for everyone"}
+const PAGE_TITLES={"growth":"Those tiny paws","buddy":"Our first best friend","beacon":"A light for everyone","spring":"Spring relay","summer":"Summer shore day","fall":"Autumn showcase","winter":"Winter lights"}
 
 static func valid_pages(pages: Variant) -> bool:
 	if not pages is Dictionary or pages.size()>PAGE_TITLES.size(): return false
@@ -64,17 +66,7 @@ static func recover_pages(game: Node) -> void:
 			break
 
 static func suggestion(game: Node) -> Dictionary:
-	if PuppyHealth.unwell(game): return {"text":"A gentle checkup with Leah","place":"Vet Clinic","icon":"clinic"}
-	if game.resting or game.needs.Energy<30: return {"text":"A cozy rest at Home","place":"Home","focus":"Rest","icon":"rest"}
-	if game.needs.Hunger<45: return {"text":"A fresh meal together","place":"Home","focus":"Feed","icon":"feed"}
-	if game.needs.Cleanliness<35: return {"text":"A gentle brush together","place":"Home","focus":"Care","icon":"care"}
-	if game.needs.Happiness<45: return {"text":"A little play together","place":"Home","focus":"Play","icon":"play"}
-	if game.points==0: return {"text":"Share a first meal","place":"Home","focus":"Feed","icon":"feed"}
-	if game.life.surprises.kind!="" and game.life.surprises.accepted:
-		return {"text":"Visit with "+game.life.surprises.buddy if game.life.surprises.kind=="Visit" else "Help "+IslandSurprises.REQUESTS[game.life.surprises.kind].person,"place":"Surprise","icon":"heart"}
-	var festival = IslandFestivals.featured()
-	if game.intro_seen and game.name_chosen and game.life.festivals.get(festival,{}).get("claimed","")<IslandLife.today():
-		return {"text":IslandFestivals.EVENTS[festival].name,"place":"Festival:"+festival,"icon":IslandFestivals.EVENTS[festival].icon}
-	if not game.life.memories.has("first_catch"): return {"text":"Try a lovely catch with Ben","place":"Park","icon":"play"}
-	if not game.life.memories.has("first_trick"): return {"text":"Practice a favorite trick","place":"Life:Training","icon":"training_treat"}
-	return {"text":"A walk with a familiar friend","place":"Beach","icon":"leaf"}
+	var task=IslandJourney.next(game)
+	if task.is_empty(): return {"text":"A quiet moment together","place":"Home","icon":"heart"}
+	task.text=task.title
+	return task

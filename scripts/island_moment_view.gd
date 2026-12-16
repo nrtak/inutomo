@@ -36,10 +36,7 @@ func _ready() -> void:
 	habitat.cinematic = true
 	# Story scenery follows the same clock and weather as ordinary visits.
 	var portrait=host.size.y>host.size.x
-	if kind=="Home" and portrait:
-		habitat.use_scenery(Art.HOME_PORTRAIT,"Home Portrait")
-	else:
-		habitat.use_scenery(MomentArt.background(kind),"Moment:"+kind)
+	habitat.use_scenery("Moment:"+kind)
 	habitat._resize_world()
 	habitat.moment_input = handle_input
 	var dog = habitat.puppy
@@ -75,6 +72,7 @@ func _ready() -> void:
 		habitat.playmate_height = adult_height*.33 if portrait else 200.0
 		habitat.show_playmate()
 		habitat.playmate.position = Vector2(850,630) if kind == "Beach" else Vector2(780,640)
+		habitat.playmate.flip_h=true
 		habitat.playmate_name.visible = false
 	match kind:
 		"Recall": add_resident("Ben", Vector2(250,620), 370)
@@ -225,7 +223,7 @@ func refresh() -> void:
 			add_button("Help with the path",UI.place_icon("Keeper’s Cottage"),host.request_page.bind("Keeper’s Cottage"))
 	else:
 		if phase == "waiting":
-			speech.set_hint({"Home":"A play bow! Drag the ball along the rug, or tap Roll the ball.","Recall":"Call warmly. Watch those paws follow the clear route around the cones.","Beach":"Momo caught a scent! Let's follow our little explorers.","Cottage":"There's something beside the old mosaic. Shall we follow that nose?","Lighthouse":"You helped bring this light back. There's a place here for all of us."}[kind])
+			speech.set_hint({"Home":"A play bow! Drag the ball along the rug, or tap Roll the ball.","Recall":"Call warmly. Watch those paws race across the grass.","Beach":"Momo caught a scent! Let's follow our little explorers.","Cottage":"There's something beside the old mosaic. Shall we follow that nose?","Lighthouse":"You helped bring this light back. There's a place here for all of us."}[kind])
 			primary = add_button({"Home":"Roll the ball","Recall":"Call Come","Beach":"Sniff together","Cottage":"Follow that scent","Lighthouse":"Share the light"}[kind],UI.place_icon("Lighthouse") if kind=="Lighthouse" else load("res://assets/manga/ui/"+{"Home":"play","Recall":"treat_hand","Beach":"beach_shell","Cottage":"sea_glass"}[kind]+".svg"),begin)
 			if kind == "Home":
 				add_button("Play tug",Goods.picture("TugRope"),host.request_page.bind("Tug"))
@@ -251,6 +249,8 @@ func add_button(caption: String, picture: Texture2D, action: Callable) -> Button
 	UI.add_event_action(content,button)
 	if host.size.y>host.size.x:
 		UI.toolbar_action(button,Color("c8eddd"))
+		if kind in ["Cottage","Lighthouse"] and phase!="done" and button.get_parent() is GridContainer:
+			button.get_parent().columns=1
 	return button
 
 func start_hand_game() -> void:
@@ -358,12 +358,12 @@ func handle_input(event: InputEvent) -> bool:
 			elif not event.pressed and dragging:
 				dragging = false
 				if WalkArea.contains(host.habitat.puppy.walk_area,point) and point.distance_to(return_point)>50:
-					prop.position = point
+					Habitat.roll_to(prop,point)
 					begin()
 				else: prop.position = home_ball_point()
 		return true
 	if event is InputEventMouseMotion and dragging:
-		prop.position = WalkArea.nearest(host.habitat.puppy.walk_area,(event.position-host.habitat.world.position)/host.habitat.world.scale)
+		Habitat.roll_to(prop,WalkArea.nearest(host.habitat.puppy.walk_area,(event.position-host.habitat.world.position)/host.habitat.world.scale))
 		return true
 	return false
 
@@ -393,8 +393,7 @@ func _process(delta: float) -> void:
 			var progress=clampf((nudge_clock-2.3)/.55,0,1)
 			dog.illustrated_pose="Sniff" if progress<.7 else "Bow"
 			var roll=smoothstep(0,1,progress) if not Game.reduce_motion else floorf(progress)
-			prop.position=return_point+Vector2(64,5)+Vector2(46,14)*roll
-			prop.rotation=roll*.85 if not Game.reduce_motion else 0.0
+			Habitat.roll_to(prop,return_point+Vector2(64,5)+Vector2(46,14)*roll)
 			nudge_finished=progress>=1
 	if not Game.can_explore() and phase in ["outbound","pickup","returning","release","ready"]:
 		phase = "waiting"
@@ -412,8 +411,11 @@ func _process(delta: float) -> void:
 		dog.pickup_frame=4 if pickup_clock<.25 else (6 if pickup_clock<.64 else 7)
 		if Game.breed=="Shiba Inu": dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
 		var bite=dog.contact_point(6,PuppyActor.GRIPS[6]) if Game.breed=="Shiba Inu" else dog.fetch_muzzle()
-		prop.position=ball_on_floor.lerp(bite,smoothstep(0,.36,pickup_clock)) if pickup_clock<.36 else dog.fetch_muzzle()
-		prop.rotation=0 if Game.reduce_motion else PI*smoothstep(0,.36,pickup_clock)
+		if pickup_clock<.25:
+			Habitat.roll_to(prop,ball_on_floor.lerp(bite,smoothstep(0,.25,pickup_clock)))
+		else:
+			prop.position=dog.fetch_muzzle()
+		dog.update_upper_lip()
 		if pickup_clock>=.8:
 			dog.fetch_mouth_down=false
 			dog.returning_ball=true
@@ -462,7 +464,7 @@ func _process(delta: float) -> void:
 
 func show_momo_sniff() -> void:
 	var friend = host.habitat.playmate
-	friend.texture = MomentArt.dog("Shiba Inu","Sniff")
+	friend.texture = MomentArt.dog(IslandAdventure.BUDDIES.Momo.breed,"Sniff")
 	friend.region_enabled = false
 	friend.offset = Vector2(0,-friend.texture.get_height()*0.5)
 	friend.scale = Vector2.ONE * (270.0/friend.texture.get_width())
@@ -474,6 +476,9 @@ func arrange() -> void:
 	var safe = UI.safe_insets(20)
 	if size.y>size.x:
 		var width=size.x-safe.left-safe.right
+		# Leave the beacon and the distant headland visible to the right of the story.
+		if kind in ["Cottage","Lighthouse"] and width>=600 and phase!="done":
+			width=floorf(width*.57)
 		panel.position=Vector2(safe.left,safe.top+90)
 		panel.custom_minimum_size.x=width
 		panel.size=Vector2(width,panel.get_combined_minimum_size().y)

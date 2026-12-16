@@ -336,12 +336,16 @@ func complete_outing(kind: String, score: int = 0) -> bool:
 func clinic_checkup() -> String:
 	if PuppyHealth.unwell(self):
 		return personalize(PuppyHealth.checkup(self))
+	var first_water_stop=IslandMemories.unlock(self,"water_stop")
+	if first_water_stop:
+		changed.emit()
+		save_game()
 	var lowest = NEEDS[0]
 	for key in NEEDS:
 		if needs[key] < needs[lowest]:
 			lowest = key
 	var advice = {"Hunger": "A meal at Home would feel lovely.", "Happiness": "A little Play, Fetch or a Walk would brighten the day.", "Energy": "A cozy Rest at Home is a good next step.", "Cleanliness": "Try Care at Home, or a gentle grooming here."}[lowest]
-	return personalize("Let's check on Mochi! ") + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)
+	return personalize("Let's check on Mochi! ") + ("All four needs look comfortable. Keep up the gentle care!" if needs[lowest] >= 75 else advice)+(" I’ll set out water for the pups at Nora’s picnic." if first_water_stop else "")
 
 func need_label(key: String) -> String:
 	return "Fullness" if key == "Hunger" else key

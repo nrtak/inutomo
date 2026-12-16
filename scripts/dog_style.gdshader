@@ -6,6 +6,8 @@ void vertex() {
 }
 uniform vec4 bandana : source_color = vec4(0.20, 0.62, 0.58, 1.0);
 uniform bool recolor = false;
+uniform bool black_coat = false;
+uniform bool shiba_frames = false;
 uniform float wag_amount = 0.0;
 uniform bool seated_wag = false;
 uniform vec2 clinic_motion = vec2(0.0);
@@ -38,7 +40,9 @@ void fragment() {
 			}
 			sample_uv -= vec2(.065, .014) * wag_rect.zw * tail * wag_amount;
 		}
-		pixel = texture(TEXTURE, sample_uv);
+		vec2 ink_uv = sample_uv;
+		#include "res://scripts/portrait_sampling.gdshaderinc"
+		pixel = ink_sample;
 		if (blink > 0.0) {
 			vec2 center = UV.x < (eye_centers.x+eye_centers.z)*0.5 ? eye_centers.xy : eye_centers.zw;
 			vec2 eye = (UV-center)/eye_radius;
@@ -63,13 +67,38 @@ void fragment() {
 				pixel.rgb = mix(pixel.rgb,vec3(0.20,0.12,0.09),line*smoothstep(0.80,1.0,t));
 			}
 		}
-		pixel.a = smoothstep(0.38, 0.76, pixel.a);
+		pixel.a = smoothstep(.16, .86, pixel.a);
 	}
+	vec3 coat_source = pixel.rgb;
 	if (recolor && pixel.g > pixel.r * 1.25 && pixel.b > pixel.r * 1.15 && pixel.g > pixel.b * 0.8 && max(pixel.g, pixel.b) - pixel.r > 0.06) {
 		float shade = clamp(max(pixel.g, pixel.b) / 0.65, 0.25, 1.25);
 		pixel.rgb = bandana.rgb * shade;
 	}
+	if (black_coat) {
+		// The cream chest has warm shadows. Use saturation, not brightness,
+		// to distinguish those shadows from the red guard hairs in each pose.
+		float chroma = (pixel.r-pixel.b)/max(.001,pixel.r);
+		float warmth = (pixel.g-pixel.b)/max(.001,pixel.r-pixel.b);
+		float fur = smoothstep(.39,.60,chroma) * smoothstep(.20,.36,warmth)
+			* smoothstep(.27,.55,pixel.r);
+		float light = smoothstep(.24,.82,pixel.g);
+		vec3 ink = mix(vec3(.065,.05,.06),vec3(.30,.285,.30),light);
+		vec3 honey = vec3(.96,.67,.41)*(.63+.37*light);
+		float tan_mark = 0.0;
+		// The standing portrait has a tilted face. Follow its original brow
+		// markings and feather the tan into the cheeks and lower legs.
+		if (textureSize(TEXTURE,0) == ivec2(1376,1143)) {
+			vec2 p = UV/TEXTURE_PIXEL_SIZE;
+			float brow = min(length((p-vec2(845.,224.))/vec2(70.,46.)),
+				length((p-vec2(970.,204.))/vec2(56.,46.)));
+			pixel.rgb = mix(pixel.rgb,honey,(1.-smoothstep(.65,1.,brow))*smoothstep(.77,.91,pixel.g));
+			float cheeks = length((p-vec2(920.,350.))/vec2(245.,136.));
+			tan_mark = max(.88*(1.-smoothstep(.52,1.,cheeks)),smoothstep(710.,925.,p.y));
+		}
+		pixel.rgb = mix(pixel.rgb,mix(ink,honey,tan_mark),fur);
+	}
 	if (!small_sprite) {
+		bool shiba_motion = shiba_frames || black_coat;
 		#include "res://scripts/shiba_coat.gdshaderinc"
 	}
 	COLOR = pixel * item_tint;

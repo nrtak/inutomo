@@ -133,6 +133,22 @@ static func art_cutout() -> ShaderMaterial:
 		cutout_material.shader = preload("res://scripts/sleep_cutout.gdshader")
 	return cutout_material
 
+# Guests keep their own palette on every pose, including small menu portraits.
+# Never tint the shared player material or the underlying atlas.
+static var buddy_materials: Dictionary = {}
+static func buddy_ink(name: String) -> ShaderMaterial:
+	if not buddy_materials.has(name):
+		var buddy: Dictionary=IslandAdventure.BUDDIES[name]
+		var style=ShaderMaterial.new()
+		style.shader=preload("res://scripts/dog_style.gdshader")
+		style.set_shader_parameter("black_coat",buddy.get("black_coat",false))
+		# The Beagle and Retriever sheets lack the Shiba's prefiltered sizes.
+		style.set_shader_parameter("small_sprite",buddy.breed!="Shiba Inu")
+		style.set_shader_parameter("recolor",true)
+		style.set_shader_parameter("bandana",buddy.color)
+		buddy_materials[name]=style
+	return buddy_materials[name]
+
 static var portrait_material: ShaderMaterial
 static func resident_cutout() -> ShaderMaterial:
 	if portrait_material == null:

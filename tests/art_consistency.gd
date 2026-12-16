@@ -40,6 +40,51 @@ func check_greetings():
   view.queue_free()
   await process_frame
  IslandWeather.preview = ""
+func check_activity_art():
+ var view=SubViewport.new()
+ view.size=Vector2i(720,1565)
+ root.add_child(view)
+ for place in Art.OUTDOOR_PORTRAITS:
+  var texture=Art.background(place,true)
+  check(texture.get_height()>=1750 and texture.get_size().aspect()<.55,place+" has a detailed phone backdrop")
+ var cases = [
+  ["Park","Park","Park"], ["Harbor","Harbor","Harbor"], ["Lighthouse","Lighthouse","Lighthouse"],
+  ["Fetch","Park","Moment:Recall"], ["Scent Trail","Park","Moment:Recall"],
+  ["Life:Training","Park","Moment:Recall"], ["Walk","Beach","Beach"],
+  ["Life:Playdate","Puppy Club","Puppy Club"]
+ ]
+ for kind in ["Recall","Cottage","Lighthouse"]:
+  cases.append(["Moment:"+kind,IslandMoments.PLACES[kind],"Moment:"+kind])
+ for spec in cases:
+  # Load after the game services have entered the scene tree.
+  var room=load("res://scripts/habitat.gd").new()
+  room.location=spec[1]
+  room.scene_page=spec[0]
+  room.location_presentation=spec[0]==spec[1]
+  view.add_child(room)
+  var story=spec[0].begins_with("Moment:")
+  if story:
+   room.cinematic=true
+   room.use_scenery(spec[0])
+  var wide=MomentArt.background(spec[0].trim_prefix("Moment:")) if story else Art.background(spec[1])
+  var upright=BeachStyle.PORTRAIT_BACKGROUND if spec[2]=="Beach" else Art.background(spec[2],true)
+  for dimensions in [Vector2(720,1565),Vector2(1280,720),Vector2(720,1280)]:
+   room.size=dimensions
+   await process_frame
+   var tall=dimensions.y>dimensions.x
+   check(room.background.texture==(upright if tall else wide),spec[0]+" uses the right artwork after resizing")
+   if tall:
+    var key=spec[2]+" Portrait"
+    check(room.background.material==root.get_node("Daylight").material_for(key),spec[0]+" matches portrait lighting")
+    for layer in room.background.get_children():
+     if layer is WeatherLayer or layer is AmbientLife:
+      check(layer.location==key,spec[0]+" matches weather and boats to the new shoreline")
+    var rect=room.background.get_global_rect()
+    check(rect.position.length()<1 and rect.size.distance_to(dimensions)<1,spec[0]+" fills the display without extra camera zoom")
+  room.queue_free()
+  await process_frame
+ view.queue_free()
+
 func run():
  var game = root.get_node("Game")
  game.set_process(false)
@@ -57,7 +102,7 @@ func run():
  check(summer_owen.size()==1 and summer_owen[0]!=null and summer_owen[0].resource_path.ends_with("/owen_dock.webp"),"Summer Harbor arrivals use Owen's dock illustration")
  for date in ["2026-04-01","2026-10-01","2026-12-14"]:
   var greeting=Art.floor_work_frames("Owen",date)
-  check(greeting[0]==Art.seasonal_frames("owen",Art.season(date),"work")[0],"Owen greets visitors with his eyes open in "+Art.season(date))
+  check(greeting.size()==1 and greeting[0]!=null and greeting[0].resource_path.ends_with("/owen_dock_"+Art.season(date)+".png"),"Owen greets visitors empty-handed with his eyes open in "+Art.season(date))
  for dressed in [false,true]:
   for crop in Art.trick_frames("Shiba Inu","Paw",dressed):
    check(crop.end.y>=371 and crop.end.y<=374,"The sitting and paw poses include the toes without the next atlas row")
@@ -110,6 +155,7 @@ func run():
     check(main.habitat.background.get_global_rect().position.y >= -0.1,"Tall landmarks keep their roofs inside the screen")
   view.queue_free()
   await process_frame
+ await check_activity_art()
  await check_greetings()
  UI.safe_override.clear()
  for suffix in ["", ".tmp", ".bak"]:

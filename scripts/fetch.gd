@@ -19,7 +19,6 @@ var leg_clock = 0.0
 var landing = Vector2.ZERO
 var launch = Vector2.ZERO
 var pickup_spot = Vector2.ZERO
-var release_from = Vector2.ZERO
 var drop_spot = Vector2.ZERO
 var good_throw = false
 var rolling = false
@@ -34,7 +33,7 @@ var companion_stride = 0.0
 var companion_route: Array[Vector2] = []
 var companion_goal=Vector2(INF,INF)
 var companion_portrait=false
-static var FRIEND_LANE=PackedVector2Array([Vector2(1050,505),Vector2(1060,505),Vector2(1060,635),Vector2(1050,635)])
+static var FRIEND_LANE=PackedVector2Array([Vector2(968,505),Vector2(988,505),Vector2(988,635),Vector2(968,635)])
 var companion_width_ratio=1.0
 
 func _ready() -> void:
@@ -66,7 +65,7 @@ func _ready() -> void:
 		trainer=Sprite2D.new()
 		trainer.name="BenAtReturn"
 		trainer.texture=Art.floor_work_frames("Ben")[0]
-		trainer.material=UI.art_cutout()
+		trainer.material=UI.resident_cutout()
 		trainer.add_to_group("island_lighting")
 		var ink=trainer.texture.get_size()
 		trainer.offset=Vector2(0,-ink.y*.5)
@@ -89,12 +88,13 @@ func _ready() -> void:
 	if not companion_name.is_empty():
 		habitat.paired_fetch=true
 		habitat._resize_world()
-		return_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(420,560) if habitat.size.y>habitat.size.x else WalkArea.SPAWNS.Park)
+		return_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(347,560) if habitat.size.y>habitat.size.x else WalkArea.SPAWNS.Park)
 		habitat.puppy.position=return_spot
 		habitat.puppy.target=return_spot
 		companion=Sprite2D.new()
+		companion.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		companion.texture=Art.dog_pose(IslandAdventure.BUDDIES[companion_name].breed)
-		companion.material=UI.art_cutout()
+		companion.material=UI.buddy_ink(companion_name)
 		var walk: Dictionary=Art.WALK_DATA[IslandAdventure.BUDDIES[companion_name].breed]
 		companion_width_ratio=companion.texture.get_width()/float(companion.texture.get_height())
 		for i in walk.regions.size():
@@ -156,8 +156,11 @@ func _process(delta: float) -> void:
 	match leg:
 		"out":
 			var flight = clampf(leg_clock/0.65,0,1)
-			habitat.ball.position = landing if Game.reduce_motion else launch.lerp(landing,flight)+Vector2(0,0 if rolling else -sin(flight*PI)*65)
-			habitat.ball.rotation = 0 if Game.reduce_motion else flight*TAU
+			# A ground roll slows to a stop. Airborne throws retain softer spin.
+			var progress=flight*(2.0-flight) if rolling else flight
+			var point=launch.lerp(landing,progress)
+			if not rolling: point.y-=sin(flight*PI)*65
+			Habitat.roll_to(habitat.ball,landing if Game.reduce_motion else point,1.0 if rolling else .55)
 			if arrived and flight>=1:
 				dog.sprite.flip_h = landing.x<dog.position.x
 				dog.pickup_frame=4
@@ -176,16 +179,18 @@ func _process(delta: float) -> void:
 				dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
 				var bite=dog.contact_point(6,PuppyActor.GRIPS[6])
 				var roll=smoothstep(0,.25,leg_clock)
-				habitat.ball.position=landing.lerp(bite,roll) if leg_clock<.44 else dog.fetch_muzzle()
-				habitat.ball.rotation=0 if Game.reduce_motion else roll*PI
+				if leg_clock<.44:
+					habitat.roll_ball_to(landing.lerp(bite,roll))
+				else:
+					habitat.ball.position=dog.fetch_muzzle()
+				dog.update_upper_lip()
 			else:
-				habitat.ball.position=landing.lerp(dog.fetch_muzzle(),smoothstep(.25,.60,leg_clock))
+				habitat.roll_ball_to(landing.lerp(dog.fetch_muzzle(),smoothstep(.25,.60,leg_clock)))
 			if leg_clock>=.88: start_run(return_spot,true)
 		"return":
 			habitat.ball.position = dog.fetch_muzzle()
 			if arrived:
 				if halfway_roll: status.text=Game.personalize("Mochi looks back and nudges the ball your way.")
-				release_from = habitat.ball.position
 				dog.pickup_frame=6
 				dog.fetch_mouth_down = true
 				leg = "drop" if halfway_roll else "handoff"
@@ -194,8 +199,12 @@ func _process(delta: float) -> void:
 				if leg=="handoff":
 					if is_instance_valid(trainer):
 						dog.sprite.flip_h=true
-						drop_spot=trainer.position+Vector2(trainer.texture.get_width()*trainer.scale.x*.31,6)
+						drop_spot=trainer.position+Vector2(trainer.texture.get_width()*trainer.scale.x*.12,20)
 					dog.pickup_frame=7
+					if Game.breed=="Shiba Inu":
+						dog.show_contact_frame(7,dog.travel_height())
+						dog.update_upper_lip()
+						habitat.ball.position=dog.fetch_muzzle()
 					status.text=Game.puppy_name+" is holding the ball for you."
 					if is_instance_valid(trainer): status.text="Ben holds out a hand. Tap to drop the ball by his shoes."
 					throw_button.disabled=false
@@ -204,13 +213,17 @@ func _process(delta: float) -> void:
 		"handoff":
 			habitat.ball.position=dog.fetch_muzzle()
 		"drop":
+			# A tap can land between the dog's animation tick and the ball update.
+			if Game.breed=="Shiba Inu" and dog.contact_frame!=dog.pickup_frame:
+				dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
+				dog.update_upper_lip()
 			var muzzle = dog.fetch_muzzle()
 			if Game.reduce_motion:
 				habitat.ball.position = muzzle if leg_clock<0.24 else drop_spot
 			elif leg_clock<0.18:
-				habitat.ball.position = release_from.lerp(muzzle,smoothstep(0,0.18,leg_clock))
+				habitat.ball.position = muzzle
 			else:
-				habitat.ball.position = muzzle.lerp(drop_spot,smoothstep(0.18,0.38,leg_clock))
+				habitat.roll_ball_to(muzzle.lerp(drop_spot,smoothstep(0.18,0.38,leg_clock)))
 			if leg_clock>=0.48: finish_throw()
 
 func running_path(start: Vector2, finish: Vector2, returning: bool = false) -> Array[Vector2]:
@@ -241,8 +254,8 @@ func update_companion(delta: float) -> void:
 		# The player's lane already reserves both sides for a full running stride.
 		# Use the open ground to the right, with room for the friend's widest frame.
 		area=FRIEND_LANE
-		companion_height=minf(companion_height,404.0/companion_width_ratio)
-		desired=Vector2(1050,515)+(habitat.puppy.position-return_spot)
+		companion_height=minf(habitat.puppy.travel_height()*.94,534.0/companion_width_ratio)
+		desired=Vector2(968,535)+(habitat.puppy.position-return_spot)
 	var goal=WalkArea.destination(area,obstacles,desired)
 	if portrait!=companion_portrait:
 		companion_portrait=portrait
@@ -297,7 +310,9 @@ func start_run(finish: Vector2, returning: bool = false) -> void:
 func roll_invitation_ball() -> void:
 	if rounds!=0 or busy or complete: return
 	rolling=true
-	habitat.ball.position=habitat.puppy.position+Vector2(38,-8)
+	var dog=habitat.puppy
+	var side=-1 if is_instance_valid(trainer) and habitat.size.y>habitat.size.x else 1
+	habitat.ball.position=dog.position+Vector2(side*.28,-.08)*dog.travel_height()
 	habitat.ball.show()
 	_throw()
 
@@ -312,7 +327,6 @@ func take_ball_at_muzzle(event: InputEvent) -> bool:
 func _throw() -> void:
 	if Game.paused_at>0 or get_meta("dialog_paused",false): return
 	if leg=="handoff":
-		release_from=habitat.ball.position
 		habitat.puppy.pickup_frame=6
 		leg="drop"
 		leg_clock=0
@@ -337,12 +351,14 @@ func _throw() -> void:
 	landing = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+120+bar.value*1.4,[520.0,610.0,550.0][pattern]))
 	if habitat.paired_fetch and habitat.size.y>habitat.size.x:
 		# Aim the paws within our lane. The ball itself can roll beyond the paws.
-		pickup_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+bar.value*.32,landing.y))
+		pickup_spot=WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),Vector2(return_spot.x+bar.value*.48,landing.y))
 		landing=pickup_spot+Vector2(habitat.puppy.pose_height()*.35,0)
 	else:
 		pickup_spot = WalkArea.destination(habitat.puppy.walk_area,habitat.puppy.active_barriers(),landing-Vector2(habitat.puppy.pose_height()*0.35,0))
 	if Game.breed=="Shiba Inu":
 		var paw_offset=PuppyActor.contact_offset(4,PuppyActor.PAW_TIP)
+		# On a narrow field Ben starts us on the right. Lead with the near paw.
+		if pickup_spot.x<habitat.puppy.position.x: paw_offset.x*=-1
 		landing=pickup_spot+paw_offset*habitat.puppy.travel_height()/PuppyActor.CONTACT_GROUND_HEIGHT
 	habitat.ball.position = landing if Game.reduce_motion else launch
 	start_run(pickup_spot)

@@ -612,7 +612,7 @@ func _process(delta: float) -> void:
 			UI.button_caption(button,kind if blocked.is_empty() else kind+"\n"+reason)
 			UI.button_wait(button, remaining, 6.0)
 	if is_instance_valid(home_suggestion_card):
-		var hint = home_hint()
+		var hint = home_hint() if page=="Home" and size.x>=size.y else ""
 		var previous_hint = home_suggestion.text
 		var was_visible = home_suggestion_card.visible
 		home_suggestion_card.visible = page == "Home" and size.x>=size.y and not hint.is_empty() and not is_instance_valid(photo_overlay) and not is_instance_valid(notice_overlay) and not (is_instance_valid(dog_invitation) and dog_invitation.visible)
@@ -742,10 +742,10 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	notice_tween.tween_callback(overlay.queue_free)
 
 func _update_needs() -> void:
-	var task = IslandActivities.next_daily_task(Game)
-	var gift_ready = not DailyCheckIn.pending(Game).is_empty()
+	var task = IslandJourney.next(Game)
+	var gift_ready = not DailyCheckIn.pending(Game).is_empty() and not task.has("thread") and not PuppyHealth.unwell(Game)
 	var task_name: String = "Collect your gift" if gift_ready else task.get("title","All done today")
-	var heading = "Gift ready" if gift_ready else "To-do Today"
+	var heading = "Gift ready" if gift_ready else task.get("thread","To-do Today")
 	if daily_button.text!=task_name or daily_heading.text!=heading:
 		daily_heading.text=heading
 		UI.button_caption(daily_button,task_name)
@@ -901,10 +901,10 @@ func set_scenery(location: String) -> void:
 	world_host.add_child(habitat)
 	if habitat.indoor_page:
 		habitat.present_location_dog()
-	if page in ["Harbor","Park","Puppy Club","Beach"]:
+	if page in ["Harbor","Park","Puppy Club","Beach","Shop","Fairground"]:
 		var keepsakes=load("res://scripts/festival_decor.gd").new()
 		keepsakes.place=page
-		habitat.add_child(keepsakes)
+		habitat.background.add_child(keepsakes)
 	if page == "Home" and not Game.pending_home_reaction.is_empty():
 		habitat.puppy.react_to_care(Game.pending_home_reaction)
 		Game.pending_home_reaction = ""
@@ -1094,6 +1094,7 @@ func show_page(dest: String, defer_picnic: bool = false) -> void:
 			body.add_child(trail)
 		"Home":
 			set_scenery("Home")
+			_update_needs()
 			# Start on the saved values. Only changes during this visit should animate.
 			for key in meters:
 				if meter_tweens.has(key): meter_tweens[key].kill()
@@ -1259,13 +1260,12 @@ func visit(place: String) -> void:
 
 func page_panel(compact: bool=false) -> VBoxContainer:
 	var bg = TextureRect.new()
-	bg.texture = Art.HOME
-	Daylight.apply_to(bg)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.modulate = Color(0.75, 0.78, 0.76)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world_host.add_child(bg)
+	Daylight.apply_home(bg)
 	var inset = MarginContainer.new()
 	inset.add_theme_constant_override("margin_left", 0)
 	inset.size_flags_vertical = Control.SIZE_SHRINK_CENTER if compact else Control.SIZE_EXPAND_FILL
@@ -1347,10 +1347,17 @@ func journal_page() -> void:
 	content.add_child(UI.label("Health: " + PuppyHealth.status(Game), 25, UI.TEAL))
 	if PuppyHealth.unwell(Game):
 		content.add_child(UI.button("Visit Vet Clinic", request_page.bind("Vet Clinic"), Color("f9d8e2")))
-	var chapter = IslandStory.next_step(Game)
-	content.add_child(UI.label("A light for the harbor", 27, UI.TEAL))
-	content.add_child(UI.hint_label(chapter.text, 23))
-	content.add_child(UI.button(chapter.button, request_page.bind(chapter.place), Color("c2ecf4")))
+	var next=IslandJourney.next(Game)
+	if not next.is_empty():
+		content.add_child(UI.label(next.get("thread","Today"),27,UI.TEAL))
+		if next.has("why"): content.add_child(UI.hint_label(next.why,23))
+		content.add_child(UI.button(next.title,daily_shortcut.bind(next),Color("c2ecf4")))
+	if next.get("thread","")!="Harbor lights" and not Game.life.story.get("beacon_checked",false):
+		var chapter=IslandStory.next_step(Game)
+		content.add_child(UI.button("Harbor story · "+chapter.button,request_page.bind(chapter.place),Color("fff0cf")))
+	if Game.life.moments.gathered:
+		var hosted=IslandJourney.SEASONS.keys().filter(func(key): return Game.life.picture_pages.has(key)).size()
+		content.add_child(UI.label("Seasons hosted · %d of 4" % hosted,23,UI.TEAL))
 	content.add_child(UI.button("Island life: training, friends and keepsakes", show_page.bind("Life"), Color("c8eddd")))
 	content=memories
 	for key in IslandMemories.PAGE_TITLES:
@@ -2138,6 +2145,12 @@ func visit_for_favor(place: String) -> void:
 	show_page(place)
 
 func daily_shortcut(idea: Dictionary) -> void:
+	if idea.place=="Return item":
+		return_neighbor_item()
+		return
+	if idea.place in ["Fetch","Walk"]:
+		start_activity(idea.place,"Home")
+		return
 	request_page(idea.place)
 	if idea.get("focus", "") in action_buttons:
 		var target: Button = action_buttons[idea.focus]

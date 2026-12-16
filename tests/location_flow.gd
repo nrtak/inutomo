@@ -186,8 +186,18 @@ func run():
 	await settle()
 	var arrival=main.world_host.get_node("LocationGreeting/FetchInvitation")
 	check(arrival.visible and arrival.get_global_rect().has_area(),"The Park ball is available on arrival")
+	var greeter=main.habitat.puppy
+	for reduced in [false,true]:
+		game.set_reduce_motion(reduced,false)
+		greeter._process(2.0)
+		main.body.get_child(0)._process(2.0)
+		check(greeter.action_item.visible and greeter.upper_lip.visible and greeter.action_item.global_position.distance_to(main.habitat.world.to_global(greeter.fetch_muzzle()))<1,"The Park dog keeps the invitation in its mouth")
+		check(arrival.get_global_rect().get_center().distance_to(greeter.action_item.global_position)<1,"The tap target follows the held ball")
+	game.set_reduce_motion(false,false)
 	arrival.pressed.emit()
 	await settle()
+	var roll=main.body.get_child(0)
+	check(absf(roll.landing.x-roll.launch.x)>main.habitat.ball.texture.get_width()*main.habitat.ball.scale.x,"The invitation rolls more than one ball width")
 	check(main.page=="Fetch" and main.body.get_child(0).rolling and main.body.get_child(0).rounds==1,"Tapping the ball rolls the first fetch")
 	main.show_page("Park")
 	await settle()

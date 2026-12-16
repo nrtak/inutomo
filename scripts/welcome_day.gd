@@ -100,7 +100,11 @@ static func picnic_action(game: Node) -> Dictionary:
 				game.life.toy = "PlushToy"
 			IslandAdventure.record_buddy_visit(game,"Momo")
 			game.remember("Our first Island Welcome Day with Nora and Momo. A cuddle plush to take home, and a friend who can visit.")
-			lines[2] += " A cuddle plush is yours, and Momo can now visit Home."
+			lines[2] = "A cuddle plush for you, and Momo can visit Home!"
+			if game.life.story.get("beacon_checked",false):
+				lines[2] += " Let’s take Momo up to see Ren’s light."
+			elif not game.life.story.get("welcome",false):
+				lines[2] += " Owen saw our picnic from the harbor. He could use a paw."
 		else:
 			game.remember("Another cozy Welcome Day picnic with Momo.")
 	game.care_performed.emit("Come" if state.picnic_step == 2 else "Pet")
