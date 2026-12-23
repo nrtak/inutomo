@@ -15,6 +15,7 @@ func run():
  game.health = PuppyHealth.fresh()
  game.life = IslandLife.fresh()
  game.resting = false
+ game.reduce_motion = false
  game.needs.Energy = 90
  var main = load("res://scenes/main.tscn").instantiate()
  root.add_child(main)
@@ -37,12 +38,19 @@ func run():
    for i in range(1,path.size()):
     check([path[i-1],path[i]] in map.PATH_LINKS or [path[i],path[i-1]] in map.PATH_LINKS,"Travel follows explicit paths instead of crossing the island directly")
  var before = map.map_dog.position
+ map._process(4.1)
+ check(not map.pan_hint.visible,"The zoom hint clears without a gesture")
  map.travel_to("Beach")
  check(main.page == "Island" and map.travelling,"Travel previews the route on the map")
  map.travel_to("Shop")
  check(map.target_place == "Beach","Extra taps cannot redirect or duplicate travel")
  check(main.menu_button.disabled and main.back_button.disabled,"Navigation cannot interrupt travel with another overlay")
+ var first_tip=map.route_ink.points[-1]
+ var destination_point=map.map_rect.position+map.travel_path[-1]*map.map_rect.size
  map._process(map.travel_duration*0.5)
+ check(map.route_ink.points[-1]!=first_tip and map.route_ink.points[-1]!=destination_point and map.route_border.points==map.route_ink.points,"Route and its border trace the journey together")
+ map._process(map.travel_duration*.32)
+ check(map.route_ink.points[-1].is_equal_approx(destination_point),"The full path is visible before arrival")
  check(map.travel_duration<=0.4 and map.route_ink.points.size()>=2 and map.map_dog.position.distance_to(before)<1,"A short route preview keeps the dog at the starting place")
  game.paused_at = 1
  var paused_position = map.map_dog.position
@@ -82,8 +90,11 @@ func run():
  main.show_page("Island")
  await process_frame
  var trip = main.world_host.get_child(0)
+ game.reduce_motion=true
  trip.travel_to("Park")
+ check(trip.route_ink.points.size()==trip.travel_path.size(),"Reduced motion shows the complete route immediately")
  trip._process(trip.travel_duration+0.1)
+ game.reduce_motion=false
  main.start_activity("Fetch")
  check(main.page=="Fetch","Arriving at Park leads directly into Fetch")
  main.body.get_child(0).finished.emit()

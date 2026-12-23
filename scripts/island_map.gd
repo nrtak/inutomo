@@ -34,6 +34,7 @@ var pinch_span = 0.0
 var pinch_zoom = 1.0
 var pinch_anchor = Vector2.ZERO
 var pan_hint: Label
+var hint_time=0.0
 var locate: Button
 var explored=false
 var signs: Dictionary = {}
@@ -147,30 +148,21 @@ func _ready() -> void:
    pin.add_theme_stylebox_override(state,StyleBoxEmpty.new())
   for state in ["font_color","font_hover_color","font_pressed_color","font_disabled_color","font_focus_color","font_hover_pressed_color"]:
    pin.add_theme_color_override(state,Color.TRANSPARENT)
-  var plaque=Panel.new()
-  plaque.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  var wood=UI.style(Color("eee0c3"),2)
-  wood.set_border_width_all(1)
-  wood.border_color=Color("755a40")
-  plaque.add_theme_stylebox_override("panel",wood)
-  pin.add_child(plaque)
-  if place in ["Park","Harbor","Lighthouse","Keeper’s Cottage"]:
-   var post=ColorRect.new()
-   post.color=Color("8f7353")
-   post.mouse_filter=Control.MOUSE_FILTER_IGNORE
-   plaque.add_child(post)
-   plaque.move_child(post,0)
-   post.set_meta("sign_post",true)
-  var words=UI.control_caption(caption,16,Color("eee0c3"))
+  var words=UI.control_caption(caption,16,UI.ON_PRIMARY)
+  words.add_theme_color_override("font_outline_color",UI.ON_PRIMARY)
+  words.add_theme_constant_override("outline_size",6)
+  words.add_theme_color_override("font_shadow_color",Color("48301f70"))
+  words.add_theme_constant_override("shadow_offset_x",0)
+  words.add_theme_constant_override("shadow_offset_y",2)
+  words.add_theme_constant_override("shadow_outline_size",6)
   if place==featured.place:
    words.text="★ "+caption
    pin.accessibility_name=caption+", "+featured.name
   words.autowrap_mode=TextServer.AUTOWRAP_OFF
   words.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
   words.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-  words.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-  plaque.add_child(words)
-  signs[place]=plaque
+  pin.add_child(words)
+  signs[place]=words
   canvas.add_child(pin)
   pin.z_index = 10
   pins[place] = pin
@@ -190,7 +182,7 @@ func _ready() -> void:
   map_dog.set_breed()
   place_pins()
  )
- pan_hint = UI.control_caption("Tap a place · Pinch to zoom",22,BeachStyle.PAPER)
+ pan_hint = UI.control_caption("Pinch to zoom",22,BeachStyle.PAPER)
  var paper = UI.style(BeachStyle.PAPER,24)
  paper.set_border_width_all(0)
  paper.content_margin_top=8
@@ -328,15 +320,18 @@ func place_pins() -> void:
  # Keep the upper coastline in view; the extra crop comes mostly from the sea below the harbor.
  var artwork_size = map_image.texture.get_size()
  var zoom = maxf(canvas.size.x/artwork_size.x,canvas.size.y/artwork_size.y)
+ # Frame the beacon itself below the menu, even though its label sits lower.
+ var beacon_y=PortraitIsland.LANDMARKS["Lighthouse"].position.y
+ var shore_y=PortraitIsland.SIGNS["Beach"].y
+ var top_limit=safe.top+90.0
+ var bottom_limit=canvas.size.y-safe.bottom-44.0
  if portrait:
-  # Keep the roof signs below the header and both waterfront stops above the bottom inset.
-  var span=PortraitIsland.SIGNS["Harbor"].y-PortraitIsland.SIGNS["Lighthouse"].y
-  zoom=minf(zoom,(canvas.size.y-safe.top-safe.bottom-176)/(artwork_size.y*span))
+  zoom=minf(zoom,(bottom_limit-top_limit)/(artwork_size.y*(shore_y-beacon_y)))
   zoom=minf(zoom,canvas.size.x/(artwork_size.x*.86))
  var drawn_size = artwork_size*zoom*zoom_level
  if portrait:
   # A short phone with large safe insets can otherwise show side gutters.
-  drawn_size.x=maxf(drawn_size.x,minf(canvas.size.x*zoom_level,drawn_size.x*1.18))
+  drawn_size.x=maxf(drawn_size.x,minf(canvas.size.x*zoom_level,drawn_size.x*1.22))
  var overflow = drawn_size-canvas.size
  if previous_view_size!=canvas.size:
   pointers.clear()
@@ -350,12 +345,12 @@ func place_pins() -> void:
  var overview=portrait and is_equal_approx(zoom_level,1)
  if overview:
   view_origin.x=-overflow.x*.5
-  var top=safe.top+132-drawn_size.y*PortraitIsland.SIGNS["Lighthouse"].y
-  var bottom=canvas.size.y-safe.bottom-44-drawn_size.y*PortraitIsland.SIGNS["Harbor"].y
+  var top=top_limit-drawn_size.y*beacon_y
+  var bottom=bottom_limit-drawn_size.y*shore_y
   view_origin.y=clampf(-overflow.y*.25,top,maxf(top,bottom))
  view_origin.x=clampf(view_origin.x,-overflow.x,0) if overflow.x>0 else -overflow.x*.5
  if not overview:
-  var sky_limit=maxf(0,safe.top+132-drawn_size.y*PortraitIsland.SIGNS["Lighthouse"].y) if portrait else 0.0
+  var sky_limit=maxf(0,top_limit-drawn_size.y*beacon_y) if portrait else 0.0
   view_origin.y=clampf(view_origin.y,-overflow.y,sky_limit) if overflow.y>0 else -overflow.y*.5
  sky_edge.visible=portrait and view_origin.y>0
  if sky_edge.visible:
@@ -366,36 +361,36 @@ func place_pins() -> void:
  pan_hint.visible=portrait and not explored and not travelling
  pan_hint.reset_size()
  pan_hint.position=Vector2((canvas.size.x-pan_hint.size.x)*.5,canvas.size.y-safe.bottom-pan_hint.size.y-8)
- if pan_hint.visible and pan_hint.get_rect().grow(12).intersects(landmark_rect("Harbor")):
-  pan_hint.position.x=canvas.size.x-safe.right-pan_hint.size.x
  var foot=map_rect.position+foot_points[foot_location(selected)]*drawn_size
  locate.visible=portrait and not travelling and (zoom_level>1.01 or not Rect2(Vector2.ZERO,canvas.size).grow(-70).has_point(foot))
  locate.position=canvas.size-Vector2(safe.right,safe.bottom)-locate.size
  map_image.position = map_rect.position
  map_image.size = map_rect.size
  var font=clampi(roundi(map_rect.size.x/1558.0*16),14,26)
- if portrait: font=clampi(roundi(canvas.size.x*.033),17,26)
+ if portrait: font=clampi(roundi(minf(canvas.size.x*.033,canvas.size.y*.019)),17,26)
  var font_changed=font!=last_sign_font
  last_sign_font=font
  for place in pins:
   var pin: Button=pins[place]
-  var plaque: Panel=signs[place]
-  var words=plaque.get_child(plaque.get_child_count()-1)
+  var words: Label=signs[place]
   if font_changed:
    pin.add_theme_font_size_override("font_size",font)
    words.add_theme_font_size_override("font_size",font)
-  var width=maxf(64,words.get_minimum_size().x+18)
+  var width=words.get_minimum_size().x+12
   var height=font+12.0
-  plaque.size=Vector2(width,height)
+  words.size=Vector2(width,height)
   var hit_size=clampf(canvas.size.x*.115,44,84) if portrait else 44.0
+  if portrait and place in ["Lighthouse","Keeper’s Cottage"]:
+   var gap=PortraitIsland.SIGNS["Keeper’s Cottage"].y-PortraitIsland.SIGNS["Lighthouse"].y
+   hit_size=clampf(gap*drawn_size.y-2,44,hit_size)
   pin.size=Vector2(maxf(width,hit_size),maxf(height,hit_size))
   pin.position=map_rect.position+sign_points[place]*map_rect.size-pin.size*.5
-  plaque.position=(pin.size-plaque.size)*.5
-  for child in plaque.get_children():
-   if child.has_meta("sign_post"):
-    child.position=Vector2(width*.5-3,height-1)
-    child.size=Vector2(6,16)
+  words.position=(pin.size-words.size)*.5
   pin.tooltip_text=pin.accessibility_name if not pin.accessibility_name.is_empty() else place
+ if pan_hint.visible:
+  var hint_area=pan_hint.get_rect().grow(8)
+  if hint_area.intersects(landmark_rect("Harbor")) or hint_area.intersects(pins["Beach"].get_rect()):
+   pan_hint.hide()
  if is_instance_valid(map_dog):
   map_dog.scale = Vector2.ONE*clampf(map_rect.size.x/zoom_level/1280.0*0.34,0.28,0.46)*zoom_level
   map_dog.screen_width_limit = map_rect.size.x * 0.06
@@ -405,12 +400,8 @@ func place_pins() -> void:
    map_dog.position = map_rect.position + foot_points[foot_location(selected)]*map_rect.size
    map_dog.set_pose(Game.resting)
    map_dog.sprite.flip_h = false
-   # Plaque widths depend on platform font metrics. Clear the actual sign.
-   var club: Control = signs["Puppy Club"]
-   if foot_location(selected) == "Puppy Club":
-    var bounds = club.get_global_rect()
-    for post in club.get_children():
-     if post.has_meta("sign_post"): bounds = bounds.merge(post.get_global_rect())
+   if not portrait and foot_location(selected) == "Puppy Club":
+    var bounds = signs["Puppy Club"].get_global_rect()
     var sprite = map_dog.sprite
     var dog_rect = (sprite.global_transform * sprite.get_rect()).grow(6)
     if dog_rect.intersects(bounds):
@@ -440,7 +431,7 @@ func travel_to(place: String) -> void:
  route_border=route_line(Color("fff8db"),11)
  route_ink=route_line(Color("247974"),6)
  draw_route()
- signs[place].self_modulate=Color("ffda7d")
+ signs[place].modulate=Color("ffda7d")
  for pin in pins.values():
   pin.disabled = true
  host.menu_button.disabled = true
@@ -460,6 +451,20 @@ func draw_route() -> void:
  var points=PackedVector2Array()
  for point in travel_path:
   points.append(map_rect.position+point*map_rect.size)
+ # Reveal the path by distance so short steps and long stretches take the same
+ # speed. Leave the final part of the preview for the completed route.
+ if not Game.reduce_motion and travel_clock<travel_duration*.78:
+  var length=0.0
+  for i in range(1,points.size()):
+   length+=points[i-1].distance_to(points[i])
+  var remaining=length*lerpf(.025,1.0,smoothstep(0.0,.78,travel_clock/travel_duration))
+  for i in range(1,points.size()):
+   var segment=points[i-1].distance_to(points[i])
+   if remaining<segment:
+    points[i]=points[i-1].move_toward(points[i],remaining)
+    points.resize(i+1)
+    break
+   remaining-=segment
  route_border.points=points
  route_ink.points=points
 
@@ -493,13 +498,22 @@ static func route_between(origin: String, destination: String, links: Array=PATH
 var last_sign_font = -1
 
 func _process(delta: float) -> void:
- if not travelling or Game.paused_at > 0:
-  return
+ if Game.paused_at > 0: return
+ if pan_hint.visible:
+  hint_time+=delta
+  if not Game.reduce_motion:
+   pan_hint.modulate.a=1.0-smoothstep(3.5,4.0,hint_time)
+  if hint_time>=4.0:
+   explored=true
+   pan_hint.hide()
+ if not travelling: return
  travel_clock += delta
+ if not Game.reduce_motion and travel_clock-delta<travel_duration*.78:
+  draw_route()
  if travel_clock >= travel_duration:
   route_border.queue_free()
   route_ink.queue_free()
-  signs[target_place].self_modulate=Color.WHITE
+  signs[target_place].modulate=Color.WHITE
   travelling = false
   selected = target_place
   host.menu_button.disabled = false

@@ -44,6 +44,7 @@ func _ready() -> void:
 	arrange.call_deferred()
 
 func arrange() -> void:
+	if not is_inside_tree() or not is_instance_valid(card): return
 	var safe = UI.safe_insets(20)
 	var width = minf(440,size.x-safe.left-safe.right)
 	card.position = Vector2(safe.left,safe.top+90)

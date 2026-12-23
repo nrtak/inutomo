@@ -9,6 +9,7 @@ uniform bool recolor = false;
 uniform bool black_coat = false;
 uniform bool shiba_frames = false;
 uniform float wag_amount = 0.0;
+uniform float meal_dip = 0.0;
 uniform bool seated_wag = false;
 uniform vec2 clinic_motion = vec2(0.0);
 uniform vec4 wag_rect;
@@ -23,6 +24,15 @@ void fragment() {
 		#include "res://scripts/map_dog_ink.gdshaderinc"
 	} else {
 		vec2 sample_uv = UV;
+		if (meal_dip > 0.0) {
+			// In the last feeding cell, flex the neck and keep the paws fixed.
+			vec2 local = (UV - wag_rect.xy) / wag_rect.zw;
+			float head = smoothstep(.49,.71,local.x) * (1.0-smoothstep(.79,.92,local.y));
+			float angle = .075 * meal_dip * head;
+			vec2 pivot = wag_rect.xy + vec2(.60,.49) * wag_rect.zw;
+			vec2 delta = (UV - pivot) / TEXTURE_PIXEL_SIZE - vec2(10.0 * meal_dip * head, 0.0);
+			sample_uv = pivot + mat2(vec2(cos(angle),-sin(angle)),vec2(sin(angle),cos(angle))) * delta * TEXTURE_PIXEL_SIZE;
+		}
 		if (clinic_motion.x != 0.0 || clinic_motion.y != 0.0) {
 			vec2 local = (UV - wag_rect.xy) / wag_rect.zw;
 			float upper = 1.0 - smoothstep(.18,.74,local.y);

@@ -189,6 +189,12 @@ func run():
 		var rect: Rect2=dog.get_global_transform()*dog.get_rect()
 		check(Rect2(Vector2.ZERO,Vector2(view.size)).encloses(rect),"Club friends stay visible on portrait screens")
 	game.life.festivals=IslandFestivals.fresh()
+	# Changing pages before the first frame must cancel queued stage layouts.
+	for event_page in ["Life:Welcome Day","Festival:Run","Festival:Picnic"]:
+		main.show_page(event_page)
+		main.show_page("Island")
+		await settle()
+		check(main.page=="Island" and main.habitat==null,"Quick exit leaves the island map active from "+event_page)
 	main.show_page("Festival:Run")
 	await settle()
 	var active=main.world_host.get_node("IslandFestivalView")

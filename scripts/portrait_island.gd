@@ -1,16 +1,17 @@
 extends RefCounted
 
 # Normalized against the tall island illustration, from the top-left corner.
+# Names sit in the clearings around the art. LANDMARKS remain independently tappable.
 const SIGNS = {
- "Home":Vector2(0.252,0.203),
- "Puppy Club":Vector2(0.617,0.302),
- "Shop":Vector2(0.2052,0.4177),
- "Vet Clinic":Vector2(0.6313,0.6263),
- "Lighthouse":Vector2(0.8185,0.1065),
- "Keeper’s Cottage":Vector2(0.856,0.166),
- "Park":Vector2(0.5761,0.4966),
- "Harbor":Vector2(0.1421,0.8602),
- "Beach":Vector2(0.7745,0.8083)
+ "Home":Vector2(.306,.143),
+ "Puppy Club":Vector2(.796,.245),
+ "Shop":Vector2(.246,.342),
+ "Vet Clinic":Vector2(.726,.536),
+ "Lighthouse":Vector2(.645,.1065),
+ "Keeper’s Cottage":Vector2(.666,.166),
+ "Park":Vector2(.326,.495),
+ "Harbor":Vector2(.166,.759),
+ "Beach":Vector2(.783,.886)
 }
 const LANDMARKS = {
  "Home":Rect2(0.2007,0.1680,0.2210,0.0755),

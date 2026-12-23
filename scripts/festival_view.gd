@@ -235,7 +235,7 @@ func prop_point(index: int) -> Vector2:
 	return WalkArea.destination(host.habitat.puppy.walk_area,host.habitat.puppy.active_barriers(),points[index])
 
 func arrange() -> void:
-	if not is_instance_valid(footer): return
+	if not is_inside_tree() or not is_instance_valid(footer): return
 	var safe=UI.safe_insets(20)
 	var portrait=size.y>size.x
 	var dog=host.habitat.puppy

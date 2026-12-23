@@ -22,7 +22,8 @@ const LANES = {
  "Moment:Recall Portrait":[Vector4(.34,.352,.69,.352)],
  "Moment:Cottage Portrait":[Vector4(.46,.401,.569,.401)],
  "Moment:Lighthouse Portrait":[Vector4(.20,.433,.57,.433)],
- "Island Portrait":[Vector4(.41,.16,.65,.16),Vector4(.40,.932,.66,.932)],
+ # Pass below the painted sailboat and fade before the lighthouse rocks.
+ "Island Portrait":[Vector4(.415,.176,.565,.176),Vector4(.40,.932,.66,.932)],
  "Beach Portrait":[Vector4(.28,.44,.72,.44)],
  "Home Portrait":[Vector4(.25,.49,.72,.49)],
  "Shop Portrait":[Vector4(.67,.241,.87,.241)],

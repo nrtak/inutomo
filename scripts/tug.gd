@@ -17,7 +17,8 @@ var drag_strength = 0.0
 var button_pull = false
 var goal = "pull"
 var dog_origin = Vector2(650,610)
-var rope_origin = Vector2.ZERO
+var pull_clock = 0.0
+var pull_weight = 0.0
 
 func _ready() -> void:
 	name = "TugGame"
@@ -40,12 +41,10 @@ func _ready() -> void:
 	rope = Sprite2D.new()
 	rope.texture = Goods.picture("TugRope")
 	rope.material = UI.art_cutout()
-	rope.scale = Vector2.ONE*(150.0/rope.texture.get_width())
-	var pose_size = dog.sprite.texture.get_size()
-	var mouth = Art.tug_mouth(Game.breed,dog.outfit_equipped())
-	rope_origin = dog_origin+(mouth-Vector2(pose_size.x*0.5,pose_size.y))*dog.sprite.scale+Vector2(25,8)
-	rope.position = rope_origin
+	# Bite the near loop of the diagonal toy, leaving the handle free to swing.
+	rope.offset = rope.texture.get_size()*Vector2(.31,-.25)
 	habitat.world.add_child(rope)
+	pose_pull(0)
 	panel = UI.card()
 	add_child(panel)
 	var content = UI.column(12)
@@ -76,6 +75,8 @@ func _ready() -> void:
 	arrange.call_deferred()
 
 func arrange() -> void:
+	# A queued layout can run after the player has already changed rooms.
+	if not is_inside_tree() or not is_instance_valid(rope): return
 	var safe = UI.safe_insets(20)
 	panel.position = Vector2(size.x-safe.right-340,safe.top+100)
 	panel.size = Vector2(340,0)
@@ -91,17 +92,28 @@ func arrange() -> void:
 		dog_origin.x = minf(650,(panel.position.x-30-world.position.x)/world.scale.x-190)
 		if size.y>size.x: dog_origin.x=610
 		var dog = host.habitat.puppy
-		dog.position = dog_origin+Vector2(-tension*12,0)
+		dog.position = dog_origin
 		dog.target = dog.position
-		var pose_size = Art.expression_texture(Game.breed,"Tug",dog.outfit_equipped()).get_size()
-		var mouth = Art.tug_mouth(Game.breed,dog.outfit_equipped())
 		var zoom = PuppyActor.PLAY_ZOOM if size.y>size.x else 1.0
-		dog.activity_height=300.0 if size.y>size.x else 0.0
+		dog.illustrated_height=360.0 if size.y>size.x else 300.0
+		dog.illustrated_width=400.0 if size.y>size.x else 330.0
+		dog.activity_height=dog.illustrated_height if size.y>size.x else 0.0
 		dog.scale=Vector2.ONE*zoom
 		dog._process(0)
-		var factor = dog.sprite.scale.x*zoom
-		rope_origin = dog_origin+(mouth-Vector2(pose_size.x*0.5,pose_size.y))*factor+Vector2(25,8)
-		rope.position = rope_origin+Vector2(tension*25,0)
+		pose_pull(0)
+
+func pose_pull(delta: float) -> void:
+	var dog = host.habitat.puppy
+	pull_clock += delta
+	pull_weight = lerpf(pull_weight, smoothstep(0,.72,tension), 1.0-exp(-12.0*delta))
+	var weight = 0.0 if Game.reduce_motion else pull_weight
+	var brace = weight*sin(pull_clock*7.0)
+	dog.rotation = -.034*weight-.009*brace
+	var mouth = Art.tug_mouth(Game.breed,dog.outfit_equipped())
+	if Game.breed=="Shiba Inu": mouth+=Vector2(11,-17)
+	rope.position = dog.transform*(dog.sprite.transform*(dog.sprite.get_rect().position+mouth))
+	rope.scale = Vector2.ONE*(150.0*dog.scale.x/rope.texture.get_width())
+	rope.rotation = 1.12-.52*weight+.04*brace
 
 func blocked() -> bool:
 	return Game.paused_at>0 or not Game.is_processing() or not Game.can_explore() or is_instance_valid(host.navigation_overlay) or is_instance_valid(host.resident_overlay) or is_instance_valid(host.photo_overlay)
@@ -148,6 +160,8 @@ func cancel_pull() -> void:
 	button_pull = false
 	drag_strength = 0
 	tension = 0
+	pull_weight = 0
+	if is_instance_valid(rope) and not rewarded: pose_pull(0)
 	held_time = 0
 	goal = "pull"
 	if is_instance_valid(meter): meter.value = 0
@@ -182,10 +196,7 @@ func _process(delta: float) -> void:
 			hint.set_hint("Softer paws. Ease back into the green band.")
 		else:
 			held_time = 0
-	var dog = host.habitat.puppy
-	dog.position = dog_origin+Vector2(-tension*12,0)
-	dog.target = dog.position
-	rope.position = rope_origin+Vector2(tension*25,0)
+	pose_pull(delta)
 
 func finish() -> void:
 	if rewarded or rounds<3 or blocked(): return
@@ -201,6 +212,7 @@ func finish() -> void:
 	Game.remember("Shared a gentle tug game and let those happy paws win.")
 	Game.save_game()
 	host.habitat.puppy.illustrated_pose = "Greet"
+	host.habitat.puppy.rotation = 0
 	rope.visible = false
 	hint.set_hint("Three lovely turns! A happy game together.")
 	pull_button.disabled = true
@@ -208,3 +220,4 @@ func finish() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_PAUSED or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		cancel_pull()
+		if not rewarded: suspended=true

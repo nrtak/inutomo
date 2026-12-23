@@ -433,7 +433,14 @@ func _resize_world() -> void:
 				for point in puppy.walk_area: puppy.bounds = puppy.bounds.expand(point)
 			if is_instance_valid(home_toy):
 				place_home_toy(puppy.toy_spot if puppy.toy_spot.is_finite() else home_toy.position)
-			if puppy.reaction_time>0 and puppy.reaction_kind=="Play" and not Game.resting:
+			var eating=puppy.reaction_time>0 and puppy.reaction_kind=="Feed" and not Game.resting
+			if Game.life.bowl and (eating or puppy.pending_decor_action=="Feed"):
+				# The bowl moves when a visitor arrives or the play area changes.
+				puppy.target=WalkArea.destination(puppy.walk_area,puppy.active_barriers(),puppy.meal_approach())
+				if eating: puppy.position=puppy.target
+			if eating:
+				puppy.show_meal_reaction()
+			elif puppy.reaction_time>0 and puppy.reaction_kind=="Play" and not Game.resting:
 				puppy.show_social_reaction()
 				puppy.update_action_item(0)
 				puppy.update_upper_lip()

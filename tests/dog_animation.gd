@@ -29,7 +29,8 @@ func check_quiet_shiba(game) -> void:
 	dog.quiet_pose="Tail wag"
 	dog.quiet_remaining=1.5
 	dog._process(.1)
-	check(dog.sprite.material==dog.wag_material and dog.wag_material.get_shader_parameter("wag_amount")>.1,"The wag animates the tail on the standing artwork")
+	check(dog.sprite.material==dog.wag_material and dog.wag_material.get_shader_parameter("wag_amount")>.1,"The tail moves during an idle wag")
+	check(dog.sprite.texture==Art.sitting_pose(false) and dog.wag_material.get_shader_parameter("seated_wag") and dog.position==origin,"An idle wag keeps the seated dog in place")
 	var standing_height=dog.sprite.get_rect().size.y*dog.sprite.scale.y
 	dog.quiet_pose="Ear scratch"
 	dog.quiet_remaining=dog.SCRATCH_BEAT*dog.SCRATCH_FRAMES.size()
@@ -77,8 +78,17 @@ func check_quiet_shiba(game) -> void:
 	dog._process(.1)
 	check(dog.sprite.region_rect!=down and dog.position==origin and dog.sprite.position==Vector2.ZERO,"The resting yawn changes the face at the same ground point")
 	dog.react_to_care("Play")
-	dog._process(1.0)
+	dog._process(.01)
+	var start_x=dog.action_item.position.x
+	var start_angle=dog.action_item.rotation
+	dog._process(.25)
+	var radius=dog.action_item.scale.x*dog.action_item.texture.get_width()*.5
+	check(is_equal_approx((dog.action_item.position.x-start_x)/radius,dog.action_item.rotation-start_angle),"Quick play spins the ball in its direction of travel")
+	dog._process(.74)
 	check(dog.quiet_remaining==0 and dog.contact_frame==6 and dog.upper_lip.visible and dog.action_item.position.distance_to(dog.transform.affine_inverse()*dog.fetch_muzzle())<1,"Play interrupts lying down and grips the ball at the lip")
+	var held_angle=dog.action_item.rotation
+	dog._process(.25)
+	check(is_equal_approx(held_angle,dog.action_item.rotation),"Raising the head keeps the captured ball still")
 	dog.home_interactions=true
 	dog.react_to_care("Care")
 	dog._process(.12)
@@ -97,6 +107,15 @@ func check_quiet_shiba(game) -> void:
 			if flipped: uv.x=1-uv.x
 			var expected=Vector2(.78,.10) if time==0 else Vector2(.38,.45)
 			check(uv.distance_to(expected)<.03,"The bristles touch the crown and upper back on either facing")
+		# Sample the full stroke and return arc, including the width of the brush.
+		for step in 60:
+			dog.place_brush(1.65*step/60.0)
+			var tool=dog.action_item
+			var brush_bounds=tool.get_rect()
+			for eye in [Vector2(.615,.25),Vector2(.825,.22)]:
+				var face=Vector2(1.0-eye.x,eye.y) if flipped else eye
+				var point=dog.sprite.to_global(rect.position+rect.size*face)
+				check(not brush_bounds.has_point(tool.to_local(point)),"The brush stays clear of both eyes")
 	dog.pending_decor_action="Feed"
 	dog.meal_stride=80
 	dog.route_points.clear()
@@ -207,9 +226,13 @@ func run():
 			var pricked_ears=dog.sprite.region_rect
 			dog._process(.8)
 			check(dog.sprite.texture==dog.meal_steps and dog.sprite.region_rect!=pricked_ears,"The Shiba lowers its head using the matching feeding artwork")
-			for elapsed in [1.175,1.7,2.225,2.95,3.15]:
+			var planted=dog.sprite.region_rect
+			for elapsed in [.79,1.175,1.35,1.7,2.225,2.95,3.15]:
 				dog.reaction_time=dog.reaction_duration-elapsed
 				dog.show_meal_reaction()
+				check(dog.sprite.region_rect==planted,"Bites and the final lick never replay a walking frame")
+				if elapsed==.79:
+					check(dog.lick.visible and dog.sprite.material.get_shader_parameter("meal_dip")>.49,"The first lap follows the head dip")
 				check(dog.sprite.scale.is_equal_approx(feeding_scale) and dog.sprite.position==Vector2.ZERO,"The Shiba keeps its body scale and foot registration throughout the meal")
 		else:
 			check(dog.reaction_kind=="Feed" and dog.sprite.position==Vector2.ZERO and dog.sprite.texture==MomentArt.dog(breed,"Greet"),breed+" perks up with paws on the floor")
@@ -356,12 +379,20 @@ func run():
 		fetch._process(6.0)
 		check(fetch.leg=="out" and fetch.busy,"Time alone cannot collect the ball")
 		var legs = {}
+		var last_ball=toy.position
+		var turned=false
 		for frame in 600:
 			if not fetch.busy: break
 			fetch._process(1.0/60)
 			dog._process(1.0/60)
 			views[dog.run_view] = true
 			legs[fetch.leg]=true
+			if dog.turning_with_ball:
+				turned=true
+				check(dog.upper_lip.visible and toy.position.distance_to(dog.fetch_muzzle())<1,"The ball stays under the muzzle throughout the turn")
+			if not game.reduce_motion and fetch.leg in ["pickup","return","offer","handoff"]:
+				check(toy.position.distance_to(last_ball)<dog.travel_height()*.32,"A held ball cannot jump across the dog in one tick")
+			last_ball=toy.position
 			if fetch.leg=="handoff":
 				var held_angle=toy.rotation
 				fetch._process(3)
@@ -380,6 +411,7 @@ func run():
 			if fetch.leg=="drop": check(dog.position.distance_to(fetch.return_spot)<2 and fetch.throw_button.disabled,"The next throw waits for the handoff")
 			check(WalkArea.walkable(dog.walk_area,dog.active_barriers(),dog.position),"Fetch follows safe ground")
 		check(views.size()>1,"Fetch uses several viewing angles within a run")
+		check(turned!=game.reduce_motion,"Fetch turns through a forward pose unless reduced motion is on")
 		check(dog.position.distance_to(fetch.return_spot)<2,"The dog returns to the player before a throw ends")
 		if is_instance_valid(fetch.trainer):
 			check(fetch.drop_spot.distance_to(fetch.trainer.position)<fetch.trainer.texture.get_width()*fetch.trainer.scale.x*.35 and dog.expression_kind=="Watch Ben","The Shiba drops the ball beside Ben and looks back up")

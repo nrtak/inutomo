@@ -38,6 +38,11 @@ func run() -> void:
 	var main = load("res://scenes/main.tscn").instantiate()
 	view.add_child(main)
 	await process_frame
+	main.show_page("Moment:Home")
+	main.world_host.get_node("IslandMomentView").start_hand_game()
+	main.show_page("Island")
+	await process_frame
+	check(main.page=="Island" and main.habitat==null,"Exiting Which hand before its first layout leaves the map active")
 	for side in [0,1]:
 		game.last_stage = "Adult" if side==0 else "Tiny puppy"
 		view.size = Vector2i(720,1558) if side==0 else Vector2i(720,1280)

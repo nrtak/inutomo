@@ -412,6 +412,7 @@ func _process(delta: float) -> void:
 		waypoints.clear()
 		dog.returning_ball=false
 		dog.fetch_mouth_down=false
+		dog.turning_with_ball=false
 		if kind=="Home":
 			prop.position=home_ball_point()
 			dog.illustrated_pose="Bow"
@@ -420,15 +421,7 @@ func _process(delta: float) -> void:
 		refresh()
 	if kind=="Home" and phase=="pickup":
 		pickup_clock+=delta
-		dog.pickup_frame=4 if pickup_clock<.25 else (6 if pickup_clock<.64 else 7)
-		if Game.breed=="Shiba Inu": dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
-		var bite=dog.contact_point(6,PuppyActor.GRIPS[6]) if Game.breed=="Shiba Inu" else dog.fetch_muzzle()
-		if pickup_clock<.25:
-			Habitat.roll_to(prop,ball_on_floor.lerp(bite,smoothstep(0,.25,pickup_clock)))
-		else:
-			prop.position=dog.fetch_muzzle()
-		dog.update_upper_lip()
-		if pickup_clock>=.8:
+		if dog.pick_up_ball(prop,ball_on_floor,pickup_clock,return_point):
 			dog.fetch_mouth_down=false
 			dog.returning_ball=true
 			dog.target=return_point
@@ -436,9 +429,12 @@ func _process(delta: float) -> void:
 	if kind=="Home" and phase=="returning": prop.position=dog.fetch_muzzle()
 	if kind=="Home" and phase=="release":
 		pickup_clock+=delta
+		dog.lower_ball(pickup_clock)
 		var floor_point=Vector2(ball_on_floor.x,dog.position.y-prop.texture.get_height()*prop.scale.y*.45)
-		prop.position=ball_on_floor.lerp(floor_point,smoothstep(0,.30,pickup_clock))
-		if pickup_clock>=.35:
+		var muzzle=dog.fetch_muzzle() if Game.breed=="Shiba Inu" else ball_on_floor
+		if pickup_clock<.18: prop.position=muzzle
+		else: Habitat.roll_to(prop,muzzle.lerp(floor_point,smoothstep(.18,.43,pickup_clock)))
+		if pickup_clock>=.48:
 			dog.fetch_mouth_down=false
 			finish()
 	if phase in ["outbound","returning"] and dog.position.distance_to(dog.target)<2:
@@ -456,6 +452,10 @@ func _process(delta: float) -> void:
 			dog.returning_ball=false
 			dog.fetch_mouth_down=true
 			dog.pickup_frame=7
+			if Game.breed=="Shiba Inu":
+				dog.show_contact_frame(7,dog.travel_height())
+				dog.update_upper_lip()
+				prop.position=dog.fetch_muzzle()
 		elif kind in ["Beach","Cottage"]:
 			phase = "ready"
 			dog.illustrated_pose = "Sniff"
@@ -484,7 +484,7 @@ func show_momo_sniff() -> void:
 	friend.position = Vector2(850,630)
 
 func arrange() -> void:
-	if not is_instance_valid(panel): return
+	if not is_inside_tree() or not is_instance_valid(panel): return
 	var safe = UI.safe_insets(20)
 	if size.y>size.x:
 		var width=size.x-safe.left-safe.right

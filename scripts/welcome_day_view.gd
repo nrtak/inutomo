@@ -190,7 +190,7 @@ func invite_home() -> void:
 		host.request_page("Home")
 
 func arrange() -> void:
-	if not is_instance_valid(actions_panel) or not is_instance_valid(speech_panel):
+	if not is_inside_tree() or not is_instance_valid(actions_panel) or not is_instance_valid(speech_panel):
 		return
 	var safe = UI.safe_insets(20)
 	if size.y>size.x:

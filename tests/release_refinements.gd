@@ -31,9 +31,6 @@ func check_map_stops(map, game):
 					for sign_name in map.signs:
 						var sign: Control = map.signs[sign_name]
 						var bounds = sign.get_global_rect()
-						for child in sign.get_children():
-							if child.has_meta("sign_post"):
-								bounds = bounds.merge(child.get_global_rect())
 						check(not dog_bounds.intersects(bounds), "%s at %s clears the %s sign" % [breed, place, sign_name])
 	map.map_dog.preview_accessory = ""
 	game.breed = original_breed

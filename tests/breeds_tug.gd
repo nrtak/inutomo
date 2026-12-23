@@ -191,9 +191,18 @@ func run():
 	root.add_child(main)
 	current_scene = main
 	game.set_process(true)
+	# Leave before the deferred layout runs. The map has no habitat.
+	main.show_page("Tug")
+	main.show_page("Island")
+	await process_frame
+	check(main.page=="Island" and main.habitat==null,"A quick exit from tug leaves the map undisturbed")
 	main.show_page("Tug")
 	var tug = main.world_host.get_node("TugGame")
 	tug.set_process(false)
+	var player=main.habitat.puppy
+	var nose=player.sprite.get_rect().position+Art.tug_mouth(game.breed,player.outfit_equipped())+Vector2(11,-17)
+	var slack=tug.rope.rotation
+	game.set_reduce_motion(false,false)
 	tug.start_pull(Vector2.ZERO,true)
 	tug._process(0.1)
 	tug.release_pull()
@@ -201,6 +210,12 @@ func run():
 	tug.start_pull(Vector2.ZERO,true)
 	tug.tension = 0.52
 	tug._process(0.4)
+	check(tug.rope.rotation<slack and player.rotation<0,"The rope lifts as the puppy braces")
+	check(tug.rope.global_position.distance_to(player.sprite.to_global(nose))<1,"Tension leaves the knot at the bite")
+	game.set_reduce_motion(true,false)
+	tug.pose_pull(.1)
+	check(is_equal_approx(tug.rope.rotation,slack) and is_zero_approx(player.rotation),"Reduced motion keeps the tug pose still")
+	game.set_reduce_motion(false,false)
 	tug.release_pull()
 	check(tug.held_time==0 and tug.rounds==0,"Letting go early resets the steady hold rather than accumulating tiny taps")
 	tug.start_pull(Vector2.ZERO,true)
@@ -208,7 +223,13 @@ func run():
 	main.open_navigation()
 	tug._process(1.0)
 	check(not tug.holding and tug.tension==0 and tug.rounds==0,"Opening Menu releases the rope and pauses tug progress")
+	check(is_zero_approx(player.rotation) and is_equal_approx(tug.rope.rotation,slack),"Pausing returns the rope and puppy to rest together")
 	main.close_navigation()
+	tug.start_pull(Vector2.ZERO,true)
+	for frame in 160: tug._process(1.0/60)
+	tug._notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	tug._process(.01)
+	check(tug.rounds==0 and not tug.holding and tug.goal=="pull" and "Ready" in tug.hint.text,"Returning from a focus loss clears the stale release prompt")
 	for turn in 3:
 		for frame in 60: tug._process(1.0/60)
 		tug.start_pull(Vector2.ZERO,true)

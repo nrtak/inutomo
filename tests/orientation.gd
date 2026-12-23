@@ -238,6 +238,8 @@ func run():
 		main.arrange_screen()
 		await settle()
 		island.place_pins()
+		check(island.landmark_rect("Lighthouse").position.y>main.menu_button.get_global_rect().end.y,"The menu clears the top of the painted beacon")
+		check(island.pins["Beach"].get_global_rect().end.y<=height-58,"The Beach caption stays above the home indicator")
 		check(island.signs["Lighthouse"].get_global_rect().position.y>main.menu_button.get_global_rect().end.y,"The lighthouse sign clears the menu on a notched phone")
 		check(island.pins["Harbor"].get_global_rect().end.y<=height-58,"Harbor is reachable above the home indicator")
 	UI.safe_override={"left":20,"right":20,"top":60,"bottom":45}
@@ -259,6 +261,13 @@ func run():
 			island=main.world_host.get_child(0)
 			var pin=island.pins[place]
 			in_view(pin,phone,place+" is visible before panning")
+			var caption=island.signs[place].get_global_rect()
+			for other in island.pins:
+				if other!=place:
+					check(not pin.get_rect().intersects(island.pins[other].get_rect()),"%s and %s have separate tap areas on %s" % [place,other,phone])
+			for building in island.landmarks:
+				var art=island.landmark_rect(building)
+				check(not caption.intersects(art),"%s leaves %s visible on %s" % [place,building,phone])
 			var point:Vector2=pin.get_global_rect().get_center()
 			touch(view,1,point,true)
 			touch(view,1,point,false)
@@ -288,6 +297,13 @@ func run():
 			dog._process(1.0/60)
 			if dog.pending_decor_action.is_empty(): break
 		check(dog.pending_decor_action.is_empty(),"Portrait feeding reaches the bowl: "+breed)
+		if breed=="Shiba Inu":
+			dog._process(.85)
+			var before=dog.reaction_time
+			var cell=dog.sprite.region_rect
+			main.habitat._resize_world()
+			check(dog.sprite.texture==dog.meal_steps and dog.sprite.region_rect==cell and dog.reaction_time==before,"A room layout refresh keeps the current bite")
+			check(dog.position.distance_to(dog.meal_approach())<2,"The meal remains aligned with the bowl after a layout refresh")
 		var bowl=main.habitat.decor_sprites.Feed
 		var bowl_rect=bowl.get_global_transform()*bowl.get_rect()
 		check(bowl_rect.size.x<=view.size.x*.16+1,"The home bowl stays proportional to the foreground dog")

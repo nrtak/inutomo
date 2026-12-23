@@ -159,7 +159,12 @@ func _process(delta: float) -> void:
 			# A ground roll slows to a stop. Airborne throws retain softer spin.
 			var progress=flight*(2.0-flight) if rolling else flight
 			var point=launch.lerp(landing,progress)
-			if not rolling: point.y-=sin(flight*PI)*65
+			if not rolling:
+				# One short rebound before the ball settles by the paw.
+				var airborne=flight<.78
+				var t=flight/.78 if airborne else (flight-.78)/.22
+				var arc=clampf(dog.travel_height()*.28,72,190)
+				point.y=lerpf(launch.y,landing.y,minf(1,flight/.78))-4*t*(1-t)*arc*(1.0 if airborne else .08)
 			Habitat.roll_to(habitat.ball,landing if Game.reduce_motion else point,1.0 if rolling else .55)
 			if arrived and flight>=1:
 				dog.sprite.flip_h = landing.x<dog.position.x
@@ -174,49 +179,41 @@ func _process(delta: float) -> void:
 					status.text="Lovely catch! Coming back to you."
 				else: Sound.play_effect("play",-27)
 		"pickup":
-			dog.pickup_frame=4 if leg_clock<.25 else (5 if leg_clock<.44 else (6 if leg_clock<.72 else 7))
-			if Game.breed=="Shiba Inu":
-				dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
-				var bite=dog.contact_point(6,PuppyActor.GRIPS[6])
-				var roll=smoothstep(0,.25,leg_clock)
-				if leg_clock<.44:
-					habitat.roll_ball_to(landing.lerp(bite,roll))
-				else:
-					habitat.ball.position=dog.fetch_muzzle()
-				dog.update_upper_lip()
-			else:
-				habitat.roll_ball_to(landing.lerp(dog.fetch_muzzle(),smoothstep(.25,.60,leg_clock)))
-			if leg_clock>=.88: start_run(return_spot,true)
+			if dog.pick_up_ball(habitat.ball,landing,leg_clock,return_spot):
+				start_run(return_spot,true)
 		"return":
 			habitat.ball.position = dog.fetch_muzzle()
 			if arrived:
 				if halfway_roll: status.text=Game.personalize("Mochi looks back and nudges the ball your way.")
-				dog.pickup_frame=6
+				dog.motion_velocity=Vector2.ZERO
+				dog.move_speed=0
+				dog.pickup_frame=7
 				dog.fetch_mouth_down = true
-				leg = "drop" if halfway_roll else "handoff"
+				leg = "drop" if halfway_roll else "offer"
 				leg_clock = 0
 				drop_spot = return_spot if halfway_roll else dog.position+Vector2(-1 if dog.sprite.flip_h else 1,0)*dog.awake_height()*0.30
-				if leg=="handoff":
-					if is_instance_valid(trainer):
-						dog.sprite.flip_h=true
-						drop_spot=trainer.position+Vector2(trainer.texture.get_width()*trainer.scale.x*.12,20)
-					dog.pickup_frame=7
-					if Game.breed=="Shiba Inu":
-						dog.show_contact_frame(7,dog.travel_height())
-						dog.update_upper_lip()
-						habitat.ball.position=dog.fetch_muzzle()
-					status.text=Game.puppy_name+" is holding the ball for you."
-					if is_instance_valid(trainer): status.text="Ben holds out a hand. Tap to drop the ball by his shoes."
-					throw_button.disabled=false
-					UI.button_caption(throw_button,"Drop the ball" if is_instance_valid(trainer) else "Take the ball")
-					throw_button.tooltip_text=throw_button.text
+				if Game.breed=="Shiba Inu":
+					dog.show_contact_frame(7,dog.travel_height())
+					dog.update_upper_lip()
+					habitat.ball.position=dog.fetch_muzzle()
+		"offer":
+			if is_instance_valid(trainer):
+				if Game.breed=="Shiba Inu" and not dog.sprite.flip_h and leg_clock<.09 and not Game.reduce_motion: return
+				if Game.breed=="Shiba Inu" and not dog.turn_with_ball(habitat.ball,true,leg_clock-.09): return
+				dog.sprite.flip_h=true
+				drop_spot=trainer.position+Vector2(trainer.texture.get_width()*trainer.scale.x*.12,20)
+			leg="handoff"
+			habitat.ball.position=dog.fetch_muzzle()
+			status.text=Game.puppy_name+" is holding the ball for you."
+			if is_instance_valid(trainer): status.text="Ben holds out a hand. Tap to drop the ball by his shoes."
+			throw_button.disabled=false
+			UI.button_caption(throw_button,"Drop the ball" if is_instance_valid(trainer) else "Take the ball")
+			throw_button.tooltip_text=throw_button.text
 		"handoff":
 			habitat.ball.position=dog.fetch_muzzle()
 		"drop":
 			# A tap can land between the dog's animation tick and the ball update.
-			if Game.breed=="Shiba Inu" and dog.contact_frame!=dog.pickup_frame:
-				dog.show_contact_frame(dog.pickup_frame,dog.travel_height())
-				dog.update_upper_lip()
+			dog.lower_ball(leg_clock)
 			var muzzle = dog.fetch_muzzle()
 			if Game.reduce_motion:
 				habitat.ball.position = muzzle if leg_clock<0.24 else drop_spot
@@ -327,7 +324,6 @@ func take_ball_at_muzzle(event: InputEvent) -> bool:
 func _throw() -> void:
 	if Game.paused_at>0 or get_meta("dialog_paused",false): return
 	if leg=="handoff":
-		habitat.puppy.pickup_frame=6
 		leg="drop"
 		leg_clock=0
 		throw_button.disabled=true
