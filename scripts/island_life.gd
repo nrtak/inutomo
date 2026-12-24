@@ -66,8 +66,11 @@ static func record(game: Node, action: String) -> void:
 	var before: int = game.life.daily.get(action, 0)
 	game.life.daily[action] = mini(1000, before + 1)
 	var recent: Dictionary = game.life.connections.recent_greetings
-	if action == "Fetch": recent.Ben = action
-	if action == "Walk": recent.Kai = action
+	# Queue each neighbor's reaction once per day, even outside a formal favor.
+	if before==0:
+		for person in IslandConnections.RECENT_LINES:
+			if IslandConnections.RECENT_LINES[person].has(action):
+				recent[person]=action
 	for person in game.life.favors:
 		var task: Dictionary = game.life.favors[person]
 		if PEOPLE[person]==action and task.day==game.life.day and task.start==before and before<1000:

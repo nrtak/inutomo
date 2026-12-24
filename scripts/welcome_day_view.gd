@@ -13,7 +13,6 @@ var repeat_button: Button
 var feedback = ""
 var tail: Polygon2D
 var shown_state = ""
-var rolling_ball = false
 
 func _ready() -> void:
 	name = "WelcomeDayView"
@@ -38,7 +37,7 @@ func _ready() -> void:
 	add_child(speech_panel)
 	var words = UI.column(4)
 	speech_panel.add_child(words)
-	words.add_child(UI.speaker_heading("Nora",[Art.speaker_face("Nora")]) if host.size.y>host.size.x else UI.label("Nora",23,UI.TEAL_INK))
+	if host.size.y<=host.size.x: words.add_child(UI.label("Nora",23,UI.TEAL_INK))
 	speech = UI.hint_label("", 21)
 	words.add_child(speech)
 	tail = Polygon2D.new()
@@ -53,7 +52,12 @@ func _ready() -> void:
 	tail.add_child(outline)
 	actions_panel = UI.card()
 	actions_panel.name = "WelcomeActions"
-	if host.size.y>host.size.x: actions_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	if host.size.y>host.size.x:
+		var paper=UI.style(BeachStyle.PAPER)
+		paper.set_border_width_all(0)
+		paper.content_margin_top=8
+		paper.content_margin_bottom=8
+		actions_panel.add_theme_stylebox_override("panel",paper)
 	add_child(actions_panel)
 	action_scroll = ScrollContainer.new()
 	action_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -61,6 +65,7 @@ func _ready() -> void:
 	content = UI.column(9)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_scroll.add_child(content)
+	content.minimum_size_changed.connect(arrange,CONNECT_DEFERRED)
 	resized.connect(arrange)
 	speech.minimum_size_changed.connect(arrange)
 	Game.changed.connect(refresh_deferred)
@@ -68,10 +73,16 @@ func _ready() -> void:
 	host.habitat.visiting_buddy = "Momo"
 	var tall=host.size.y>host.size.x
 	var adult_height=BeachStyle.story_adult_height(host.size,host.habitat.world.scale.y)
-	host.habitat.playmate_height = adult_height*.33 if tall else 205.0
+	host.habitat.playmate_height = adult_height*BeachStyle.STORY_FRIEND_RATIO if tall else 205.0
 	host.habitat.show_playmate()
 	var dog = host.habitat.puppy
-	var dog_height=BeachStyle.dog_height_beside_adult(adult_height,Game.growth_fraction()) if tall else 210.0
+	var dog_height=BeachStyle.story_dog_height(adult_height,Game.growth_fraction()) if tall else 210.0
+	if tall:
+		dog.position=Vector2(632,580)
+		dog.target=dog.position
+		dog.decision=3600
+		host.habitat.ball_origin=Vector2(748,610)
+		host.habitat.playmate_name.hide()
 	dog.scale = Vector2.ONE * (dog_height/dog.awake_height())
 	dog.reaction_above_head = true
 	host.habitat.puppy.wake_briefly()
@@ -101,9 +112,12 @@ func refresh() -> void:
 		add_action("Join the picnic", preload("res://assets/manga/goods/woven_picnic_basket.webp"), accept_invitation)
 	elif state.picnic_step == 3:
 		speech.set_hint(feedback if not feedback.is_empty() else "Momo has a friend to visit now. There's always a place for you both here.")
-		content.add_child(UI.label("Our picnic memory", 23, UI.TEAL))
-		content.add_child(UI.label("A cuddle plush for Home.\nMomo can come over to play.", 21))
-		add_action("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
+		if size.y>size.x:
+			if Game.save_error.is_empty() and state.picnics==1: speech.set_hint("A plush for Home! Momo can come over to play now.")
+		else:
+			content.add_child(UI.label("Our picnic memory", 23, UI.TEAL))
+			content.add_child(UI.label("A cuddle plush for Home.\nMomo can come over to play.", 21))
+			add_action("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
 		add_action("Invite Momo Home", Art.dog_pose(IslandAdventure.BUDDIES.Momo.breed), invite_home).get_meta("picture").material=UI.buddy_ink("Momo")
 		add_action("A light for everyone", preload("res://assets/manga/ui/lighthouse.svg"), host.request_page.bind("Moment:Lighthouse"), Color("f9d8e2"))
 		repeat_button = add_action("Picnic together again", preload("res://assets/manga/ui/heart.svg"), repeat_picnic, Color("fff0bd"))
@@ -111,23 +125,27 @@ func refresh() -> void:
 		speech.set_hint(feedback if not feedback.is_empty() else "Everyone helped make this day. Momo's waiting to say hello!")
 		var captions = ["Welcome Momo", "Call and roll the ball", "Share our picnic"]
 		var icons = ["heart", "play", "treat"]
-		content.add_child(UI.label(["A familiar friend", "A skill to share", "A place for both of you"][state.picnic_step], 23, UI.TEAL))
-		if rolling_ball and state.picnic_step == 1:
+		if size.y<=size.x: content.add_child(UI.label(["A familiar friend", "A skill to share", "A place for both of you"][state.picnic_step], 23, UI.TEAL))
+		if host.habitat.welcome_roll_ready and not Game.can_explore():
+			host.habitat.end_welcome_roll()
+		if host.habitat.welcome_roll_ready and state.picnic_step == 1:
+			speech.set_hint("Here comes " + Game.puppy_name + "! Drag the ball toward Momo, or tap Roll to Momo.")
 			picnic_button = add_action("Roll to Momo", preload("res://assets/manga/ui/play.svg"), finish_ball_game)
 		else:
 			picnic_button = add_action(captions[state.picnic_step], load("res://assets/manga/ui/" + icons[state.picnic_step] + ".svg"), enjoy_picnic)
 		var reason = Game.activity_block_reason()
 		if not reason.is_empty():
-			content.add_child(UI.label(reason + ". We'll wait for you.", 21))
+			if size.y>size.x: speech.set_hint(reason + ". We'll wait for you.")
+			else: content.add_child(UI.label(reason + ". We'll wait for you.", 21))
 			add_action("Rest at Home", preload("res://assets/manga/ui/rest.svg"), host.request_page.bind("Home"), Color("e1d9f6"))
 	else:
 		speech.set_hint("Let's get ready for the picnic together.")
-		content.add_child(UI.label("Getting ready together", 22))
+		if size.y<=size.x: content.add_child(UI.label("Getting ready together", 22))
 		preparation("Practice Come with Ben", "lesson", "training_treat", host.start_welcome_lesson)
 		preparation("Meet Momo at the Club", "momo", "heart", meet_momo)
 		preparation("Pack treats with June", "treats", "treat", host.request_page.bind("Shop"))
 		preparation("Play at Kai's beach", "beach", "shell", host.request_page.bind("Beach"))
-		content.add_child(UI.label("No rush. Your progress stays saved.", 19, UI.TEAL))
+		if size.y<=size.x: content.add_child(UI.label("No rush. Your progress stays saved.", 19, UI.TEAL))
 	arrange.call_deferred()
 
 func add_action(caption: String, picture: Texture2D, action: Callable, color: Color = Color("c8eddd")) -> Button:
@@ -138,6 +156,18 @@ func add_action(caption: String, picture: Texture2D, action: Callable, color: Co
 	button.get_meta("picture").offset_right = 62
 	button.get_meta("caption").offset_left = 72
 	UI.add_event_action(content,button)
+	if size.y>size.x:
+		var grid=button.get_parent() as GridContainer
+		grid.columns=grid.get_child_count()
+		var narrow=size.x<540
+		UI.dock_icon(button,"",86 if narrow else 126)
+		var label=button.get_meta("caption")
+		var task=caption.trim_prefix("✓ ")
+		var short={"Practice Come with Ben":"Practice","Meet Momo at the Club":"Meet Momo","Pack treats with June":"Pack treats","Play at Kai's beach":"Beach","Invite Momo Home":"Invite Momo","A light for everyone":"Lighthouse","Picnic together again":"Play again"}.get(task,task)
+		if narrow: short={"Meet Momo":"Momo","Pack treats":"Treats","Practice":"Come","Lighthouse":"Light","Play again":"Again","Invite Momo":"Invite"}.get(short,short)
+		label.text=("✓ " if task!=caption else "")+short
+		label.add_theme_font_size_override("font_size",16 if narrow else 22)
+		button.accessibility_name=caption
 	return button
 
 func preparation(caption: String, key: String, icon: String, action: Callable) -> void:
@@ -158,17 +188,16 @@ func meet_momo() -> void:
 
 func enjoy_picnic() -> void:
 	if Game.life.welcome_day.picnic_step == 1 and Game.can_explore() and Game.cooldowns.get("WelcomePicnic", 0) <= 0:
-		rolling_ball = true
-		feedback = "Here comes " + Game.puppy_name + "! Drag the ball toward Momo, or tap Roll to Momo."
+		feedback = ""
 		host.habitat.prepare_welcome_roll()
 		refresh()
 		return
 	advance_picnic()
 
 func finish_ball_game() -> void:
-	if not rolling_ball or Game.life.welcome_day.picnic_step != 1:
+	if not host.habitat.welcome_roll_ready or Game.life.welcome_day.picnic_step != 1:
 		return
-	rolling_ball = false
+	host.habitat.end_welcome_roll()
 	advance_picnic()
 
 func advance_picnic() -> void:
@@ -190,25 +219,26 @@ func invite_home() -> void:
 		host.request_page("Home")
 
 func arrange() -> void:
-	if not is_inside_tree() or not is_instance_valid(actions_panel) or not is_instance_valid(speech_panel):
+	if not is_inside_tree() or not is_instance_valid(actions_panel) or not is_instance_valid(speech_panel) or not is_instance_valid(content):
 		return
 	var safe = UI.safe_insets(20)
 	if size.y>size.x:
 		var width=size.x-safe.left-safe.right
-		actions_panel.position=Vector2(safe.left,safe.top+90)
-		actions_panel.size=Vector2(width,minf(550,content.get_combined_minimum_size().y+32))
-		action_scroll.custom_minimum_size.x=width-40
-		speech_panel.position=Vector2(safe.left,actions_panel.position.y+actions_panel.size.y+8)
-		speech_panel.custom_minimum_size.x=width
-		speech.custom_minimum_size.x=width-32
-		speech_panel.size=Vector2(width,speech_panel.get_combined_minimum_size().y)
-		tail.position=Vector2(14,speech_panel.size.y-2)
+		var single=content.get_child_count()==1 and content.get_child(0).get_child_count()==1
+		var dock_width=minf(width,368) if single else width
+		actions_panel.size=Vector2(dock_width,content.get_combined_minimum_size().y+16)
+		actions_panel.position=Vector2(safe.left+(width-dock_width)*.5,size.y-safe.bottom-actions_panel.size.y)
 		var world=host.habitat.world
 		var portrait_height=BeachStyle.story_adult_height(size,world.scale.y)*world.scale.y
 		portrait.size=Vector2(portrait_height*portrait.texture.get_width()/portrait.texture.get_height(),portrait_height)
-		var feet=world.position+Vector2(350,578)*world.scale
+		var feet=world.position+Vector2(330,546)*world.scale
 		portrait.position=Vector2(maxf(safe.left,feet.x-portrait.size.x*.5),feet.y-portrait_height)
-		UI.clear_event_faces(speech_panel,[portrait],actions_panel,tail)
+		var speech_width=minf(width,470)
+		speech_panel.custom_minimum_size.x=speech_width
+		speech.custom_minimum_size.x=speech_width-32
+		speech_panel.size=Vector2(speech_width,speech_panel.get_combined_minimum_size().y)
+		speech_panel.position=Vector2(safe.left,maxf(safe.top+92,portrait.position.y-speech_panel.size.y-26))
+		UI.clear_event_faces(speech_panel,[portrait],actions_panel,tail,92)
 		return
 	var width = clampf(size.x * 0.29, 295, 370)
 	actions_panel.position = Vector2(size.x - safe.right - width, safe.top + 100)

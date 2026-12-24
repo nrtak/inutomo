@@ -24,6 +24,7 @@ func _ready() -> void:
  portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
  portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  portrait.mouse_filter = Control.MOUSE_FILTER_STOP if talk.is_valid() else Control.MOUSE_FILTER_IGNORE
+ if scene_style=="Puppy Club": portrait.set_meta("club_host",true)
  portrait.tooltip_text = "Tap to hear " + character_name + "'s story"
  portrait.gui_input.connect(func(event: InputEvent):
   if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and talk.is_valid():
@@ -89,7 +90,6 @@ func _ready() -> void:
    var resident_width=scene_width*((.59 if character_name=="Ren" else .56) if beside else BeachStyle.RESIDENT_WIDTH_SHARE)
    portrait.size=art_size*minf(resident_width/art_size.x,minf(pose_height,available)/art_size.y)
    portrait.position=Vector2(edges.left,floor_y-portrait.size.y)
-   if is_instance_valid(habitat): portrait.position.y+=habitat.conversation_drop()
    tail.rotation=0
    if scene_style=="Puppy Club":
     portrait.position.x=edges.left+(scene_width-portrait.size.x)*.5
@@ -113,7 +113,6 @@ func _ready() -> void:
   tail.position = Vector2(24,bubble.size.y-2)
  if is_instance_valid(activity_tray): activity_tray.item_rect_changed.connect(arrange,CONNECT_DEFERRED)
  resized.connect(arrange)
- if is_instance_valid(habitat): habitat.conversation_framing_changed.connect(arrange)
  portrait.pose_changed.connect(func(): arrange.call_deferred())
  content.minimum_size_changed.connect(arrange)
  bubble.resized.connect(func(): arrange.call_deferred())

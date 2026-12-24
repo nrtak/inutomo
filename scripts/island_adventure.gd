@@ -163,6 +163,16 @@ static func chapter_status(game: Node, person: String) -> Dictionary:
  var ready = chapter.step != 1 or chapter.progress >= spec.goal
  return {"step":int(chapter.step),"ready":ready,"title":spec.title,"button":"Story complete" if chapter.step==3 else ("Hear the story" if chapter.step==0 else ("Continue story" if ready else "View story task")),"task":spec.task,"goal":spec.goal,"progress":chapter.progress}
 
+const STORY_HINTS = {
+ "Nora":["Want to introduce %s to a friend? Try a playdate here.", "A playdate is a lovely way for %s to say hello."],
+ "Ben":["Two short lessons will do, %s. Let’s start with Come.", "Pick a trick for %s. Two practice rounds are plenty."],
+ "June":["Share a meal with %s at home. I’ll tell you about our picnics when you get back.", "Has %s tried a meal at home yet? I saved you a picnic story."],
+ "Leah":["Try brushing %s at home. Start gently behind the ears.", "A gentle brush for %s, then come tell me how it went."],
+ "Owen":["Take a parcel from the harbor, %s. Someone’s waiting for it.", "One delivery, %s, and I’ll tell you about my first letter."],
+ "Kai":["One beach game, %s. Shall we look for shells?", "How about a round of sand fetch, %s?"],
+ "Ren":["Take %s on a coastal walk. You can see our light from the beach.", "Come back after a walk with %s. I’ll tell you what the light meant to Dad."]
+}
+
 static func chapter(game: Node, person: String) -> String:
  if person not in CHAPTERS:
   return "Choose an island resident."
@@ -172,7 +182,10 @@ static func chapter(game: Node, person: String) -> String:
   entry.step = 1
  elif entry.step == 1:
   if entry.progress < spec.goal:
-   return "Our next little memory: " + str(entry.progress) + " of " + str(spec.goal) + " completed. " + spec.intro
+   if person=="Ben" and entry.progress==1:
+    return "One lesson down, %s! Pick one more trick to practice." % game.puppy_name
+   var visits=int(game.life.connections.arrivals.get(person,0))
+   return STORY_HINTS[person][visits%2] % game.puppy_name
   entry.step = 2
  elif entry.step == 2:
   entry.step = 3

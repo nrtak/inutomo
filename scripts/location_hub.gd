@@ -349,7 +349,7 @@ func add_shell_patch() -> void:
  cue.tween_callback(shell_cue.bind("Sniff",2.0))
 
 func shell_cue(pose: String, duration: float) -> void:
- if is_instance_valid(shell_patch) and shell_patch.is_visible_in_tree() and Game.paused_at<=0 and not is_instance_valid(host.navigation_overlay) and Game.can_explore():
+ if is_instance_valid(shell_patch) and shell_patch.is_visible_in_tree() and Game.paused_at<=0 and not host.has_open_overlay() and Game.can_explore():
   var dog=host.habitat.puppy
   dog.notice_point(shell_patch.global_position+shell_patch.size*.5)
   dog.begin_expression(pose,duration)
@@ -764,13 +764,13 @@ func show_greeting() -> void:
   Game.life.toy_recall_day=IslandLife.today()
   Game.save_game()
  elif open_greeting:
-  var recent=IslandConnections.take_recent_greeting(Game,person[1])
+  var recent=IslandConnections.recent_greeting(Game,person[1]) if portrait_dock else IslandConnections.take_recent_greeting(Game,person[1])
   if not recent.is_empty(): greeting.text=recent
   elif location==IslandConnections.favorite_place(Game) and int(Game.life.connections.arrivals.get(person[1],0))%3==2:
    greeting.text=IslandConnections.FAVORITE_LINES[location].replace("%s",Game.puppy_name)
  if location=="Vet Clinic" and PuppyHealth.unwell(Game): greeting.text=PuppyHealth.clinic_hint(Game)
  if location=="Fairground": greeting.text=person[2]
- if portrait_dock and greeting.text!=person[2] and greeting.text not in repeats:
+ if portrait_dock and greeting.text!=person[2] and greeting.text not in repeats and not Game.life.connections.recent_greetings.has(person[1]):
   greeting.set_meta("arrival_line",greeting.text)
  IslandConnections.arrive(Game,person[1])
  host.arrival_visits[location] = visits + 1

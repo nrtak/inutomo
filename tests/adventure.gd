@@ -115,7 +115,8 @@ func run():
   IslandAdventure.record_task(game,spec.task)
   IslandAdventure.chapter(game,person)
   check(game.life.adventure.chapters[person].progress==0,"Story tasks start after hearing the introduction")
-  IslandAdventure.chapter(game,person)
+  var reminder=IslandAdventure.chapter(game,person)
+  check(reminder!=spec.intro and game.puppy_name in reminder,"A second conversation gives a personal clue instead of repeating the introduction")
   check(game.life.adventure.chapters[person].step==1,"A story waits for its activity")
   for i in spec.goal:
    IslandAdventure.record_task(game,spec.task)

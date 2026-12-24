@@ -331,7 +331,7 @@ func run():
 			check(runner.pose_height()*main.habitat.world.scale.y>dimensions.x*.32,"Fetch keeps the dog prominent in portrait")
 			var diameter = main.habitat.ball.texture.get_width()*main.habitat.ball.global_scale.x
 			check(diameter>=dimensions.x*.10,"The tennis ball stays readable through a portrait resize")
-			check(not main.back_button.get_global_rect().intersects(main.identity_card.get_global_rect()),"Portrait outing identity clears Back")
+			check(main.page_label.visible and not main.identity_card.visible and not main.needs_card.visible and main.status_paper.visible,"Portrait Fetch keeps a single header")
 	view.size=Vector2i(720,1558)
 	await settle()
 	for frame in 800:
@@ -395,7 +395,7 @@ func run():
 	main.open_beach_activity("Cleanup")
 	await settle()
 	var beach=main.body.get_child(0)
-	check(beach.beach_panel.size.x>550 and beach.beach_panel.get_global_rect().end.y<view.size.y*.46,"Beach games keep choices up top and the sand clear")
+	check(beach.beach_panel.size.x>550 and beach.beach_panel.global_position.y>main.habitat.puppy.global_position.y,"Beach choices sit below the dog")
 	for button in beach.content.find_children("*","Button",true,false):
 		if button.has_meta("caption"):
 			check(button.get_meta("caption").size.x>=95,"Beach labels have space to read")
@@ -403,6 +403,7 @@ func run():
 	beach._process(0)
 	check(beach.beach_props.get_child_count()>0,"Cleanup offers tappable objects on the sand")
 	for prop in beach.beach_props.get_children():
+		check(not prop.get_global_rect().intersects(beach.beach_panel.get_global_rect()),"The dock leaves each beach find tappable")
 		check(prop.disabled and prop.self_modulate.a<1,"Beach objects show the same cooldown as the tray")
 	game.cooldowns.Beach=0
 	beach._process(0)
@@ -418,6 +419,7 @@ func run():
 	check(is_equal_approx(room.puppy.travel_height(),standing_height),"Starting a sand roll keeps the player's standing scale")
 	check(room.ball.get_rect().size.x*room.ball.global_scale.x>=view.size.x*.10,"Sand fetch uses a clearly visible ball")
 	check(room.puppy.target.distance_to(paws)>50,"Refreshing the beach tray preserves the sand fetch route")
+	check(is_equal_approx(room.puppy.target.y,paws.y),"The sand roll stays on the dog's original ground line")
 	main.queue_free()
 	view.queue_free()
 	await process_frame

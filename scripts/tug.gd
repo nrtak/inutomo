@@ -50,7 +50,7 @@ func _ready() -> void:
 	var content = UI.column(12)
 	panel.add_child(content)
 	content.add_child(UI.label("A gentle game of tug",26,UI.TEAL))
-	hint = UI.hint_label("Pull gently into the green band. Hold steady, then let go when asked.",22)
+	hint = UI.hint_label("Hold in the green band. Let go on cue.",22)
 	content.add_child(hint)
 	var bar = Control.new()
 	bar.custom_minimum_size.y = 28
@@ -212,6 +212,7 @@ func finish() -> void:
 	Game.remember("Shared a gentle tug game and let those happy paws win.")
 	Game.save_game()
 	host.habitat.puppy.illustrated_pose = "Greet"
+	host.habitat.puppy.finish_moment()
 	host.habitat.puppy.rotation = 0
 	rope.visible = false
 	hint.set_hint("Three lovely turns! A happy game together.")

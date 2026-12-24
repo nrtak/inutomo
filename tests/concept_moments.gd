@@ -246,6 +246,24 @@ func run() -> void:
 		var group=tall_game.world_host.get_node("IslandMomentView")
 		var dog=tall_game.habitat.puppy
 		var pet_height=dog.pose_height()*dog.scale.y
+		if kind=="Beach":
+			var start=dog.position
+			var standing=tall_game.habitat.playmate.texture
+			game.cooldowns.clear()
+			group.begin()
+			simulate(group,dog)
+			group.finish()
+			group.restart()
+			check(not group.prop.visible and dog.illustrated_pose.is_empty() and dog.position==start and dog.target==start,"Replay restores the player's starting position and pose")
+			check(tall_game.habitat.playmate.texture==standing,"Momo stops sniffing the previous shell on replay")
+			game.cooldowns.clear()
+			group.begin()
+			simulate(group,dog)
+			check(group.phase=="ready" and group.prop.visible,"Replaying leads to a fresh find")
+			game.resting=true
+			group._process(0)
+			check(not group.prop.visible and dog.illustrated_pose.is_empty() and tall_game.habitat.playmate.texture==standing,"Interrupting a search clears both sniffing poses")
+			game.resting=false
 		for resident in group.residents:
 			var adult_height=resident.texture.get_height()*resident.scale.y
 			check(pet_height/adult_height>=.25 and pet_height/adult_height<=.42,kind+" keeps the dog below a standing adult's waist")
@@ -253,6 +271,7 @@ func run() -> void:
 				check(resident.get_index()<dog.get_index() and resident.get_index()<tall_game.habitat.playmate.get_index(),"Both foreground dogs remain visible in front of the lighthouse residents")
 		if kind in ["Beach","Lighthouse"]:
 			check(tall_game.habitat.playmate_height/pet_height>.72 and tall_game.habitat.playmate_height/pet_height<1.3,kind+" keeps both dogs at companion scale")
+			check(pet_height>=310 and tall_game.habitat.playmate_height>=310,kind+" keeps both dogs prominent on tall phones")
 	tall_view.queue_free()
 	await process_frame
 	for dimensions in [Vector2i(1152,648),Vector2i(1558,720)]:

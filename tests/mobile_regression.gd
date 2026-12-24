@@ -141,7 +141,12 @@ func run() -> void:
  await process_frame
  var walk = main.body.get_child(0)
  check(walk.step == 3 and walk.next_button.text == "Head back", "A Walk resumes at the return trip")
- check(walk.next_button.get_meta("picture").texture == UI.place_icon("Home"), "A resumed return trip shows the Home icon")
+ check(walk.return_place=="Beach" and walk.next_button.get_meta("picture").texture == UI.place_icon("Beach"), "A resumed return trip shows the actual return destination")
+ check(not main.habitat.discovery.visible, "Resuming the trip back does not recreate a collected discovery")
+ main.open_navigation()
+ walk._next()
+ check(not walk.busy and walk.timer.is_stopped(), "A late tap cannot start the return walk behind a menu")
+ main.close_navigation()
  check(main.habitat.background.modulate == Color.WHITE, "Walk discoveries preserve the device-time lighting")
  walk._notification(NOTIFICATION_APPLICATION_PAUSED)
  check(walk.timer.paused, "Outing timers pause when the app is backgrounded")

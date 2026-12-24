@@ -111,7 +111,7 @@ func run() -> void:
 		var browser = main.body.get_child(0)
 		browser.render()
 		browser._process(0)
-		for button in browser.content.get_children():
+		for button in browser.content.find_children("*","Button",true,false):
 			if button.has_meta("shared_buddy"):
 				check(button.disabled,"Bonus games wait for the current playdate action")
 		browser.shared_game(buddy,"Mirror tricks")

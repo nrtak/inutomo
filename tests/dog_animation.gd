@@ -150,6 +150,141 @@ func check_quiet_shiba(game) -> void:
 	dog.free()
 	game.last_stage=stage
 
+func check_home_naps(game) -> void:
+	var stage = game.last_stage
+	game.last_stage = "Adult"
+	game.breed = GrowthRoutes.PLAYER_BREED
+	game.home_greeted = true
+	game.set_process(true)
+	var phone = SubViewport.new()
+	phone.size = Vector2i(720,1560)
+	root.add_child(phone)
+	var main = load("res://scenes/main.tscn").instantiate()
+	phone.add_child(main)
+	await process_frame
+	await process_frame
+	var dog = main.habitat.puppy
+	dog.set_process(false)
+	var origin = dog.position
+	var poses = {}
+	for frame in 450:
+		dog._process(.1)
+		if dog.quiet_remaining>0: poses[dog.quiet_pose] = true
+	check(poses.has("Tail wag") and poses.size()>=3,"Idle Home includes a wag and other quiet movements before settling")
+	check(dog.sprite.texture==dog.QUIET_ART and not dog.napping,"The dog lies down before falling asleep")
+	for frame in 50: dog._process(.1)
+	check(game.is_puppy_napping() and not game.resting and dog.sprite.texture==Art.dog_pose(game.breed,true),"An adult curls up for an idle nap independently of Rest")
+	check(dog.position.distance_to(origin)<60 and not dog.sleep_overlaps_bowl(),"Settling takes at most a small step clear of the bowl")
+	origin = dog.position
+	var touch = InputEventScreenTouch.new()
+	touch.position = Vector2(360,520)
+	touch.pressed = true
+	phone.push_input(touch,true)
+	touch.pressed = false
+	phone.push_input(touch,true)
+	check(not dog.napping and dog.sprite.texture==Art.sitting_pose(false) and dog.target==origin,"One tap on the sky wakes the dog in place")
+	game.life.training.Spin=5
+	dog.awake_remaining=dog.SETTLE_SECONDS
+	main.offer_favorite_trick(10)
+	check(dog.trick_command.is_empty() and main.quiet_home_seconds==0,"An automatic trick cannot take over while settling")
+	dog.wake_briefly()
+	main.offer_favorite_trick(9)
+	touch.pressed=true
+	main._input(touch)
+	touch.pressed=false
+	main.offer_favorite_trick(2)
+	check(dog.trick_command.is_empty() and main.quiet_home_seconds<3,"Touching Home restarts the quiet time for an automatic trick")
+	game.life.training.Spin=0
+	main.open_navigation()
+	main._process(0)
+	var before = dog.awake_remaining
+	for frame in 600: dog._process(.1)
+	check(not dog.napping and dog.awake_remaining==before,"Time in a menu does not trigger an idle nap")
+	main.close_navigation()
+	main._process(0)
+	game.set_reduce_motion(true,false)
+	for frame in 490: dog._process(.1)
+	check(dog.napping and dog.sprite.scale==Vector2.ONE*dog.base_scale,"Reduced motion keeps the timed nap still")
+	for frame in 310: dog._process(.1)
+	check(not dog.napping and dog.sprite.texture==Art.sitting_pose(false),"The dog wakes on its own if the player keeps waiting")
+	game.set_reduce_motion(false,false)
+	dog.awake_remaining = .1
+	dog._process(.2)
+	await process_frame
+	var click = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = dog.sprite.to_global(dog.sprite.get_rect().get_center())
+	click.pressed = true
+	phone.push_input(click,true)
+	click.pressed = false
+	phone.push_input(click,true)
+	check(not dog.napping and dog.reaction_time==0 and not game.cooldowns.has("Pet"),"The first tap on the sleeping dog wakes without spending a pet")
+	dog.awake_remaining = .1
+	dog._process(.2)
+	click.position = main.rest_button.get_global_rect().get_center()
+	click.pressed = true
+	phone.push_input(click,true)
+	click.pressed = false
+	phone.push_input(click,true)
+	check(game.resting and dog.settling_for_rest,"One tap on a Home action wakes and activates the button")
+	for frame in 850: dog._process(.1)
+	touch.pressed = true
+	phone.push_input(touch,true)
+	touch.pressed = false
+	phone.push_input(touch,true)
+	check(game.resting and dog.sprite.texture==Art.dog_pose(game.breed,true),"Idle wake-ups leave deliberate Rest alone")
+	game.resting = false
+	dog.react_to_care("Spin")
+	dog._process(.2)
+	dog.react_to_care("Care")
+	dog._process(.1)
+	check(dog.trick_command.is_empty() and dog.action_item.visible and is_equal_approx(dog.action_item_time,dog.reaction_time),"Brushing takes over immediately during a trick")
+	dog.react_to_care("Paw")
+	dog._process(.2)
+	dog.request_move(dog.position+Vector2(35,0))
+	dog._process(.1)
+	check(dog.trick_command.is_empty() and dog.move_speed>0,"A floor tap cancels the trick and starts walking")
+	dog.position=origin
+	dog.target=origin
+	dog.react_to_care("Pet")
+	dog._process(3.6)
+	dog.awake_remaining=.05
+	dog._process(.1)
+	check(dog.napping,"Ready to test the bowl from an idle nap")
+	game.needs.Hunger=50.0
+	game.cooldowns.erase("Feed")
+	var bowl=main.habitat.decor_sprites.Feed
+	click.position=bowl.to_global(bowl.get_rect().get_center())
+	click.pressed=true
+	phone.push_input(click,true)
+	click.pressed=false
+	phone.push_input(click,true)
+	check(not dog.napping and dog.waiting_for_bite() and game.needs.Hunger>50,"One tap on the food bowl wakes the dog and starts the meal")
+	dog.react_to_care("Pet")
+	dog._process(4.0)
+	game.set_process(false)
+	var points = game.points
+	var active = game.active_seconds
+	for index in 3:
+		game.last_stage = game.STAGE_NAMES[index]
+		game.points = game.STAGE_POINTS[index]
+		game.active_seconds = game.STAGE_SECONDS[index]
+		dog._process(0)
+		dog.wake_briefly()
+		dog.decision = 120
+		dog.awake_remaining = 1
+		dog._process(.1)
+		check(dog.home_press() and not dog.napping,"A tap interrupts settling at "+game.last_stage)
+		for frame in 450: dog._process(.1)
+		check(dog.napping and not game.resting,"Younger dogs settle again at "+game.last_stage)
+		for frame in int(ceil(dog.nap_remaining*10))+1: dog._process(.1)
+		check(not dog.napping and dog.expression_kind=="Yawn","Automatic wake-up includes a yawn at "+game.last_stage)
+		dog.expression_time = 0
+	game.points = points
+	game.active_seconds = active
+	phone.free()
+	game.last_stage = stage
+
 func run():
 	var game = root.get_node("Game")
 	game.set_process(false)
@@ -172,6 +307,7 @@ func run():
 	game.record_return(7200)
 	check(not game.home_greeted and game.welcome_away_seconds==7200,"A longer absence queues one welcome")
 	check(game.points==points and game.coins==coins,"Welcome presentation never changes progression or currency")
+	await check_home_naps(game)
 	check_quiet_shiba(game)
 	for breed in Art.BREED_FILES:
 		game.breed = breed

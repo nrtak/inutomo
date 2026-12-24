@@ -148,6 +148,20 @@ func run() -> void:
 		view.enjoy_picnic()
 		if step == 1:
 			check(main.habitat.welcome_roll_ready, "Calling the dog opens a hands-on ball interaction")
+			var previous_energy = game.needs.Energy
+			game.needs.Energy = 10
+			game.changed.emit()
+			await process_frame
+			await process_frame
+			check(not main.habitat.ball.visible and view.picnic_button.disabled, "A tired puppy pauses the picnic roll")
+			game.needs.Energy = previous_energy
+			game.changed.emit()
+			await process_frame
+			await process_frame
+			check(not view.speech.source_text.contains("Drag the ball"), "Recovery clears the interrupted drag prompt")
+			view.finish_ball_game()
+			check(game.life.welcome_day.picnic_step == 1, "Recovery cannot finish a throw without a ball")
+			view.enjoy_picnic()
 			var world = main.habitat.world
 			var ball_point = world.position + main.habitat.ball.position * world.scale
 			var destination = world.position + main.habitat.buddy_origin() * world.scale

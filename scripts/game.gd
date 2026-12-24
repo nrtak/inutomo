@@ -128,12 +128,12 @@ func action(kind: String, announce_success: bool = true) -> void:
 			return
 		resting = false
 		var bonus = 0.0
-		if kind == "Feed" and items.Treat > 0 and needs.Hunger < 78.0:
+		if kind == "Feed" and items.get("Treat",0) > 0 and needs.Hunger < 78.0:
 			items.Treat -= 1
 			bonus = 8.0
 		elif kind == "Play" and (items.get("Toy", 0) > 0 or items.get(life.toy, 0) > 0):
 			bonus = 4.0
-		elif kind == "Care" and items.Brush > 0:
+		elif kind == "Care" and items.get("Brush",0) > 0:
 			bonus = 4.0
 		needs[target] = minf(100, needs[target] + 22.0 + bonus)
 		if kind == "Care": GrowthRoutes.record(self,"Grooming")
@@ -710,7 +710,7 @@ func set_reduce_motion(enabled: bool, persist: bool = true) -> void:
 
 func is_puppy_napping() -> bool:
 	var actor = nap_actor.get_ref() if nap_actor != null else null
-	return resting or (is_puppy() and is_instance_valid(actor) and not actor.location_portrait and actor.napping)
+	return resting or (is_instance_valid(actor) and not actor.location_portrait and actor.napping)
 
 func outing_result(before: Dictionary) -> String:
 	return "%d coins earned.\nHappiness +%d.\nGrowth: +%d care moment." % [maxi(0,coins-int(before.coins)),maxi(0,roundi(needs.Happiness-float(before.happiness))),maxi(0,points-int(before.points))]

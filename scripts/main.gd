@@ -399,6 +399,10 @@ func _ready() -> void:
 	resized.connect(func(): arrange_screen.call_deferred())
 	arrange_screen.call_deferred()
 
+func uses_scene_header() -> bool:
+	if page in ["Fetch","Walk","Scent Trail"]: return true
+	return page in LOCATION_PAGES or page.begins_with("Moment:") or page.begins_with("Festival:") or page in ["Life:Welcome Day","Surprise","Life:Playdate","Life:Training","Life:Beach Activities","Mystery"]
+
 func arrange_header_space() -> void:
 	header_space.visible=size.x>=size.y or not page_label.visible
 
@@ -415,6 +419,10 @@ func arrange_screen() -> void:
 	for edge in safe: hud.add_theme_constant_override("margin_"+edge,safe[edge])
 	var portrait = size.y>size.x
 	var home_care_row = portrait and page == "Home"
+	if page in ["Fetch","Walk","Scent Trail"]:
+		identity_card.visible = not portrait and page!="Scent Trail"
+		needs_card.visible = not portrait
+		page_label.visible = portrait or page=="Scent Trail"
 	arrange_header_space()
 	if page.begins_with("Festival:") and not event_finished:
 		var destination="Fairground" if back_target()=="Fairground" else "Festivals"
@@ -430,7 +438,7 @@ func arrange_screen() -> void:
 	status_paper.visible = portrait and identity_card.visible
 	var surface=status_paper.get_theme_stylebox("panel")
 	surface.set_border_width_all(0)
-	var joined=portrait and page in LOCATION_PAGES and not identity_card.visible
+	var joined=portrait and uses_scene_header() and not identity_card.visible
 	surface.set_corner_radius_all(38)
 	for card in [identity_card,needs_card]:
 		var paper = card.get_theme_stylebox("panel") as StyleBoxFlat
@@ -515,7 +523,7 @@ func arrange_screen() -> void:
 			status_paper.size=Vector2(available.x,78)
 		for button in action_buttons.values(): button.custom_minimum_size = Vector2((available.x-66)/4,136 if home_care_row else 100)
 		camera_button.visible = false
-		page_label.add_theme_font_size_override("font_size",32)
+		page_label.add_theme_font_size_override("font_size",20 if joined and size.x<540 else (26 if joined and page not in LOCATION_PAGES else 32))
 		page_label.custom_minimum_size.x = 0
 		page_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	else:
@@ -548,7 +556,13 @@ var quiet_home_seconds=0.0
 var offered_trick_day=""
 
 func offer_favorite_trick(delta: float) -> void:
-	if page!="Home" or not Game.home_greeted or not Game.is_processing() or Game.paused_at>0 or has_open_overlay() or not Game.can_explore():
+	if page!="Home" or not is_instance_valid(habitat) or not Game.home_greeted or not Game.is_processing() or Game.paused_at>0 or has_open_overlay() or not Game.can_explore():
+		quiet_home_seconds=0
+		return
+	var dog=habitat.puppy
+	if (dog.controlled or dog.napping or dog.awake_remaining<=dog.SETTLE_SECONDS
+			or dog.carrying_toy or dog.returning_ball or dog.move_speed>1 or dog.position.distance_to(dog.target)>1
+			or not dog.ready_for_growth_moment() or dog.expression_time>0 or habitat.shared_clock>=0):
 		quiet_home_seconds=0
 		return
 	quiet_home_seconds+=delta
@@ -556,8 +570,6 @@ func offer_favorite_trick(delta: float) -> void:
 	quiet_home_seconds=0
 	var today=IslandLife.today()
 	if offered_trick_day==today: return
-	var dog=habitat.puppy
-	if dog.napping or dog.controlled or dog.carrying_toy or dog.move_speed>1 or not dog.ready_for_growth_moment() or dog.expression_time>0: return
 	var learned=[]
 	for command in Game.life.training:
 		if int(Game.life.training[command])>=5: learned.append(command)
@@ -567,8 +579,18 @@ func offer_favorite_trick(delta: float) -> void:
 	dog.react_to_care(command)
 	show_feedback(Game.puppy_name+" remembers "+command+"!")
 
+func _input(event: InputEvent) -> void:
+	if page!="Home" or not is_instance_valid(habitat): return
+	if not ((event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed)): return
+	if Game.paused_at>0 or not Game.is_processing() or has_open_overlay(): return
+	# Keep the HUD live so a tap on Feed, Brush, etc. still performs the action.
+	quiet_home_seconds=0
+	if habitat.puppy.home_press():
+		habitat.wake_frame = Engine.get_process_frames()
+
 func _process(delta: float) -> void:
 	if page=="Home" and is_instance_valid(habitat):
+		habitat.puppy.idle_paused = not Game.is_processing() or has_open_overlay() or habitat.shared_clock>=0
 		update_home_care_feedback()
 	offer_favorite_trick(delta)
 	if page=="Home" and Game.intro_seen and not Game.home_greeted and Game.paused_at<=0 and Game.is_processing() and not has_open_overlay():
@@ -697,6 +719,13 @@ func arrange_home_hint() -> void:
 	home_suggestion_card.global_position = home_message_position(home_suggestion_card.size)
 	home_suggestion_card.set_meta("view_size",size)
 
+func arrange_home_notice(notice_ref: WeakRef, card_ref: WeakRef, width: float) -> void:
+	var notice=notice_ref.get_ref()
+	var card=card_ref.get_ref()
+	if not is_instance_valid(notice) or not is_instance_valid(card) or notice.is_queued_for_deletion(): return
+	notice.size=Vector2(width,card.get_combined_minimum_size().y)
+	notice.position=home_message_position(notice.size)
+
 func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	if notice_tween != null and notice_tween.is_valid():
 		notice_tween.kill()
@@ -739,14 +768,9 @@ func show_feedback(text: String, persistent_save_error: bool = false) -> void:
 	if at_home:
 		var overlay_ref = weakref(overlay)
 		var panel_ref = weakref(panel)
-		var arrange = func():
-			var notice = overlay_ref.get_ref()
-			var card = panel_ref.get_ref()
-			if not is_instance_valid(notice) or not is_instance_valid(card): return
-			notice.size = Vector2(notice_width,card.get_combined_minimum_size().y)
-			notice.position = home_message_position(notice.size)
-		panel.minimum_size_changed.connect(arrange)
-		arrange.call_deferred()
+		panel.minimum_size_changed.connect(arrange_home_notice.bind(overlay_ref,panel_ref,notice_width))
+		# A user can close the whole scene before the next layout pass.
+		call_deferred("arrange_home_notice",overlay_ref,panel_ref,notice_width)
 	if persistent_save_error:
 		return
 	notice_tween = create_tween()
@@ -839,7 +863,7 @@ func update_navigation() -> void:
 			BeachStyle.style_button(button,BeachStyle.PAPER)
 		else:
 			BeachStyle.restore_button(button)
-	if size.y>size.x and page in LOCATION_PAGES: UI.toolbar_action(back_button)
+	if size.y>size.x and uses_scene_header(): UI.toolbar_action(back_button)
 	camera_button.icon = preload("res://assets/manga/ui/beach_camera.svg")
 	var header = menu_button.get_parent()
 	# Keep map controls together on the left, clear of the distant tower.
@@ -855,14 +879,14 @@ func update_navigation() -> void:
 	camera_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	camera_button.visible = false
 	var scene_page = page in ["Home", "Park", "Beach", "Puppy Club", "Vet Clinic", "Lighthouse", "Harbor", "Keeper’s Cottage", "Lighthouse Room", "Fetch", "Walk", "Scent Trail"]
-	identity_card.visible = page == "Home" or page in ["Fetch", "Walk"]
+	identity_card.visible = page == "Home" or (size.x>=size.y and page in ["Fetch", "Walk"])
 	bag_button.visible = false
 	island_button.visible = page == "Home"
 	home_button.visible = false
 	back_button.visible = page != "Home" or back_target()=="Life:Friends"
 	back_button.text = "‹ Back to Lighthouse" if page == "Lighthouse Room" else ("‹ Back to Park" if page == "Scent Trail" else ("‹ Back to Island" if page in LOCATION_PAGES else ("‹ Back to Beach" if page == "Life:Beach Activities" else "‹ Back")))
 	back_button.custom_minimum_size = Vector2(220 if page == "Lighthouse Room" else (190 if page in LOCATION_PAGES or page == "Life:Beach Activities" else 112), 68)
-	page_label.visible = page != "Home" and page not in ["Fetch", "Walk"]
+	page_label.visible = page != "Home" and (size.y>size.x or page not in ["Fetch", "Walk"])
 	if page == "Life:Welcome Day":
 		back_button.text = "‹ Back to Puppy Club"
 		back_button.custom_minimum_size.x = 250
@@ -870,6 +894,8 @@ func update_navigation() -> void:
 	daily_button.visible = page=="Home" and dismissed_task!=daily_button.text+IslandLife.today()
 	if page.begins_with("Moment:"):
 		page_label.text = IslandMoments.PLACES.get(page.get_slice(":",1),"Island moment")
+		if size.y>size.x:
+			page_label.text = IslandMoments.TITLES[page.get_slice(":",1)]
 		back_button.text = "‹ Back"
 		camera_button.visible = false
 	if page == "Life:Welcome Day":
@@ -890,16 +916,27 @@ func update_navigation() -> void:
 	if back_name.length()<=16 and not back_to.begins_with("Moment:"):
 		back_button.text = "‹ Back to "+back_name
 		back_button.custom_minimum_size.x = 190 if back_name.length()<11 else 250
-		if page in ["Fetch","Walk"] or (size.y>size.x and (page in LOCATION_PAGES or back_name.length()+page_label.text.length()>21)):
+		if page in ["Fetch","Walk"] or (size.y>size.x and (uses_scene_header() or back_name.length()+page_label.text.length()>21)):
 			back_button.text="‹ "+back_name
 			back_button.custom_minimum_size.x=112
 	if page.begins_with("Festival:") and not event_finished and size.y>size.x:
 		back_button.text="‹ "+back_name
 		back_button.custom_minimum_size.x=150
+	if page.begins_with("Moment:") and size.y>size.x:
+		back_button.text="‹ "+back_name
+		back_button.custom_minimum_size.x=112
+		if size.x<540:
+			page_label.text={"Beach":"Shell hunt","Recall":"Recall","Home":"Play","Lighthouse":"Gathering","Cottage":"Help Ren"}[page.get_slice(":",1)]
+	if size.y>size.x and size.x<540 and uses_scene_header():
+		back_button.text="‹"
+		back_button.custom_minimum_size.x=56
+		back_button.accessibility_name="Back to "+back_name
+	else:
+		back_button.accessibility_name=""
 	fit_title_paper.call_deferred()
 	island_button.get_parent().visible = page == "Home"
 	actions.visible = page == "Home"
-	needs_card.visible = page in ["Home", "Fetch", "Walk", "Scent Trail"]
+	needs_card.visible = page=="Home" or (size.x>=size.y and page in ["Fetch","Walk","Scent Trail"])
 	message_card.visible = false
 	health_badge.visible = page == "Home" and PuppyHealth.unwell(Game)
 	for key in nav_buttons:
@@ -1156,6 +1193,8 @@ func return_neighbor_item() -> void:
 func set_event_finished(done: bool) -> void:
 	if event_finished == done: return
 	event_finished = done
+	if done and is_instance_valid(habitat) and is_instance_valid(habitat.puppy):
+		habitat.puppy.finish_moment()
 	update_navigation()
 
 func back_target() -> String:
@@ -1564,7 +1603,7 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 		notice_overlay.visible = false
 	IslandLife.talk(Game, character_name)
 	var was_processing = Game.is_processing()
-	if page=="Life:Playdate": pause_outing_for_dialog()
+	if page in ["Life:Playdate","Life:Beach Activities"]: pause_outing_for_dialog()
 	var greeting = world_host.get_node_or_null("LocationGreeting")
 	var actor: Control
 	var original_art: Texture2D
@@ -1574,6 +1613,10 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 		greeting.get_child(1).modulate.a=0.0
 		if greeting.character_name==character_name:
 			actor = habitat.clinic_station if character_name=="Leah" else greeting.get_child(0)
+			var pup=habitat.puppy
+			if not clinic_action and not pup.is_contact_pose() and pup.illustrated_pose.is_empty():
+				pup.notice_point(habitat.world.to_local(actor.get_global_rect().get_center()))
+				pup.welcome_listen=1.35
 	if is_instance_valid(actor) and not clinic_action and (illustration or at_work):
 		original_art=actor.texture
 		actor_processing=actor.is_processing()
@@ -1587,15 +1630,14 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 	resident_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(resident_overlay)
 	var dialogue=resident_overlay
+	UI.reveal(dialogue)
 	var hub=body.get_child(0) if body.get_child_count()>0 and body.get_child(0) is LocationHub else null
-	var scene_floor=habitat if hub and is_instance_valid(actor) else null
+	# Switch only the controls. The resident, dog and scenery stay in place.
 	if hub: hub.hide()
-	if is_instance_valid(scene_floor): scene_floor.set_conversation_framing(true)
 	release_resident=func():
 		dialogue.hide()
 		dialogue.queue_free()
 		resident_overlay = null
-		if is_instance_valid(scene_floor): scene_floor.set_conversation_framing(false)
 		if is_instance_valid(hub): hub.show()
 		if clinic_action and is_instance_valid(habitat) and is_instance_valid(habitat.clinic_station):
 			habitat.end_clinic_service()
@@ -1603,7 +1645,7 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 			actor.texture=original_art
 			actor.set_process(actor_processing)
 		Game.set_process(was_processing)
-		if page=="Life:Playdate": resume_outing_after_dialog()
+		if page in ["Life:Playdate","Life:Beach Activities"]: resume_outing_after_dialog()
 		release_resident=Callable()
 	var close_button = UI.button("Back to "+return_to if not return_to.is_empty() else "Close", func():
 		if resident_overlay!=dialogue or dialogue.is_queued_for_deletion(): return
@@ -1624,6 +1666,9 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 	close_button.custom_minimum_size = Vector2(108, 64)
 	close_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	close_button.add_theme_font_size_override("font_size",22)
+	if return_to.is_empty():
+		UI.toolbar_action(close_button)
+		close_button.custom_minimum_size = Vector2(80,56)
 	dialogue.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
 			dialogue.accept_event()
@@ -1632,6 +1677,8 @@ func show_resident(_texture: Texture2D, character_name: String, _role: String, t
 	var content = UI.conversation_body(dialogue,character_name,close_button,actor)
 	var speech=preload("res://scripts/speech_pages.gd").new()
 	content.add_child(speech)
+	if is_instance_valid(actor) and return_to.is_empty() and size.x>=350 and size.y>size.x:
+		speech.use_heading(close_button,actor.has_meta("club_host"))
 	speech.say(text)
 	var readings: PanelContainer
 	if illustration==Art.CLINIC_CHECK and not PuppyHealth.unwell(Game):
@@ -1691,8 +1738,9 @@ func pause_outing_for_dialog() -> void:
 		if page != "Scent Trail":
 			if activity.complete: return
 			if page=="Walk": timer = activity.timer
-	elif page=="Life:Playdate":
+	elif page in ["Life:Playdate","Life:Welcome Day","Life:Beach Activities","Life:Training"]:
 		activity = habitat
+		habitat.cancel_picnic_drag()
 		if habitat.playdate_tween and habitat.playdate_tween.is_running():
 			tween = habitat.playdate_tween
 			tween.pause()

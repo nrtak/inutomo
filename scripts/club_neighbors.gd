@@ -49,14 +49,13 @@ func _ready() -> void:
 		found_toy.scale=Vector2.ONE*(35.0/found_toy.texture.get_width())
 		add_child(found_toy)
 	resized.connect(arrange.call_deferred)
-	habitat.conversation_framing_changed.connect(arrange)
 	arrange.call_deferred()
 
 func arrange() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(habitat) or not is_inside_tree() or size.x<=0: return
 	var safe=UI.safe_insets(24)
 	var stage=BeachStyle.stage_width(size,safe)
-	var floor_y=BeachStyle.resident_floor("Puppy Club",size)+habitat.conversation_drop()
+	var floor_y=BeachStyle.resident_floor("Puppy Club",size)
 	var height=player.pose_height()*player.global_scale.y/get_global_transform().get_scale().y
 	for i in dogs.size():
 		# Meet at opposite ends of the rug. One passes in front of Nora while the other goes behind.

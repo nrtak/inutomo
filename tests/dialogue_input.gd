@@ -38,13 +38,18 @@ func run() -> void:
 	var note="Follow the footpath by the beach and meet us beside the picnic blanket. "
 	for dims in [Vector2i(720,1280),Vector2i(720,1558),Vector2i(360,640)]:
 		view.size=dims
-		for place in ["Shop","Vet Clinic","Puppy Club","Beach","Harbor","Keeper’s Cottage","Park"]:
+		game.life.story.beacon_checked=true
+		game.life.festivals.Picnic.visits=1
+		game.life.festivals.Run.visits=1
+		for place in main.LOCATION_PAGES:
 			main.show_page(place)
 			await settle()
+			check(main.page==place and main.status_paper.visible,place+" opens with the shared scene header")
 			var greeting=main.world_host.get_node("LocationGreeting")
 			var speaker=main.habitat.clinic_station if place=="Vet Clinic" else greeting.get_child(0)
 			var before=speaker.get_global_rect()
 			var paws_before=main.habitat.puppy.global_position
+			var dog_size=main.habitat.puppy.pose_height()*main.habitat.puppy.global_scale.y
 			main.show_resident(null,greeting.character_name,"",note.repeat(7))
 			await settle()
 			var overlay=main.resident_overlay
@@ -52,9 +57,9 @@ func run() -> void:
 			var reader=bubble.content.get_child(0)
 			# The clinic illustration also contains the table; ordinary portraits have clear side margins.
 			var plate=bubble.actor.get_global_rect()
-			var drop=plate.position.y-before.position.y
-			check(drop>dims.y*.05 and before.size.is_equal_approx(plate.size),place+" lowers the group while keeping the resident’s scale")
-			check(absf(main.habitat.puppy.global_position.y-paws_before.y-drop)<1,place+" keeps the dog and resident aligned")
+			check(before.is_equal_approx(plate),place+" holds the resident in place during dialogue")
+			check(main.habitat.puppy.global_position.is_equal_approx(paws_before),place+" keeps paws planted during dialogue")
+			check(is_equal_approx(dog_size,main.habitat.puppy.pose_height()*main.habitat.puppy.global_scale.y),place+" keeps the dog's scale while talking")
 			var clinic=place=="Vet Clinic"
 			var face=Rect2(plate.position+plate.size*Vector2(.10 if clinic else .3,.04),plate.size*Vector2(.28 if clinic else .40,.18))
 			var tip=bubble.tail.to_global(bubble.tail.polygon[1])
@@ -73,6 +78,7 @@ func run() -> void:
 			await tap(view,Vector2(4,dims.y-5))
 			check(not is_instance_valid(main.resident_overlay) and game.is_processing(),"Tapping outside releases the conversation and game clock")
 			check(speaker.get_global_rect().is_equal_approx(before),place+" restores the arrival framing when the dock returns")
+			check(main.habitat.puppy.global_position.is_equal_approx(paws_before),place+" keeps the dog in place when the dock returns")
 			if dims.x>=720:
 				var talk=main.body.get_child(0).talk_button
 				var head=UI.speaker_face(speaker,before)
@@ -89,9 +95,26 @@ func run() -> void:
 				var head=event.portrait.get_global_rect()
 				head.size.y*=.30
 				check(not event.speech_panel.get_global_rect().intersects(head),"Nora’s Welcome Day instructions clear her face")
+				var dog=main.habitat.puppy.sprite
+				var buddy=main.habitat.playmate
+				var player_rect=dog.get_global_transform()*dog.get_rect()
+				var friend_rect=buddy.get_global_transform()*buddy.get_rect()
+				check(not player_rect.intersects(friend_rect),"Both picnic guests have room")
+				check(event.actions_panel.global_position.y>maxf(player_rect.end.y,friend_rect.end.y),"Picnic controls stay below both dogs")
+				check(event.speech_panel.global_position.y>=main.header.get_global_rect().end.y,"Nora’s cue clears the header")
+				if dims.y>=1500: check(main.habitat.playmate_height>=310,"Momo uses the same scale at the picnic and the beach")
 				if dims.y>=1280:
 					check(event.speech_panel.get_global_rect().end.y<dims.y*.46,"The picnic invitation stays in the upper scene")
 			else:
+				check(event.bubble.global_position.y>=main.header.get_global_rect().end.y,where+" keeps the cue below the header at "+str(dims))
+				if where=="Moment:Beach":
+					var dog=main.habitat.puppy.sprite
+					var buddy=main.habitat.playmate
+					var player_rect=dog.get_global_transform()*dog.get_rect()
+					var friend_rect=buddy.get_global_transform()*buddy.get_rect()
+					check(not player_rect.intersects(friend_rect),"The two beach dogs have separate space")
+					check(event.panel.global_position.y>maxf(player_rect.end.y,friend_rect.end.y),"Beach actions sit below both dogs")
+					check(event.primary.size.x>event.panel.size.x*.75,"Sniff together fills the action bar")
 				for resident in event.residents:
 					var head=resident.get_global_transform()*resident.get_rect()
 					head.size.y*=.30
@@ -134,6 +157,65 @@ func check_portrait_controls(main,view,game) -> void:
 	game.needs.Hunger=65
 	game.needs.Energy=80
 	game.health=PuppyHealth.fresh()
+	game.cooldowns.clear()
+	game.life.welcome_day.merge({"started":true,"lesson":true,"momo":true,"treats":true,"beach":true,"picnic_step":1},true)
+	main.show_page("Life:Welcome Day")
+	await settle()
+	var picnic=main.world_host.get_node("WelcomeDayView")
+	picnic.enjoy_picnic()
+	await settle()
+	var room=main.habitat
+	var grab=InputEventMouseButton.new()
+	grab.button_index=MOUSE_BUTTON_LEFT
+	grab.pressed=true
+	grab.position=room.ball.global_position
+	view.push_input(grab,true)
+	var drag=InputEventMouseMotion.new()
+	drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+	drag.position=room.world.to_global(room.buddy_origin())
+	view.push_input(drag,true)
+	check(room.ball_dragging and room.ball.position.distance_to(room.buddy_origin())<85,"The dragged ball reaches Momo on a portrait phone")
+	main.open_navigation()
+	check(not room.ball_dragging and room.ball.position==room.ball_origin and not room.is_processing(),"Opening the menu cancels an unfinished picnic throw")
+	grab.pressed=false
+	view.push_input(grab,true)
+	main.close_navigation()
+	check(room.is_processing() and room.welcome_roll_ready and game.life.welcome_day.picnic_step==1,"The picnic resumes without spending a turn")
+	grab.pressed=true
+	grab.position=room.ball.global_position
+	view.push_input(grab,true)
+	view.push_input(drag,true)
+	grab.pressed=false
+	grab.position=drag.position
+	view.push_input(grab,true)
+	check(game.life.welcome_day.picnic_step==2 and not room.welcome_roll_ready,"A second drag after closing the menu completes the picnic roll")
+	game.life.welcome_day=WelcomeDay.fresh()
+	game.cooldowns.clear()
+	main.show_page("Beach")
+	main.open_beach_activity("Cleanup")
+	await settle()
+	var beach=main.body.get_child(0)
+	var bottle=beach.beach_props.get_child(0)
+	await tap(view,bottle.get_global_rect().get_center())
+	check(0 in game.life.beach.cleaned,"A direct tap collects the bottle above the action bar")
+	beach.choose_beach("Sand Fetch")
+	await settle()
+	main.habitat.roll_sand_ball()
+	main.open_navigation()
+	check(not main.habitat.playdate_tween.is_running() and not main.habitat.puppy.is_processing(),"The menu pauses the ball and dog together on the sand")
+	main.close_navigation()
+	check(main.habitat.playdate_tween.is_running() and main.habitat.puppy.is_processing(),"The sand roll resumes after closing the menu")
+	for activity in ["Training","Playdate"]:
+		main.show_page("Life:"+activity)
+		await settle()
+		var panel=main.body.get_child(0).get_child(0).get_global_rect()
+		var puppy=main.habitat.puppy.sprite
+		var paws=puppy.get_global_transform()*puppy.get_rect()
+		check(panel.position.y>paws.end.y and paws.size.y>200,activity+" keeps the dog large and clear of the controls")
+		if activity=="Playdate":
+			var friend=main.habitat.playmate
+			var guest=friend.get_global_transform()*friend.get_rect()
+			check(guest.size.y>200 and not guest.intersects(paws) and panel.position.y>guest.end.y,"Playdate dogs fit side by side")
 	main.show_page("Home")
 	await settle()
 	await tap(view,main.meters.Hunger.get_global_rect().get_center())

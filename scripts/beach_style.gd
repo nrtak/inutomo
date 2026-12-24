@@ -19,7 +19,9 @@ static func activity_picture(index: int) -> Texture2D:
 		var frame = AtlasTexture.new()
 		frame.atlas = ACTIVITIES
 		var cell = ACTIVITIES.get_width()/3.0
-		frame.region = Rect2(index*cell,0,cell,ACTIVITIES.get_height())
+		# The cleanup glove crosses the cell boundary into the sand ball.
+		var edges = [0.0, cell, cell*2.04, cell*3.0]
+		frame.region = Rect2(edges[index],0,edges[index+1]-edges[index],ACTIVITIES.get_height())
 		frame.filter_clip = true
 		activity_cache[index] = frame
 	return activity_cache[index]
@@ -54,15 +56,12 @@ static func resident_floor(place: String, view: Vector2) -> float:
 		var safe=UI.safe_insets(24)
 		# Leave the front edge of the floor clear for the fixed, thumb-height dock.
 		var front=view.y-safe.bottom-196
-		if place=="Puppy Club": return front-view.y*.216
+		if place=="Puppy Club": return front-view.y*CLUB_FRONT_ROW
 		var depth=0.0 if place=="Vet Clinic" else view.y*.025
 		return minf(front-depth,view.y-safe.bottom-view.y*(.15 if place=="Keeper’s Cottage" else .17))
 	return view.y*(.74 if place=="Puppy Club" else .79)
 
 const DOCK_CONTENT_HEIGHT = 166
-
-static func dock_height(view: Vector2) -> float:
-	return minf(view.y*.31,410.0)
 
 # Portrait reserves floor height for the dock. Landscape reserves a side lane.
 static func stage_width(view: Vector2, safe: Dictionary) -> float:
@@ -75,11 +74,18 @@ static func standing_height(view: Vector2, safe: Dictionary) -> float:
 	return minf(view.y*.64,stage_width(view,safe)*RESIDENT_WIDTH_SHARE*792.0/360.0)
 
 static func dog_height_beside_adult(adult_height: float, growth: float) -> float:
-	return adult_height*lerpf(.32,.38,growth)
+	return adult_height*lerpf(.35,.405,growth)
 
 # Story scenes share a 960-unit wide floor on portrait phones.
-static func story_adult_height(view: Vector2, world_scale: float) -> float:
-	return minf(765.0,view.y*.50/maxf(world_scale,.01))
+static func story_adult_height(view: Vector2, world_scale: float, two_residents: bool=false) -> float:
+	var limit=880.0 if two_residents else 948.0
+	return minf(limit,view.y*(.48 if view.y<810 else .54)/maxf(world_scale,.01))
+
+static func story_dog_height(adult_height: float, growth: float) -> float:
+	return adult_height*lerpf(.36,.418,growth)
+
+const STORY_FRIEND_RATIO = .36
+const CLUB_FRONT_ROW = .216
 
 static func portrait_rect(view: Vector2, image: Vector2, safe: Dictionary) -> Rect2:
 	var left = safe.left+8.0

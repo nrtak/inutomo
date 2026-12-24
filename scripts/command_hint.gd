@@ -18,6 +18,9 @@ static func markup(value: String) -> String:
 	var result = ""
 	var cursor = 0
 	for match in commands.search_all(value):
+		# “Come back” and similar invitations aren't the recall command.
+		if match.get_string()=="Come" and value.substr(match.get_end()).get_slice(" ",1) in ["and","back","here,","sit","join","see","meet","visit","find","along"]:
+			continue
 		result += escaped(value.substr(cursor, match.get_start() - cursor))
 		var color = "#247a4d" if match.get_string() in ["green band","green zone"] else "#176c91"
 		result += "[color=" + color + "][b]" + escaped(match.get_string()) + "[/b][/color]"

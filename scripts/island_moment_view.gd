@@ -27,6 +27,13 @@ var nudge_clock=0.0
 var nudge_finished=false
 var uncover_on_arrival=false
 var hand_game: Control
+var search_start: Vector2
+
+func story_height() -> float:
+	return BeachStyle.story_adult_height(host.size,host.habitat.world.scale.y,kind=="Lighthouse")
+
+func beach_buddy_spot() -> Vector2:
+	return Vector2(947,691) if size.y>size.x else Vector2(850,630)
 
 func _ready() -> void:
 	name = "IslandMomentView"
@@ -51,13 +58,22 @@ func _ready() -> void:
 	dog.awake_remaining = 3600
 	dog.decision = 3600
 	var zoom = PuppyActor.SCENE_ZOOM
-	var adult_height=BeachStyle.story_adult_height(host.size,habitat.world.scale.y)
+	var adult_height=story_height()
 	var dog_height=270.0*zoom if portrait else 210.0
 	if portrait and kind=="Home":
 		# The toy scene has a wider camera than the terrace.
 		dog_height=PuppyActor.home_stride_width(host.size.x)/(habitat.world.scale.x*dog.widest_travel_ratio)
 	elif portrait:
-		dog_height=BeachStyle.dog_height_beside_adult(adult_height,Game.growth_fraction())
+		dog_height=BeachStyle.story_dog_height(adult_height,Game.growth_fraction())
+		if kind=="Beach":
+			dog.walk_area=PackedVector2Array([Vector2(400,500),Vector2(1000,500),Vector2(1000,710),Vector2(400,710)])
+			dog.bounds.size.y=210
+			dog.position=Vector2(651,691)
+			dog.target=dog.position
+		elif kind=="Cottage":
+			dog.position=Vector2(764,636)
+			dog.target=dog.position
+	search_start=dog.position
 	dog.scale = Vector2.ONE * (dog_height / dog.awake_height())
 	dog.illustrated_width = dog_height*1.4 / dog.scale.x
 	dog.illustrated_height = dog_height*1.12 / dog.scale.y
@@ -69,9 +85,9 @@ func _ready() -> void:
 		for item in habitat.decor_sprites.values(): item.visible = false
 	if kind in ["Beach", "Lighthouse"]:
 		habitat.visiting_buddy = "Momo"
-		habitat.playmate_height = adult_height*.33 if portrait else 200.0
+		habitat.playmate_height = adult_height*BeachStyle.STORY_FRIEND_RATIO if portrait else 200.0
 		habitat.show_playmate()
-		habitat.playmate.position = Vector2(850,630) if kind == "Beach" else Vector2(780,640)
+		habitat.playmate.position = beach_buddy_spot() if kind == "Beach" else Vector2(789,640)
 		habitat.playmate.flip_h=true
 		habitat.playmate_name.visible = false
 	match kind:
@@ -79,7 +95,7 @@ func _ready() -> void:
 		"Beach": add_resident("Kai", Vector2(300 if size.y>size.x else 235,640), 360)
 		"Cottage": add_resident("Ren", Vector2(250,640), 360, true)
 		"Lighthouse":
-			dog.position = Vector2(570,640)
+			dog.position = Vector2(494 if portrait else 570,640)
 			dog.target = dog.position
 			add_resident("Nora", Vector2(250,660), 310)
 			add_resident("Ren", Vector2(1040,660), 315)
@@ -94,10 +110,11 @@ func _ready() -> void:
 		diameter=clampf(dog_height*.245,108,122)
 	prop.scale = Vector2.ONE * (diameter / prop.texture.get_width())
 	prop.position = home_ball_point() if kind == "Home" else (Vector2(735,641) if kind == "Beach" else Vector2(830,630))
+	if kind=="Beach" and portrait: prop.position=Vector2(771,703)
 	if kind=="Home" and IslandLife.personality(Game)=="Playful":
 		prop.position=nudge_start()
 	prop.visible = kind in ["Home", "Lighthouse"]
-	if kind == "Lighthouse": prop.position = Vector2(675,650)
+	if kind == "Lighthouse": prop.position = Vector2(641 if portrait else 675,650)
 	habitat.world.add_child(prop)
 	build_ui()
 	resized.connect(arrange)
@@ -109,10 +126,10 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 		recall_cues=Art.work_frames("Ben")
 		art=recall_cues[1]
 	if host.size.y>host.size.x:
-		var adult_height=BeachStyle.story_adult_height(host.size,host.habitat.world.scale.y)
+		var adult_height=story_height()
 		height=minf(adult_height*(.63 if person=="Ben" else 1.0),410.0*art.get_height()/art.get_width())
 		var half=height*.5*art.get_width()/art.get_height()
-		feet.x=clampf(feet.x,190+half,1090-half)
+		feet.x=clampf(feet.x,176+half,1104-half)
 		feet.y=578
 	var actor = Sprite2D.new()
 	actor.add_to_group("resident_art")
@@ -123,7 +140,8 @@ func add_resident(person: String, feet: Vector2, height: float, flipped: bool = 
 	actor.position = feet
 	actor.flip_h = flipped
 	host.habitat.world.add_child(actor)
-	if kind=="Lighthouse":
+	if kind=="Lighthouse" or (kind=="Beach" and host.size.y>host.size.x):
+		if host.size.y>host.size.x: actor.position.y-=58
 		host.habitat.world.move_child(actor,host.habitat.puppy.get_index())
 	residents.append(actor)
 
@@ -134,22 +152,24 @@ func build_ui() -> void:
 	var words = UI.column(4)
 	bubble.add_child(words)
 	var speaker: String={"Home":Game.puppy_name,"Recall":"Ben","Beach":"Kai","Cottage":"Ren","Lighthouse":"Nora & Ren"}[kind]
-	var portraits=[Art.dog_pose(Game.breed)] if kind=="Home" else ([Art.speaker_face("Nora"),Art.speaker_face("Ren")] if kind=="Lighthouse" else [Art.speaker_face(speaker)])
-	if host.size.y>host.size.x:
+	if host.size.y<=host.size.x:
+		words.add_child(UI.label(speaker,23,UI.TEAL_INK))
+	elif residents.size()!=1 and host.size.x>=540:
+		# Only use portraits when the cue has no single visible speaker.
+		var portraits=[Art.dog_pose(Game.breed)] if kind=="Home" else [Art.speaker_face("Nora"),Art.speaker_face("Ren")]
 		var heading=UI.speaker_heading(speaker,portraits)
 		if kind=="Home":
 			heading.get_child(0).material=UI.art_cutout()
 			heading.get_child(0).texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		words.add_child(heading)
-	else:
-		words.add_child(UI.label(speaker,23,UI.TEAL_INK))
-	speech = UI.hint_label("",21)
+	speech = UI.hint_label("",18 if host.size.x<540 else (24 if host.size.y>host.size.x else 21))
 	words.add_child(speech)
 	tail = Polygon2D.new()
 	tail.polygon = PackedVector2Array([Vector2(12,0),Vector2(-4,18),Vector2(40,0)])
 	tail.color = Color("fff6e5")
 	bubble.add_child(tail)
-	bubble.resized.connect(func(): tail.position.y = bubble.size.y-2)
+	bubble.resized.connect(func():
+		if is_zero_approx(tail.rotation): tail.position.y = bubble.size.y-2)
 	panel = UI.card()
 	if host.size.y>host.size.x:
 		var paper=UI.style(BeachStyle.PAPER)
@@ -161,12 +181,16 @@ func build_ui() -> void:
 	content = UI.column(8)
 	panel.add_child(content)
 	speech.minimum_size_changed.connect(arrange)
+	panel.minimum_size_changed.connect(arrange,CONNECT_DEFERRED)
 
 func shell_ready() -> bool:
 	return kind=="Beach" and phase=="ready" and last_block.is_empty() and size.y>size.x
 
 func collect_bar() -> void:
 	# This discovery awards one keepsake. The original finish path records it.
+	if size.x<540:
+		primary=add_button("Collect shell",MomentArt.prop("Shell"),finish)
+		return
 	var row=HBoxContainer.new()
 	row.add_theme_constant_override("separation",14)
 	content.add_child(row)
@@ -196,6 +220,7 @@ func refresh() -> void:
 		child.queue_free()
 	var title=UI.label(IslandMoments.TITLES[kind],25,UI.TEAL_INK)
 	content.add_child(title)
+	title.visible=size.y<=size.x
 	last_block = IslandMoments.block_reason(Game, kind)
 	host.set_event_finished(phase == "done")
 	bubble.visible=not photo_paused and not shell_ready() and phase!="hands"
@@ -205,7 +230,8 @@ func refresh() -> void:
 		arrange.call_deferred()
 		return
 	if phase == "done":
-		add_button("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
+		if size.y<=size.x:
+			add_button("Back to "+host.event_origin,UI.place_icon(host.event_origin),host.go_back)
 		if kind=="Beach" and not Game.life.moments.shell_on_display:
 			add_button("Place shell at Home",MomentArt.prop("Shell"),func():
 				IslandMoments.display_shell(Game,true)
@@ -244,6 +270,17 @@ func refresh() -> void:
 	arrange.call_deferred()
 
 func add_button(caption: String, picture: Texture2D, action: Callable) -> Button:
+	if size.y>size.x and phase!="done" and kind not in ["Home","Recall"]:
+		var single=UI.button(caption,action,BeachStyle.PAPER)
+		UI.toolbar_action(single)
+		single.icon=BeachStyle.activity_picture(0) if caption=="Sniff together" else UI.action_icon(picture)
+		single.expand_icon=true
+		single.add_theme_constant_override("icon_max_width",62)
+		single.add_theme_constant_override("h_separation",14)
+		single.custom_minimum_size.y=70 if size.x<540 else 82
+		single.add_theme_font_size_override("font_size",20 if size.x<540 else 24)
+		content.add_child(single)
+		return single
 	var button = UI.location_button(caption,picture,action,Color("c8eddd"))
 	button.custom_minimum_size = Vector2(0,62)
 	button.add_theme_font_size_override("font_size",1)
@@ -252,9 +289,15 @@ func add_button(caption: String, picture: Texture2D, action: Callable) -> Button
 	button.get_meta("caption").add_theme_font_size_override("font_size",21)
 	UI.add_event_action(content,button)
 	if host.size.y>host.size.x:
-		UI.toolbar_action(button,Color("c8eddd"))
-		if kind in ["Cottage","Lighthouse"] and phase!="done" and button.get_parent() is GridContainer:
-			button.get_parent().columns=1
+		UI.dock_icon(button,"",86 if size.x<540 else 126)
+		var group=button.get_parent() as GridContainer
+		if group: group.columns=group.get_child_count()
+		if phase=="done":
+			button.get_meta("caption").text={"Place shell at Home":"Display shell","Take a photo":"Photo","Play together again":"Play again","See our keepsake":"Keepsake"}.get(caption,caption)
+		if size.x<540:
+			var label=button.get_meta("caption")
+			label.add_theme_font_size_override("font_size",18)
+			label.text={"Roll the ball":"Roll","Play tug":"Tug","Which hand?":"Hands","Place shell at Home":"Display","Play together again":"Again"}.get(caption,label.text)
 	return button
 
 func start_hand_game() -> void:
@@ -317,7 +360,7 @@ func begin() -> void:
 			waypoints = [Vector2(850,595),Vector2(850,515),Vector2(760,515),Vector2(650,525),Vector2(530,515)]
 			# A familiar path with a patient pause on alternate practices.
 			dog.command_delay = 0.6 if Game.life.moments.recall%2==1 else 0.0
-		"Beach": waypoints = [Vector2(610,630)]
+		"Beach": waypoints = [Vector2(623,691) if size.y>size.x else Vector2(610,630)]
 		"Cottage": waypoints = [Vector2(700,620)]
 	dog.target = waypoints.pop_front()
 	refresh()
@@ -337,6 +380,20 @@ func finish() -> void:
 	refresh()
 	speech.set_hint(result.text if Game.save_error.is_empty() else Game.save_error)
 
+func reset_search() -> void:
+	var dog=host.habitat.puppy
+	dog.illustrated_pose=""
+	dog.position=search_start
+	dog.target=search_start
+	dog.motion_velocity=Vector2.ZERO
+	dog.move_speed=0
+	uncover_on_arrival=false
+	prop.hide()
+	if kind=="Beach":
+		host.habitat.update_playmate(true)
+		host.habitat.playmate.flip_h=true
+		host.habitat.playmate.position=beach_buddy_spot()
+
 func restart() -> void:
 	phase = "waiting"
 	uncover_on_arrival=false
@@ -346,7 +403,7 @@ func restart() -> void:
 	if kind == "Recall":
 		host.habitat.puppy.position = Vector2(880,630)
 		host.habitat.puppy.target = host.habitat.puppy.position
-	if kind == "Beach": prop.visible = false
+	if kind == "Beach": reset_search()
 	refresh()
 
 func handle_input(event: InputEvent) -> bool:
@@ -364,6 +421,9 @@ func handle_input(event: InputEvent) -> bool:
 				dragging = true
 				nudge_finished=true
 			elif not event.pressed and dragging:
+				if event.canceled:
+					cancel_drag()
+					return true
 				dragging = false
 				if WalkArea.contains(host.habitat.puppy.walk_area,point) and point.distance_to(return_point)>50:
 					Habitat.roll_to(prop,point)
@@ -404,7 +464,7 @@ func _process(delta: float) -> void:
 		if nudge_clock>=2:
 			var progress=clampf((nudge_clock-2.3)/.55,0,1)
 			dog.illustrated_pose="Sniff" if progress<.7 else "Bow"
-			var roll=smoothstep(0,1,progress) if not Game.reduce_motion else floorf(progress)
+			var roll=progress*(2.0-progress) if not Game.reduce_motion else floorf(progress)
 			Habitat.roll_to(prop,nudge_start()+Vector2(92,14)*roll)
 			nudge_finished=progress>=1
 	if not Game.can_explore() and phase in ["outbound","pickup","returning","release","ready"]:
@@ -418,6 +478,7 @@ func _process(delta: float) -> void:
 			dog.illustrated_pose="Bow"
 		dog.target = dog.position
 		prop.visible = kind in ["Home","Lighthouse"]
+		if kind in ["Beach","Cottage"]: reset_search()
 		refresh()
 	if kind=="Home" and phase=="pickup":
 		pickup_clock+=delta
@@ -470,7 +531,7 @@ func _process(delta: float) -> void:
 		else: finish()
 	if kind == "Beach" and phase == "outbound":
 		var friend = host.habitat.playmate
-		friend.position = friend.position.move_toward(Vector2(850,630),delta*60)
+		friend.position = friend.position.move_toward(beach_buddy_spot(),delta*60)
 	if IslandMoments.block_reason(Game,kind) != last_block and phase in ["waiting","ready"]:
 		refresh()
 
@@ -479,30 +540,45 @@ func show_momo_sniff() -> void:
 	friend.texture = MomentArt.dog(IslandAdventure.BUDDIES.Momo.breed,"Sniff")
 	friend.region_enabled = false
 	friend.offset = Vector2(0,-friend.texture.get_height()*0.5)
-	friend.scale = Vector2.ONE * (270.0/friend.texture.get_width())
+	friend.scale = Vector2.ONE * ((300.0 if size.y>size.x else 270.0)/friend.texture.get_width())
 	friend.flip_h = true
-	friend.position = Vector2(850,630)
+	friend.position = beach_buddy_spot()
 
 func arrange() -> void:
 	if not is_inside_tree() or not is_instance_valid(panel): return
 	var safe = UI.safe_insets(20)
 	if size.y>size.x:
 		var width=size.x-safe.left-safe.right
-		# Leave the beacon and the distant headland visible to the right of the story.
-		if kind in ["Cottage","Lighthouse"] and width>=600 and phase!="done":
-			width=floorf(width*.57)
-		panel.position=Vector2(safe.left,safe.top+90)
-		panel.custom_minimum_size.x=width
-		panel.size=Vector2(width,panel.get_combined_minimum_size().y)
-		if shell_ready():
-			panel.position.y=size.y-safe.bottom-panel.size.y
+		panel.visible=content.get_child_count()>1 and not photo_paused and phase!="hands"
+		var dock_width=minf(width,368) if content.get_child(-1) is Button else width
+		panel.custom_minimum_size.x=dock_width
+		panel.size=Vector2(dock_width,panel.get_combined_minimum_size().y)
+		panel.position=Vector2(safe.left+(width-panel.size.x)*.5,size.y-safe.bottom-panel.size.y)
+		if shell_ready(): return
+		var speaker=host.habitat.puppy.sprite if residents.is_empty() else residents[0]
+		var bounds: Rect2=get_global_transform().affine_inverse()*speaker.get_global_transform()*speaker.get_rect()
+		# Keep the lighthouse visible beside its scene caption.
+		var speech_width=minf(width,402 if kind=="Lighthouse" else (470 if residents.size()==1 else 560))
+		var beside=residents.size()==1 and safe.left+width-bounds.end.x>=300
+		if beside: speech_width=minf(speech_width,safe.left+width-bounds.end.x-12)
+		bubble.custom_minimum_size.x=speech_width
+		speech.custom_minimum_size.x=speech_width-40
+		bubble.size=Vector2(speech_width,bubble.get_combined_minimum_size().y)
+		bubble.position.x=clampf(bounds.get_center().x-speech_width*.36,safe.left,safe.left+width-speech_width)
+		var head_y=bounds.position.y
+		if kind=="Home":
+			# The first contact pose is drawn after layout. Reserve its full height now.
+			var dog=host.habitat.puppy
+			head_y=host.habitat.world.position.y+(return_point.y-dog.pose_height()*dog.scale.y*1.15)*host.habitat.world.scale.y
+		bubble.position.y=maxf(safe.top+92,head_y-bubble.size.y-26)
+		if beside and bubble.position.y+bubble.size.y>head_y:
+			bubble.position.x=bounds.end.x+12
+			bubble.position.y=maxf(safe.top+92,head_y+bounds.size.y*.13-bubble.size.y*.65)
+			tail.position=Vector2(1,clampf(head_y+bounds.size.y*.13-bubble.position.y-16,4,bubble.size.y-48))
+			tail.rotation=PI*.5
 			return
-		bubble.position=Vector2(safe.left,panel.position.y+panel.size.y+8)
-		bubble.custom_minimum_size.x=width
-		speech.custom_minimum_size.x=width-40
-		bubble.size=Vector2(width,bubble.get_combined_minimum_size().y)
-		if tail:
-			UI.clear_event_faces(bubble,[host.habitat.puppy.sprite] if residents.is_empty() else residents,panel,tail)
+		tail.rotation=0
+		UI.clear_event_faces(bubble,[speaker] if residents.is_empty() else residents,panel,tail,92)
 		return
 	var width = clampf(size.x*0.28,290,350)
 	var controls_left = kind in ["Cottage","Lighthouse"]
@@ -524,6 +600,7 @@ func set_photo_mode(active: bool) -> void:
 	panel.visible = not active and phase != "hands"
 	bubble.visible = not active and phase != "hands" and not shell_ready()
 	if is_instance_valid(hand_game): hand_game.visible = not active
+	if not active: arrange.call_deferred()
 	host.habitat.puppy.set_process(false if active else photo_actor_processing)
 	host.habitat.set_process(false if active else photo_habitat_processing)
 

@@ -197,14 +197,19 @@ static func arrive(game: Node, person: String) -> void:
 	arrivals[person] = mini(10000,int(arrivals.get(person,0))+1)
 	game.save_game()
 
-static func take_recent_greeting(game: Node, person: String) -> String:
+static func recent_greeting(game: Node, person: String) -> String:
 	var recent: Dictionary = game.life.connections.recent_greetings
 	if game.life.day != IslandLife.today() or not recent.has(person) or PuppyHealth.unwell(game):
 		return ""
 	var line: String = RECENT_LINES[person][recent[person]]
-	recent.erase(person)
-	game.save_game()
 	return line.replace("%s",game.puppy_name)
+
+static func take_recent_greeting(game: Node, person: String) -> String:
+	var line=recent_greeting(game,person)
+	if not line.is_empty():
+		game.life.connections.recent_greetings.erase(person)
+		game.save_game()
+	return line
 
 static func greeting(game: Node, person: String, fallback: String) -> String:
 	var visits: int = game.life.connections.arrivals.get(person,0)

@@ -241,6 +241,11 @@ static func column(gap: int = 12) -> VBoxContainer:
 	return v
 
 # The exam illustration includes the table, so Leah's face is left of its centre.
+static func reveal(control: Control) -> void:
+	if not control.is_inside_tree() or control.get_node("/root/Game").reduce_motion: return
+	control.modulate.a=.2
+	control.create_tween().tween_property(control,"modulate:a",1.0,.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
 static func speaker_face(actor: Control, bounds: Rect2) -> Rect2:
 	var clinic=actor.name=="ExamStation"
 	var standing=clinic and actor.texture is AtlasTexture
@@ -253,9 +258,9 @@ class ConversationPanel extends PanelContainer:
 	var tail: Polygon2D
 	var content: VBoxContainer
 
-	func aim_tail(base: Vector2, normal: Vector2, mouth: Vector2) -> void:
+	func aim_tail(base: Vector2, normal: Vector2, mouth: Vector2, reach: float = 20.0) -> void:
 		var towards=mouth-(position+base)
-		var tip=towards.normalized()*clampf(towards.length()-9,6,52)
+		var tip=towards.normalized()*clampf(towards.length()-9,6,reach)
 		var along=Vector2(-normal.y,normal.x)
 		tail.position=base
 		tail.polygon=PackedVector2Array([-along*14-normal*2,tip,along*10-normal*2])
@@ -279,25 +284,34 @@ class ConversationPanel extends PanelContainer:
 			return
 		var bounds: Rect2=parent.get_global_transform().affine_inverse()*actor.get_global_rect()
 		var face=UI.speaker_face(actor,bounds)
-		var mouth=face.position+face.size*Vector2(.55,.78)
+		var mouth=face.position+face.size*Vector2(.55,.62)
 		var right_space=room.end.x-face.end.x-8
 		var left_space=face.position.x-room.position.x-8
-		var beside=maxf(left_space,right_space)>=245
-		if beside: width=minf(width,maxf(left_space,right_space))
+		# A wider line can remove the pager. Never let the pager decide the width,
+		# or the same message can alternate between one and two pages forever.
+		var min_side=350 if parent.size.y>parent.size.x else 245
+		if actor.has_meta("club_host") and parent.size.y>parent.size.x:
+			min_side=236
+		var beside=maxf(left_space,right_space)>=min_side
+		# Reserve space for the pointer so its tip cannot land on a face.
+		var gap=8+clampf(maxf(left_space,right_space)-min_side,0,22)
+		if beside: width=minf(width,maxf(left_space,right_space)+8-gap)
 		size=Vector2(width,get_combined_minimum_size().y)
 		if beside and size.x<=maxf(left_space,right_space)+1:
 			var right=right_space>=left_space
-			position.x=face.end.x+8 if right else face.position.x-size.x-8
+			position.x=face.end.x+gap if right else face.position.x-size.x-gap
 			position.y=clampf(mouth.y-size.y+24,minf(header_bottom,maxf(room.position.y,room.end.y-size.y)),maxf(room.position.y,room.end.y-size.y))
 			if actor.name=="ExamStation" and parent.size.y>parent.size.x:
 				# Leave room below the speech tail for both ears of the patient.
 				position.y=maxf(header_bottom,position.y-66)
 			var edge=Vector2(0 if right else size.x,clampf(mouth.y-position.y,24,size.y-24))
-			aim_tail(edge,Vector2.LEFT if right else Vector2.RIGHT,mouth)
+			aim_tail(edge,Vector2.LEFT if right else Vector2.RIGHT,mouth,gap-2)
 			return
 		position.x=clampf(mouth.x-size.x*.4,room.position.x,maxf(room.position.x,room.end.x-size.x))
-		var above=face.position.y-size.y-8>=room.position.y
-		position.y=face.position.y-size.y-8 if above else clampf(face.end.y+8,room.position.y,maxf(room.position.y,room.end.y-size.y))
+		var compact=parent.size.x<540 and parent.size.y>parent.size.x
+		var above=face.position.y-size.y>=header_bottom
+		var below=bounds.position.y+bounds.size.y*.22+1 if compact else face.end.y+8
+		position.y=maxf(header_bottom,face.position.y-size.y-8) if above else clampf(below,room.position.y,maxf(room.position.y,room.end.y-size.y))
 		var edge=Vector2(clampf(mouth.x-position.x+18,24,size.x-24),size.y if above else 0)
 		aim_tail(edge,Vector2.DOWN if above else Vector2.UP,mouth)
 
@@ -307,11 +321,12 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	panel.name = "ConversationText"
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP
 	panel.z_index=12
-	var paper = speech_style(Color("fffdf6"), 32)
+	var compact=is_instance_valid(actor) and parent.size.x<540 and parent.size.y>parent.size.x
+	var paper = speech_style(Color("fffdf6"), 20 if compact else 32)
 	paper.content_margin_left=18
 	paper.content_margin_right=18
-	paper.content_margin_top=12
-	paper.content_margin_bottom=12
+	paper.content_margin_top=2 if compact else 12
+	paper.content_margin_bottom=6 if compact else 12
 	panel.add_theme_stylebox_override("panel",paper)
 	parent.add_child(panel)
 	var tail = Polygon2D.new()
@@ -325,7 +340,7 @@ static func conversation_body(parent: Control, character_name: String, close_but
 	rim.default_color=paper.border_color
 	rim.antialiased=true
 	tail.add_child(rim)
-	var col = column(6)
+	var col = column(1 if compact else 6)
 	panel.add_child(col)
 	var heading = HBoxContainer.new()
 	col.add_child(heading)
@@ -337,6 +352,7 @@ static func conversation_body(parent: Control, character_name: String, close_but
 		face.custom_minimum_size = Vector2(54,54)
 		heading.add_child(face)
 	var speaker = label(character_name,26,Color("306863"))
+	speaker.autowrap_mode=TextServer.AUTOWRAP_OFF
 	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(speaker)
 	if close_button: heading.add_child(close_button)
@@ -423,7 +439,7 @@ static func care_readings(needs: Dictionary) -> GridContainer:
 		row.add_child(number)
 	return grid
 
-static func clear_event_faces(bubble: Control, actors: Array, actions: Control, tail: Polygon2D) -> void:
+static func clear_event_faces(bubble: Control, actors: Array, actions: Control, tail: Polygon2D, header_height: float=0) -> void:
 	if actors.is_empty(): return
 	var local=bubble.get_parent().get_global_transform().affine_inverse()
 	var faces:=Rect2()
@@ -441,7 +457,7 @@ static func clear_event_faces(bubble: Control, actors: Array, actions: Control, 
 	var bottom=bubble.get_parent().size.y-safe.bottom
 	for y in [faces.position.y-bubble.size.y-8,faces.end.y+8,bottom-bubble.size.y]:
 		var candidate=Rect2(Vector2(bubble.position.x,y),bubble.size)
-		if y<safe.top or candidate.end.y>bottom or candidate.intersects(faces) or candidate.intersects(actions.get_rect()): continue
+		if y<safe.top+header_height or candidate.end.y>bottom or candidate.intersects(faces) or candidate.intersects(actions.get_rect()): continue
 		bubble.position=candidate.position
 		if y>=faces.end.y:
 			tail.rotation=PI
@@ -468,6 +484,15 @@ static func layer_clinic_tool(station: TextureRect) -> void:
 	front.set_shader_parameter("hand_only",true)
 	hand.material=front
 
+static func action_icon(texture: Texture2D) -> Texture2D:
+	if not texture: return null
+	match texture.resource_path:
+		"res://assets/manga/ui/play.svg": return island_icon("Play")
+		"res://assets/manga/ui/care.svg": return island_icon("Care")
+		"res://assets/manga/ui/feed.svg": return island_icon("Feed")
+		"res://assets/manga/ui/rest.svg": return island_icon("Rest")
+	return texture
+
 static func icon_button(text: String, texture: Texture2D, action: Callable, color: Color = Color("c8eddd"), speaker: String = "") -> Button:
 	var tile = button(text, action, color)
 	tile.clip_text = true
@@ -476,7 +501,8 @@ static func icon_button(text: String, texture: Texture2D, action: Callable, colo
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_disabled_color"]:
 		tile.add_theme_color_override(state, Color.TRANSPARENT)
 	var picture = TextureRect.new() if speaker.is_empty() else preload("res://scripts/speaker_face.gd").new()
-	picture.texture = texture
+	picture.texture = action_icon(texture) if speaker.is_empty() else texture
+	picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if not speaker.is_empty(): picture.speak(speaker)
 	if picture.texture is AtlasTexture:
 		picture.material = resident_cutout() if not speaker.is_empty() else art_cutout()
@@ -591,7 +617,7 @@ static func location_button(text: String, texture: Texture2D, action: Callable, 
 		tile.add_theme_color_override(state,Color.TRANSPARENT)
 	var picture = TextureRect.new()
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	picture.texture = texture
+	picture.texture = action_icon(texture)
 	if picture.texture is AtlasTexture:
 		picture.material = art_cutout()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -49,18 +49,21 @@ func _ready() -> void:
 	souvenir.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	souvenir.custom_minimum_size = Vector2(0, 78)
 	controls.add_child(souvenir)
-	habitat.set_walk_stop(mini(step, 2))
-	status = UI.hint_label("Find three little treasures.", 22)
+	if step < STOPS.size():
+		habitat.set_walk_stop(step)
+	else:
+		habitat.discovery.hide()
+	status = UI.hint_label("Find three treasures.", 22)
 	controls.add_child(status)
 	next_button = UI.icon_button("Head back" if step == 3 else "Explore", load("res://assets/manga/ui/leaf.svg"), _next, Color("bdeab0"))
-	next_button.get_meta("picture").texture = preload("res://assets/manga/ui/home.svg") if step == 3 else souvenir.texture
+	next_button.get_meta("picture").texture = UI.place_icon(return_place) if step == 3 else souvenir.texture
 	controls.add_child(next_button)
 	if step > 0:
 		progress.text = "%d of 3 discoveries saved" % step
 		status.text = "Ready to carry on?"
 
 func _next() -> void:
-	if busy or complete:
+	if busy or complete or Game.paused_at>0 or get_meta("dialog_paused",false):
 		return
 	busy = true
 	next_button.disabled = true
@@ -98,8 +101,8 @@ func _next() -> void:
 	next_button.disabled = false
 
 func return_up_path() -> void:
-	progress.text = "Heading back to Palm trail"
-	status.text = "A gentle stroll back up the coastal path."
+	progress.text = "Heading back"
+	status.text = "One last stroll together."
 	habitat.puppy.target = WalkArea.WALK_STOPS[0]
 	timer.start(2.5)
 	await timer.timeout
@@ -108,6 +111,7 @@ func return_up_path() -> void:
 	complete = true
 	var before = {"coins":Game.coins,"happiness":Game.needs.Happiness,"points":Game.points}
 	var rewarded = Game.complete_outing("Walk")
+	if rewarded: habitat.puppy.finish_moment()
 	progress.text = "Walk complete!"
 	status.text = ("Three discoveries saved.\n"+Game.outing_result(before)) if rewarded else "Progress saved. No additional reward was issued."
 	UI.button_caption(next_button, "Back to "+return_place)

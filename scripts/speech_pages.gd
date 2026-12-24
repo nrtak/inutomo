@@ -35,6 +35,38 @@ func _ready() -> void:
 	resized.connect(reflow)
 	get_viewport().size_changed.connect(reflow)
 
+func use_heading(close_button: Button, club_host: bool = false) -> void:
+	# Keep page controls on one line with the speaker in portrait conversations.
+	var heading=close_button.get_parent()
+	# Nora stands between two puppies. Keep paging below the text in the
+	# smaller space beside her so that the panel never grows across her face.
+	if get_viewport_rect().size.x>=600 and club_host:
+		following.accessibility_name="Next page"
+		following.custom_minimum_size.x=74
+		heading.add_theme_constant_override("separation",4)
+		return
+	paging.reparent(heading,false)
+	var narrow=get_viewport_rect().size.x<540
+	heading.add_theme_constant_override("separation",2 if narrow else 8)
+	if narrow:
+		heading.get_child(0).add_theme_font_size_override("font_size",19)
+		close_button.custom_minimum_size=Vector2(62,44)
+		close_button.add_theme_font_size_override("font_size",18)
+		counter.add_theme_font_size_override("font_size",16)
+		words.add_theme_font_size_override("normal_font_size",16)
+		words.add_theme_font_size_override("bold_font_size",16)
+	following.text="›"
+	following.accessibility_name="Next page"
+	following.tooltip_text="Next page"
+	for button in [previous,following]:
+		button.custom_minimum_size=Vector2(44,44) if narrow else Vector2(56,56)
+		button.add_theme_font_size_override("font_size",22 if narrow else 32)
+		UI.toolbar_action(button)
+		button.add_theme_stylebox_override("disabled",StyleBoxEmpty.new())
+		for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"]:
+			button.add_theme_color_override(state,UI.PRIMARY)
+		button.add_theme_color_override("font_disabled_color",Color("acb9b2"))
+
 func say(value: String) -> void:
 	message = value
 	page = 0
@@ -77,10 +109,11 @@ func reflow() -> void:
 func turn(direction: int) -> void:
 	page=clampi(page+direction,0,pages.size()-1)
 	display()
+	UI.reveal(words)
 
 func display() -> void:
 	words.set_hint(pages[page])
 	paging.visible=pages.size()>1
-	counter.text="%d of %d" % [page+1,pages.size()]
+	counter.text="%d/%d" % [page+1,pages.size()]
 	previous.disabled=page==0
 	following.disabled=page==pages.size()-1

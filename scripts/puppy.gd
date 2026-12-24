@@ -32,6 +32,10 @@ var reaction_kind = ""
 var nap_remaining = 65.0
 var awake_remaining = 0.0
 var napping = true
+# Only the interactive Home screen runs the idle cycle. Several games reuse its art.
+var home_idle = false
+var idle_paused = false
+const SETTLE_SECONDS := 5.0
 var current_breed = ""
 var puppy_size = true
 var visible_size: Vector2 = Vector2.ONE
@@ -166,7 +170,7 @@ func _ready() -> void:
 	add_child(action_item)
 	if home_interactions:
 		decision=randf_range(95,155)
-		next_idle_delay=randf_range(8,16)
+		next_idle_delay=randf_range(7,11) if home_idle else randf_range(8,16)
 	Game.care_performed.connect(react_to_care)
 	set_breed()
 	position = Vector2(640, 550)
@@ -179,7 +183,7 @@ func set_breed() -> void:
 	puppy_size = Game.is_puppy()
 	prepare_walk_frames()
 	var baby = Game.is_puppy()
-	if not baby: napping = false
+	if not baby: wake_briefly()
 	reaction_icon.position = Vector2(75, -100) if baby else Vector2(125, -180)
 	set_pose(false)
 
@@ -220,22 +224,81 @@ func request_move(point: Vector2) -> void:
 	if controlled or Game.resting:
 		return
 	reset_idle()
+	# A direct destination supersedes an automatic trick or care pose.
+	trick_command = ""
+	command_delay = 0
+	expression_time = 0
+	welcome_duration = 0
+	reaction_time = 0
+	action_item_time = 0
+	sleepy_reaction = false
+	if home_idle or Game.is_puppy(): wake_briefly()
 	if Game.is_puppy():
-		wake_briefly()
 		target = position + (point - position).limit_length(45)
 	else:
 		target = point
 	pending_decor_action = ""
-	if reaction_kind in ["Feed","Pet","Play"]:
-		reaction_time = 0
-		action_item_time = 0
 	put_toy_down()
 	decision = randf_range(24,48)
 
 func wake_briefly() -> void:
 	nap_remaining = 0
-	awake_remaining = lerpf(10, 30, Game.growth_fraction())
+	awake_remaining = home_awake_seconds() if home_idle else lerpf(10, 30, Game.growth_fraction())
 	napping = false
+
+func home_awake_seconds() -> float:
+	return lerpf(21,48,Game.growth_fraction())
+
+func home_press() -> bool:
+	if not home_idle or controlled or Game.resting: return false
+	var toy_nap = expression_time>0 and expression_kind=="ToyNap"
+	var waking = napping or toy_nap or (awake_remaining<=SETTLE_SECONDS and quiet_pose=="Lie down")
+	if waking:
+		expression_time = 0
+		sleepy_reaction = false
+		reaction_time = 0
+		reset_idle()
+		wake_briefly()
+		decision = randf_range(24,48)
+		set_pose(false,true)
+		reaction_icon.hide()
+		welcome_listen = 1.35
+		mood = "Ready to play again"
+	else:
+		awake_remaining = maxf(awake_remaining,home_awake_seconds())
+	return waking
+
+func advance_home_nap(delta: float) -> void:
+	if idle_paused: return
+	if napping:
+		nap_remaining = maxf(0,nap_remaining-delta)
+		if nap_remaining<=0:
+			wake_briefly()
+			decision = maxf(decision,12)
+			mood = "Feeling refreshed"
+		return
+	if carrying_toy or returning_ball or not pending_decor_action.is_empty() or PuppyHealth.unwell(Game):
+		awake_remaining = maxf(awake_remaining,home_awake_seconds())
+		return
+	# A short step clear of the bowl does not restart the inactivity timer.
+	if move_speed>0 or position.distance_to(target)>1 or settle_time>0: return
+	awake_remaining = maxf(0,awake_remaining-delta)
+	if awake_remaining>SETTLE_SECONDS: return
+	if Game.life.bowl and sleep_overlaps_bowl():
+		var spot = WalkArea.destination(walk_area,active_barriers(),beside_bowl())
+		if sleep_overlaps_bowl(spot):
+			spot = WalkArea.destination(walk_area,active_barriers(),Vector2(position.x,bowl_bounds().position.y-6))
+		if not sleep_overlaps_bowl(spot):
+			target = spot
+			return
+	if awake_remaining<=0:
+		nap_remaining = lerpf(65,30,Game.growth_fraction())
+		napping = true
+		return
+	# Rest with eyes open first, then yawn and curl up in the same spot.
+	quiet_pose = "Lie down"
+	quiet_remaining = awake_remaining
+	yawn_while_settled = true
 
 var activity_height=0.0
 const TROT_HEIGHT = 294.0
@@ -281,7 +344,7 @@ func pose_height() -> float:
 	return minf(portrait_height,portrait_width/widest_travel_ratio) if presentation_style=="Beach" else travel_height()
 
 func begin_expression(kind: String, duration: float = 2.0) -> bool:
-	if Game.resting or PuppyHealth.unwell(Game) or (Game.is_puppy() and napping) or not pending_decor_action.is_empty(): return false
+	if Game.resting or PuppyHealth.unwell(Game) or napping or not pending_decor_action.is_empty(): return false
 	expression_kind = kind
 	expression_time = duration
 	reset_idle()
@@ -344,7 +407,13 @@ func show_expression() -> void:
 		else: draw_trick_frame("Sit",2)
 		return
 	if expression_kind=="Yawn":
-		show_quiet_frame(1 if expression_time>0.45 and not Game.reduce_motion else 0)
+		var left=sprite.flip_h
+		if home_idle and expression_time<.73 and not Game.reduce_motion:
+			if expression_time>.24: show_reaction_pose("Stretch")
+			else: set_pose(false)
+		else:
+			show_quiet_frame(1 if expression_time>.99 and not Game.reduce_motion else 0)
+		sprite.flip_h=left
 		return
 	if expression_kind=="ToyNap":
 		set_pose(true)
@@ -494,10 +563,10 @@ func meal_approach() -> Vector2:
 func beside_bowl() -> Vector2:
 	return IslandLife.feeding_point(Game) if is_inf(feeding_spot.x) else feeding_spot
 
-func sleep_overlaps_bowl() -> bool:
+func sleep_overlaps_bowl(at: Vector2 = position) -> bool:
 	var size_px: Vector2 = Art.dog_pose(Game.breed,true).get_size()
 	var footprint = size_px*(sleeping_pose_width()/size_px.x)
-	return bowl_bounds().intersects(Rect2(position-Vector2(footprint.x*0.5,footprint.y),footprint))
+	return bowl_bounds().intersects(Rect2(at-Vector2(footprint.x*0.5,footprint.y),footprint))
 
 func ready_for_growth_moment() -> bool:
 	return (welcome_duration<=0 or expression_time<=0) and reaction_time<=0 and pending_decor_action.is_empty()
@@ -612,33 +681,59 @@ func show_ear_scratch() -> void:
 	fit_screen_width()
 
 func idle_expression(delta: float) -> void:
+	if home_idle and awake_remaining<=SETTLE_SECONDS and quiet_pose=="Lie down" and Game.reduce_motion:
+		show_quiet_frame(0)
+		return
 	if Game.reduce_motion or Game.resting or napping or PuppyHealth.unwell(Game) or reaction_time>0 or not pending_decor_action.is_empty() or position.distance_to(target)>1:
 		reset_idle()
 		return
 	if quiet_remaining<=0:
 		expression_clock += delta
-		if expression_clock<next_idle_delay:
+		if expression_clock<next_idle_delay or (home_idle and awake_remaining<SETTLE_SECONDS+3.2):
 			sprite.scale.y *= 1.0+sin(clock*1.45)*.0035
 			return
-		next_idle_delay = randf_range(20,42)
+		next_idle_delay = randf_range(9,14) if home_idle else randf_range(20,42)
 		expression_clock = 0
 		var choices = ["Tilt","Sniff"]
-		if Game.breed=="Shiba Inu": choices.append("Lie down")
-		if home_interactions and Game.breed=="Shiba Inu":
-			choices.append_array(["Tail wag","Ear scratch"])
+		if home_idle and Game.breed=="Shiba Inu":
+			choices = ["Tilt","Ear scratch","Listen"] if last_quiet_pose=="Tail wag" else ["Tail wag"]
+			if last_quiet_pose=="Tail wag" and Game.life.bowl and Game.needs.Hunger<45:
+				choices=["Dinner"]
+			elif last_quiet_pose=="Tail wag" and Game.fetches>0 and Game.needs.Happiness<60:
+				choices=["Toy"]
+		elif Game.breed=="Shiba Inu":
+			choices.append("Lie down")
+			if home_interactions: choices.append_array(["Tail wag","Ear scratch"])
 		choices.erase(last_quiet_pose)
 		quiet_pose = choices.pick_random()
 		last_quiet_pose = quiet_pose
 		quiet_remaining = randf_range(12,26) if quiet_pose=="Lie down" else randf_range(1.8,3.2)
 		if quiet_pose=="Tail wag": quiet_remaining=WAG_SECONDS
+		if quiet_pose=="Listen": quiet_remaining=1.35
+		if quiet_pose in ["Dinner","Toy"]:
+			quiet_remaining=1.65
+			var spot=bowl_bounds().get_center() if quiet_pose=="Dinner" else toy_spot
+			attention_left=spot.x<position.x if spot.is_finite() else sprite.flip_h
+			attention_time=quiet_remaining
+			mood="Watching the food bowl" if quiet_pose=="Dinner" else "Hoping for another throw"
 		if quiet_pose=="Ear scratch": quiet_remaining=SCRATCH_BEAT*SCRATCH_FRAMES.size()
 		yawn_while_settled = quiet_pose=="Lie down" and randf()<.45
 	var facing_left = sprite.flip_h
 	if quiet_pose=="Lie down":
-		show_quiet_frame(1 if yawn_while_settled and quiet_remaining<=3.8 and quiet_remaining>2.5 else 0)
+		if home_idle and quiet_remaining>SETTLE_SECONDS-.38 and quiet_remaining<=SETTLE_SECONDS:
+			show_reaction_pose("Bow")
+		else:
+			show_quiet_frame(1 if yawn_while_settled and quiet_remaining<=3.8 and quiet_remaining>2.5 else 0)
 		sprite.scale.y *= 1.0+sin(clock*1.45)*.0035
 	elif quiet_pose=="Tail wag":
 		show_tail_wag()
+	elif quiet_pose=="Listen":
+		welcome_listen=quiet_remaining
+	elif quiet_pose in ["Dinner","Toy"]:
+		set_pose(false,true)
+		var t=1.0-quiet_remaining/1.65
+		apply_tail_wag(sin(PI*t)*(.5-.5*cos(TAU*2*t)),true)
+		wag_material.set_shader_parameter("clinic_motion",Vector2(.022*sin(t*PI),0))
 	elif quiet_pose=="Ear scratch":
 		show_ear_scratch()
 	else:
@@ -655,7 +750,8 @@ func _process(delta: float) -> void:
 		if not Game.reduce_motion and not Game.resting and not PuppyHealth.unwell(Game) and Game.breed=="Shiba Inu" and sprite.texture==Art.sitting_pose(outfit_equipped()):
 			var perk=sin(PI*clampf((1.35-welcome_listen)/.95,0,1))
 			apply_tail_wag(0,true)
-			wag_material.set_shader_parameter("clinic_motion",Vector2(.035*perk,0))
+			var glance=sin(PI*welcome_listen/1.35) if attention_time>0 else 0.0
+			wag_material.set_shader_parameter("clinic_motion",Vector2(.035*perk,.016*glance))
 	update_action_item(delta)
 	update_upper_lip()
 	attention_time=maxf(0,attention_time-delta)
@@ -704,7 +800,9 @@ func place_brush(elapsed: float) -> void:
 	var brush_width=clampf(rect.size.y*sprite.scale.y*.50,48,142)
 	action_item.scale=Vector2.ONE*(brush_width/brush_size.x)
 	var bristles=Vector2(.73 if action_item.flip_h else .27,.93)
-	action_item.position=fur-(bristles-Vector2(.5,.5))*brush_size*action_item.scale
+	# Turn at the bristle tips, keeping contact fixed as the wrist lifts.
+	action_item.rotation=(1 if sprite.flip_h else -1)*.16*sin(TAU*t)
+	action_item.position=fur-((bristles-Vector2(.5,.5))*brush_size*action_item.scale).rotated(action_item.rotation)
 
 func update_action_item(delta: float) -> void:
 	if not is_instance_valid(action_item): return
@@ -769,6 +867,13 @@ func notice_point(point: Vector2) -> void:
 	attention_left=point.x<position.x
 	attention_time=1.4
 	if not location_portrait and reaction_time<=0 and position.distance_to(target)<1: begin_expression("Tilt",1.4)
+
+func finish_moment() -> void:
+	# Finish at the current paw position without replacing an activity's final pose.
+	if Game.resting or napping or PuppyHealth.unwell(Game): return
+	celebration_time=.9
+	welcome_listen=1.35
+	queue_redraw()
 
 func celebrate_success() -> void:
 	if Game.resting or PuppyHealth.unwell(Game): return
@@ -900,7 +1005,7 @@ func _animate(delta: float) -> void:
 				react_to_care(action)
 				arriving_at_decor = false
 	clock += delta
-	if quiet_remaining<=0 and position.distance_to(target)<=1:
+	if quiet_remaining<=0 and position.distance_to(target)<=1 and not napping:
 		decision -= delta
 	if current_breed != Game.breed:
 		set_breed()
@@ -908,6 +1013,8 @@ func _animate(delta: float) -> void:
 	var was_napping = napping
 	if sleepy_reaction and reaction_time > 0:
 		napping = true
+	elif home_idle and not controlled and not Game.resting and reaction_time<=0:
+		advance_home_nap(delta)
 	elif baby and not controlled and not Game.resting and reaction_time <= 0:
 		if nap_remaining > 0:
 			nap_remaining = maxf(0, nap_remaining - delta)
@@ -922,12 +1029,14 @@ func _animate(delta: float) -> void:
 				napping = true
 	else:
 		napping = false
-	var asleep = not controlled and not settling_for_rest and (Game.resting or (baby and napping))
+	var asleep = not controlled and not settling_for_rest and (Game.resting or napping)
 	var settled = (not controlled and not settling_for_rest and reaction_time<=0
 		and settle_time<=0 and pending_decor_action.is_empty() and position.distance_to(target)<=1)
 	set_pose(asleep,settled)
 	if was_napping and not napping and not controlled and reaction_time<=0 and not Game.reduce_motion:
-		begin_expression("Yawn" if Game.breed=="Shiba Inu" and randf()<.5 else "Stretch",1.8)
+		if begin_expression("Yawn" if Game.breed=="Shiba Inu" and (home_idle or randf()<.5) else "Stretch",1.8):
+			show_expression()
+			return
 	if asleep:
 		reset_idle()
 		target = position
@@ -1023,7 +1132,7 @@ func _animate(delta: float) -> void:
 		if footfall_distance >= stride_length() * 0.5:
 			footfall_distance = fmod(footfall_distance, stride_length() * 0.5)
 			Sound.play_effect("step", -22)
-		settle_time = 0.22
+		settle_time = 0.30 if home_idle and not controlled and not Game.reduce_motion else 0.22
 		if absf(direction.x)>0.12 and not (controlled and returning_ball and Game.breed=="Shiba Inu"):
 			sprite.flip_h = direction.x < 0
 		set_walk_pose()
@@ -1039,7 +1148,16 @@ func _animate(delta: float) -> void:
 		sprite.rotation = 0
 		settle_time = maxf(0, settle_time - delta)
 		if (controlled or settle_time > 0) and not fetch_running:
-			set_walk_pose()
+			if home_idle and not controlled and not Game.reduce_motion and Game.breed=="Shiba Inu":
+				var left=sprite.flip_h
+				# Turn from profile to three-quarter view before settling.
+				draw_trick_frame("Spin",1 if settle_time>.15 else 0)
+				base_scale=pose_height()/visible_size.y
+				sprite.scale=Vector2.ONE*base_scale
+				fit_screen_width()
+				sprite.flip_h=left
+			else:
+				set_walk_pose()
 		if not controlled: idle_expression(delta)
 
 func active_barriers() -> Array[Rect2]:
@@ -1133,7 +1251,8 @@ func pick_up_ball(ball: Sprite2D, floor_point: Vector2, clock: float, destinatio
 	show_contact_frame(pickup_frame,travel_height())
 	if clock<.39:
 		var bite=contact_point(6,GRIPS[6])
-		Habitat.roll_to(ball,floor_point.lerp(bite,smoothstep(0,.32,clock)))
+		var t=clampf(clock/.32,0,1)
+		Habitat.roll_to(ball,floor_point.lerp(bite,t*(2.0-t)))
 	else:
 		ball.position=fetch_muzzle()
 	update_upper_lip()
@@ -1377,6 +1496,8 @@ func show_run_frame(angle: String, frame: int, height: float) -> void:
 func react_to_care(kind: String, item_picture: Texture2D = null) -> void:
 	if controlled and not location_portrait:
 		return
+	# The previous trick must not keep control of the pose or end the new action.
+	trick_command = ""
 	action_item_time=0
 	if is_instance_valid(action_item): action_item.visible=false
 	expression_time = 0

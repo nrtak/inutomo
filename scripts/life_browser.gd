@@ -38,10 +38,10 @@ func _process(_delta: float) -> void:
 		render()
 	if mode == "Playdate" and is_instance_valid(content):
 		var busy = host.habitat.playdate_busy() or not Game.can_explore()
-		for button in content.get_children():
-			if button is Button and button.has_meta("playdate"):
+		for button in content.find_children("*","Button",true,false):
+			if button.has_meta("playdate"):
 				button.disabled = busy or Game.cooldowns.get("Playdate", 0) > 0
-			elif button is Button and button.has_meta("shared_buddy"):
+			elif button.has_meta("shared_buddy"):
 				button.disabled = busy or Game.life.adventure.buddies.get(button.get_meta("shared_buddy"),{}).get("bonus_day","")>=IslandLife.today()
 	if mode == "Beach Activities" and is_instance_valid(content):
 		var reason = Game.activity_block_reason()
@@ -64,7 +64,6 @@ func _process(_delta: float) -> void:
 func choose(value: String) -> void:
 	if value == mode: return
 	if is_instance_valid(host.habitat):
-		host.habitat.sand_fetch = mode=="Beach Activities" and beach_mode=="Sand Fetch"
 		host.habitat.puppy.preview_accessory = ""
 	host.request_page("Life:"+value)
 
@@ -102,22 +101,26 @@ func render() -> void:
 		panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_END if sidebar else Control.SIZE_EXPAND_FILL
 	add_child(panel)
+	if portrait and mode in ["Training","Playdate","Beach Activities"]:
+		panel.size_flags_vertical=Control.SIZE_SHRINK_END
+		panel.add_theme_stylebox_override("panel",UI.style(BeachStyle.PAPER,32))
 	var layout = UI.column(10)
 	layout.custom_minimum_size.x = 400 if sidebar else 0
 	panel.add_child(layout)
 	if mode == "Beach Activities":
 		beach_panel = panel
 		beach_layout = layout
-		panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		var box = UI.style(BeachStyle.PAPER,24)
-		box.border_color = BeachStyle.INK
-		panel.add_theme_stylebox_override("panel",box)
+		if not portrait:
+			var box = UI.style(BeachStyle.PAPER,24)
+			box.border_color = BeachStyle.INK
+			panel.add_theme_stylebox_override("panel",box)
 	var top = HBoxContainer.new()
 	layout.add_child(top)
 	var title = UI.label({"Club Plans":"Club events & stories", "Dog": "Your Puppy" if Game.is_puppy() else "Your Dog", "Wardrobe": "Wardrobe", "Home": "Home Décor", "Finds": "Walk Keepsakes", "Photos": "Photo Album", "Daily": "To-do Today", "Dog Friends":"Dog Friends", "Stories":"Island Stories"}.get(mode, mode), 28, UI.TEAL)
 	if mode == "Beach Activities":
 		title.text = {"Shells":"Find shells","Cleanup":"Beach cleanup","Sand Fetch":"Sand fetch"}.get(beach_mode,"Beach activities")
 		title.add_theme_color_override("font_color",BeachStyle.INK)
+		if portrait and beach_mode.is_empty(): top.hide()
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	if mode in ["Deliveries","Health Record","Lantern","Training","Wardrobe","Daily","Playdate","Events"] or (portrait and mode=="Dog"): top.hide()
@@ -154,7 +157,7 @@ func render() -> void:
 		var list = content
 		var share=.36 if compact else .66
 		match mode:
-			"Training": share=.40
+			"Training","Playdate": share=.265
 			"Dog": share=.235
 			"Stories": share=.78
 			"Health Record","Deliveries","Lantern": share=.42
@@ -190,14 +193,16 @@ func arrange_beach() -> void:
 	if mode != "Beach Activities" or not is_instance_valid(beach_panel) or not is_instance_valid(beach_layout):
 		return
 	var portrait=host.size.y>host.size.x
-	beach_panel.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
+	beach_panel.size_flags_vertical=Control.SIZE_SHRINK_END if portrait else Control.SIZE_SHRINK_BEGIN
 	var width = 0 if portrait else BeachStyle.column_width(host.size,UI.safe_insets())
 	beach_panel.custom_minimum_size.x = width
 	beach_layout.custom_minimum_size.x = maxf(0,width-40)
 	if is_instance_valid(beach_scroller) and is_instance_valid(content):
 		var safe = UI.safe_insets()
-		var chrome = beach_panel.get_theme_stylebox("panel").get_minimum_size().y+beach_layout.get_child(0).get_combined_minimum_size().y+beach_layout.get_theme_constant("separation")
-		var available = host.size.y*.44-safe.top-84 if portrait else host.size.y-safe.top-safe.bottom-84
+		var chrome = beach_panel.get_theme_stylebox("panel").get_minimum_size().y
+		var title=beach_layout.get_child(0)
+		if title.visible: chrome+=title.get_combined_minimum_size().y+beach_layout.get_theme_constant("separation")
+		var available = host.size.y*.28 if portrait else host.size.y-safe.top-safe.bottom-84
 		beach_scroller.custom_minimum_size.y = minf(content.get_combined_minimum_size().y,maxf(96,available-chrome))
 
 func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color("c8eddd")) -> Button:
@@ -219,9 +224,17 @@ func tile(text: String, icon: Texture2D, action: Callable, color: Color = Color(
 			grid.columns=2
 			content.add_child(grid)
 		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.get_meta("picture").offset_right=63
-		button.get_meta("caption").offset_left=70
+		button.get_child(2).hide()
+		UI.dock_icon(button,"",86 if host.size.x<540 else 116)
+		var caption=button.get_meta("caption")
+		caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var key=text.trim_suffix(" · Done today")
+		var short={"Beach cleanup":"Cleanup","Roll the ball":"Roll","Pearl shell":"Shell","Find shells":"Shells"}.get(key,key)
+		caption.text=("✓ " if key!=text else "")+short
+		caption.add_theme_font_size_override("font_size",16 if host.size.x<540 else 21)
+		button.accessibility_name=text
 		grid.add_child(button)
+		grid.columns=grid.get_child_count() if host.size.x>=540 else mini(2,grid.get_child_count())
 	else:
 		content.add_child(button)
 	return button
@@ -317,17 +330,25 @@ func wear(kind: String) -> void:
 	respond("Wearing " + Goods.ITEMS[kind].name.to_lower() + "." if Game.save_error.is_empty() else Game.save_error)
 
 func training() -> void:
-	content.add_child(UI.label("Ben's little lessons", 27, UI.TEAL))
+	var tall=host.size.y>host.size.x
+	if not tall: content.add_child(UI.label("Ben's little lessons", 27, UI.TEAL))
 	if lesson_command == "":
 		content.add_child(UI.hint_label("Choose a command. Five short practices teach it.", 23))
 		var lessons = GridContainer.new()
-		lessons.columns = 2
+		lessons.columns = 4 if tall and host.size.x>=540 else 2
 		lessons.add_theme_constant_override("h_separation",8)
 		lessons.add_theme_constant_override("v_separation",8)
 		lessons.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		content.add_child(lessons)
 		for command in IslandLife.COMMANDS:
 			var level = int(Game.life.training[command])
+			if tall:
+				var choice=UI.button(command,select_lesson.bind(command))
+				choice.custom_minimum_size=Vector2(0,78)
+				choice.add_theme_font_size_override("font_size",21)
+				choice.text=command+"\n"+("Learned" if level==5 else "%d / 5" % level)
+				lessons.add_child(choice)
+				continue
 			var lesson = UI.icon_button(command + (" · Learned" if level==5 else " · %d of 5" % level),preload("res://assets/manga/ui/training_treat.svg"),select_lesson.bind(command),Color("c8eddd"))
 			lesson.custom_minimum_size = Vector2(0,88)
 			lesson.get_meta("caption").add_theme_font_size_override("font_size",22)
@@ -343,15 +364,26 @@ func training() -> void:
 		"Bow":"Watch the front paws stretch forward into a playful bow.",
 		"Roll Over":"A gentle roll on the soft ground, then back to their paws."
 	}
-	content.add_child(UI.label(command, 28, UI.TEAL))
-	content.add_child(UI.hint_label(tips[command], 23))
 	var level = int(Game.life.training[command])
-	content.add_child(UI.label("Learned! You can practice for fun." if level == 5 else str(level) + " of 5 practices", 23))
+	var progress="Learned! You can practice for fun." if level==5 else str(level)+" of 5 practices"
+	content.add_child(UI.label(command+" · "+progress if tall else command, 25, UI.TEAL))
+	if feedback.is_empty() or not tall: content.add_child(UI.hint_label(tips[command], 23))
+	if not tall: content.add_child(UI.label(progress,23))
 	if not feedback.is_empty():
 		content.add_child(UI.label(feedback, 23, UI.TEAL))
 	var button = tile("Practice " + command.to_lower(), preload("res://assets/manga/ui/training_treat.svg"), practice_lesson)
 	training_buttons[command] = button
-	tile("Choose another lesson", preload("res://assets/manga/ui/menu_journal.svg"), select_lesson.bind(""), Color("ffe0a0"))
+	var change=tile("Choose another lesson", preload("res://assets/manga/ui/menu_journal.svg"), select_lesson.bind(""), Color("ffe0a0"))
+	if tall:
+		change.get_meta("caption").text="Lessons"
+		pair_actions(button,change)
+
+func pair_actions(first: Button, second: Button) -> void:
+	var row=HBoxContainer.new()
+	row.add_theme_constant_override("separation",8)
+	content.add_child(row)
+	first.reparent(row,false)
+	second.reparent(row,false)
 
 func select_lesson(command: String) -> void:
 	lesson_command = command
@@ -364,14 +396,17 @@ func practice_lesson() -> void:
 
 func playdate() -> void:
 	host.habitat.show_playmate()
+	var tall=host.size.y>host.size.x
+	if tall: host.habitat.playmate_name.hide()
 
 	var visit: Dictionary = Game.life.playdate
 	var done = visit.claimed >= IslandLife.today()
 	var step = int(visit.step) if visit.day == IslandLife.today() else 0
 	var buddy_name = IslandAdventure.companion(Game)
 	var buddy_visits = IslandAdventure.buddy_visits(Game,buddy_name)
-	content.add_child(UI.label(buddy_name+" · "+IslandAdventure.BUDDIES[buddy_name].nature,26,UI.TEAL))
-	content.add_child(UI.label(IslandAdventure.buddy_level(buddy_visits)+" · %d playdates" % buddy_visits,22))
+	var friendship=IslandAdventure.buddy_level(buddy_visits)+" · %d playdates" % buddy_visits
+	content.add_child(UI.label(buddy_name+" · "+(friendship if tall else IslandAdventure.BUDDIES[buddy_name].nature),24,UI.TEAL))
+	if not tall: content.add_child(UI.label(friendship,22))
 	if not feedback.is_empty():
 		content.add_child(UI.label(feedback, 23))
 	if done: host.event_origin=visit.get("origin","Home")
@@ -401,10 +436,16 @@ func playdate() -> void:
 	var help = UI.button("How to play",func(): host.show_resident(Art.NORA,"Nora","Puppy Club organizer","Say hello, try your friend's favorite game, then rest together. A full playdate earns 5 coins once a day. Come back to the same friend to unlock shared games."),Color("fff6e5"))
 	help.custom_minimum_size.y = 56
 	content.add_child(help)
+	if tall:
+		select.text="Change friend"
+		pair_actions(select,help)
+	var first_shared: Button
 	for kind in ["Mirror tricks","Treasure pals"]:
 		if buddy_visits >= (2 if kind=="Mirror tricks" else 4):
 			var shared = tile(kind,preload("res://assets/manga/ui/heart.svg"),shared_game.bind(buddy_name,kind))
 			shared.set_meta("shared_buddy",buddy_name)
+			if tall and first_shared: pair_actions(first_shared,shared)
+			first_shared=shared
 			shared.disabled = host.habitat.playdate_busy() or not Game.can_explore() or Game.life.adventure.buddies.get(buddy_name,{}).get("bonus_day","")>=IslandLife.today()
 
 func health_record() -> void:
@@ -831,23 +872,24 @@ func beach_activities() -> void:
 	content.add_child(beach_status)
 	host.set_event_finished(beach_mode in Game.life.beach.done)
 	if beach_mode == "":
-		content.add_child(UI.hint_label("Kai's gentle beach games. Each earns 4 coins once a day.", 23))
+		content.add_child(UI.hint_label("Earn 4 coins per game each day.", 23))
 		for kind in IslandActivities.BEACH_GAMES:
 			var done = kind in Game.life.beach.done
 			var activity_name: String = {"Shells":"Find shells","Cleanup":"Beach cleanup","Sand Fetch":"Sand fetch"}[kind]
-			tile(activity_name + (" · Done today" if done else ""), load("res://assets/manga/ui/" + {"Shells":"shell", "Cleanup":"menu_bag", "Sand Fetch":"play"}[kind] + ".svg"), choose_beach.bind(kind))
+			tile(activity_name + (" · Done today" if done else ""), BeachStyle.activity_picture({"Shells":0,"Cleanup":1,"Sand Fetch":2}[kind]), choose_beach.bind(kind))
 	else:
 		if not feedback.is_empty():
 			content.add_child(UI.hint_label(feedback, 23, UI.TEAL))
 		if beach_mode in Game.life.beach.done:
 			content.add_child(UI.label("Completed today. Thank you!", 23))
 		elif beach_mode == "Shells":
-			var shell = TextureRect.new()
-			shell.texture = preload("res://assets/manga/ui/beach_shell.svg")
-			shell.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			shell.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			shell.custom_minimum_size.y = 90
-			content.add_child(shell)
+			if host.size.y<=host.size.x:
+				var shell = TextureRect.new()
+				shell.texture = preload("res://assets/manga/ui/beach_shell.svg")
+				shell.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				shell.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				shell.custom_minimum_size.y = 90
+				content.add_child(shell)
 			content.add_child(UI.hint_label("Which find has curved ridges?", 23))
 			beach_button("Pearl shell", "shell", 0)
 			beach_button("Sea glass", "sea_glass", 1)
@@ -886,7 +928,7 @@ func beach_button(caption: String, icon: String, choice: int) -> void:
 		find.disabled=Game.cooldowns.get("Beach",0)>0 or not Game.can_explore()
 		find.self_modulate.a=.48 if find.disabled else 1.0
 		beach_props.add_child(find)
-		var point=[Vector2(.13,.77),Vector2(.74,.77),Vector2(.89,.73)][choice]
+		var point=[Vector2(.13,.63),Vector2(.77,.63),Vector2(.90,.56)][choice]
 		find.anchor_left=point.x
 		find.anchor_right=point.x
 		find.anchor_top=point.y

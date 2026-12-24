@@ -122,11 +122,11 @@ func _ready() -> void:
 	controls.add_child(status)
 	bar = ProgressBar.new()
 	bar.custom_minimum_size.y = 32
-	bar.show_percentage = true
+	bar.show_percentage = false
 	bar.add_theme_stylebox_override("fill", UI.style(UI.PINK, 12))
 	controls.add_child(bar)
 	sweet_zone = ColorRect.new()
-	sweet_zone.color = Color(0.3, 0.8, 0.4, 0.35)
+	sweet_zone.color = Color(0.12, 0.74, 0.36, 0.55)
 	sweet_zone.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sweet_zone.anchor_left = (profile.center-profile.radius)/100.0
 	sweet_zone.anchor_right = (profile.center+profile.radius)/100.0
@@ -205,7 +205,7 @@ func _process(delta: float) -> void:
 			leg="handoff"
 			habitat.ball.position=dog.fetch_muzzle()
 			status.text=Game.puppy_name+" is holding the ball for you."
-			if is_instance_valid(trainer): status.text="Ben holds out a hand. Tap to drop the ball by his shoes."
+			if is_instance_valid(trainer): status.text="Drop the ball by Ben’s shoes."
 			throw_button.disabled=false
 			UI.button_caption(throw_button,"Drop the ball" if is_instance_valid(trainer) else "Take the ball")
 			throw_button.tooltip_text=throw_button.text
@@ -220,7 +220,8 @@ func _process(delta: float) -> void:
 			elif leg_clock<0.18:
 				habitat.ball.position = muzzle
 			else:
-				habitat.roll_ball_to(muzzle.lerp(drop_spot,smoothstep(0.18,0.38,leg_clock)))
+				var t=clampf((leg_clock-.18)/.28,0,1)
+				habitat.roll_ball_to(muzzle.lerp(drop_spot,t*(2.0-t)))
 			if leg_clock>=0.48: finish_throw()
 
 func running_path(start: Vector2, finish: Vector2, returning: bool = false) -> Array[Vector2]:
@@ -337,7 +338,8 @@ func _throw() -> void:
 	if good:
 		score += 1
 	rounds += 1
-	progress.text = "Bringing back throw %d of 3" % rounds
+	progress.text = "Throw %d of 3" % rounds
+	bar.hide()
 	status.text = Game.personalize("Great throw! Go, Mochi!" if good else "A little wobbly, but Mochi is on it!")
 	if rolling: status.text=Game.personalize("Mochi chases your roll!")
 	launch = habitat.ball.position if habitat.ball.visible else habitat.world.to_local(habitat.get_global_transform()*(habitat.size*Vector2(.16,.80)))
@@ -378,7 +380,8 @@ func finish_throw() -> void:
 		finish_fetch()
 	else:
 		progress.text = "Throw %d of 3" % (rounds + 1)
-		status.text = "Ben: Tap Throw when the marker reaches green." if rounds==1 and Game.fetches==0 and is_instance_valid(trainer) else throw_hint()
+		bar.show()
+		status.set_hint(throw_hint())
 		UI.button_caption(throw_button,"Throw the ball")
 	throw_button.tooltip_text=throw_button.text
 
@@ -389,6 +392,7 @@ func finish_fetch() -> void:
 	bar.visible = false
 	var before = {"coins":Game.coins,"happiness":Game.needs.Happiness,"points":Game.points}
 	var rewarded = Game.complete_outing("Fetch", score)
+	if rewarded: habitat.puppy.finish_moment()
 	progress.text = "Fetch complete! %d of 3 great throws" % score
 	status.text = Game.outing_result(before) if rewarded else "Progress saved. No additional reward was issued."
 	if rewarded and not companion_name.is_empty():
@@ -406,4 +410,5 @@ func finish_fetch() -> void:
 	throw_button.pressed.connect(func(): finished.emit())
 
 func throw_hint() -> String:
-	return (companion_name+" plays alongside you. " if not companion_name.is_empty() else "")+profile.title+". Tap in the green zone near %d%% power." % int(profile.center)
+	var partner=companion_name+" is ready! " if rounds==0 and not companion_name.is_empty() else ""
+	return partner+"Tap Throw in the green zone."

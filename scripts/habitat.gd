@@ -2,14 +2,11 @@ class_name Habitat
 extends Control
 
 signal welcome_ball_rolled
-signal conversation_framing_changed
 
 var location = "Home"
 var scene_page = ""
 var paired_fetch = false
-var sand_fetch = false
 var location_presentation = false
-var framing_conversation := false
 var indoor_page = false
 var puppy: PuppyActor
 var world: Node2D
@@ -91,6 +88,7 @@ func _ready() -> void:
 	puppy = PuppyActor.new()
 	puppy.presentation_style = "Beach" if location == "Beach" and location_presentation else ""
 	puppy.home_interactions = location == "Home"
+	puppy.home_idle = scene_page=="Home" and puppy.home_interactions
 	world.add_child(puppy)
 	Game.nap_actor = weakref(puppy)
 	puppy.walk_area = WalkArea.AREAS.get(location, WalkArea.AREAS.Home)
@@ -221,7 +219,9 @@ func add_home_decor() -> void:
 	if Game.life.bowl:
 		var bowl = Sprite2D.new()
 		bowl.texture = Goods.picture("PuppyMeal")
-		bowl.material = UI.art_cutout()
+		var dish = ShaderMaterial.new()
+		dish.shader = preload("res://scripts/meal_bowl.gdshader")
+		bowl.material = dish
 		bowl.scale = Vector2.ONE * (110.0 / bowl.texture.get_width())
 		bowl.position = IslandLife.home_point(Game, "Feed")
 		bowl.offset.y = -48
@@ -241,20 +241,6 @@ func add_home_decor() -> void:
 			keepsake.material=UI.art_cutout()
 		world.add_child(keepsake)
 
-func set_conversation_framing(active: bool) -> void:
-	if framing_conversation==active: return
-	framing_conversation=active
-	_resize_world()
-	conversation_framing_changed.emit()
-
-func conversation_drop() -> float:
-	if not framing_conversation or size.y<=size.x: return 0.0
-	# Use part of the space freed by the action dock. Leave room for the puppy
-	# at the front of the floor and for the chart below the exam table.
-	if location=="Puppy Club": return size.y*.065
-	if location=="Vet Clinic": return size.y*.058
-	return BeachStyle.dock_height(size)*.32
-
 func uses_room_art() -> bool:
 	return scenery_override.is_empty() and not cinematic and (location=="Home" or location in Art.ROOM_PORTRAITS)
 
@@ -271,7 +257,6 @@ func _resize_world() -> void:
 			background.position = Vector2.ZERO
 			background.size = size
 			var station = BeachStyle.clinic_station_rect(size,UI.safe_insets(24))
-			station.position.y+=conversation_drop()
 			clinic_station.position = station.position
 			clinic_station.size = station.size
 			puppy.place_at_clinic(station,Game.resting and not clinic_service,Art.CLINIC_PAWS if clinic_service else Art.CLINIC_FLOOR)
@@ -298,14 +283,13 @@ func _resize_world() -> void:
 					var safe=UI.safe_insets(24)
 					var stage=BeachStyle.stage_width(size,safe)
 					var club=location=="Puppy Club"
-					puppy.position=Vector2(safe.left+stage*(.5 if club else (.78 if location=="Keeper’s Cottage" else .758)),BeachStyle.resident_floor(location,size)+size.y*(.216 if club else .022))
-					puppy.position.y+=conversation_drop()
+					puppy.position=Vector2(safe.left+stage*(.5 if club else (.78 if location=="Keeper’s Cottage" else .758)),BeachStyle.resident_floor(location,size)+size.y*(BeachStyle.CLUB_FRONT_ROW if club else .022))
 					if club and Game.resting: puppy.position.y-=size.y*.074
 					puppy.screen_width_limit=stage*(.42 if club else .445)
 					puppy.portrait_height=BeachStyle.dog_height_beside_adult(BeachStyle.standing_height(size,safe),Game.growth_fraction())
 					if club:
 						# Leave the front of the rug for the Shiba, below both visitors' paths.
-						puppy.portrait_height=minf(puppy.portrait_height,size.y*.182)
+						puppy.portrait_height=minf(puppy.portrait_height,size.y*(BeachStyle.CLUB_FRONT_ROW-.018))
 					elif location=="Keeper’s Cottage":
 						puppy.portrait_height*=1.065
 					puppy.portrait_width=puppy.portrait_height*puppy.widest_travel_ratio
@@ -313,11 +297,8 @@ func _resize_world() -> void:
 					puppy.screen_width_limit=INF
 					puppy.portrait_width=minf(428,size.x*.63)*PuppyActor.SCENE_ZOOM
 					puppy.portrait_height=418.0*PuppyActor.SCENE_ZOOM
-					puppy.position=size*Vector2(.45,.79)
-					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.74),size*Vector2(.71,.74),size*Vector2(.71,.81),size*Vector2(.28,.81)])
-					if sand_fetch:
-						puppy.portrait_width = size.x*.60
-						puppy.portrait_height = minf(size.y*.30,size.x*.50)
+					puppy.position=size*Vector2(.45,.65)
+					puppy.walk_area=PackedVector2Array([size*Vector2(.28,.60),size*Vector2(.71,.60),size*Vector2(.71,.68),size*Vector2(.28,.68)])
 				puppy.target=puppy.position
 			return
 		background.position=Vector2.ZERO
@@ -361,11 +342,14 @@ func _resize_world() -> void:
 			world.scale=Vector2.ONE*factor
 			var outing=scene_page in ["Walk","Fetch","Scent Trail"]
 			var lesson=scene_page in ["Life:Training","Life:Playdate"]
-			world.position=Vector2(size.x*0.5-640*factor,size.y*(.70 if outing else (.87 if lesson else .78))-620*factor)
+			world.position=Vector2(size.x*0.5-640*factor,size.y*(.70 if outing else (.65 if lesson else .78))-620*factor)
+			if scene_page.begins_with("Moment:") or scene_page=="Life:Welcome Day":
+				# Reserve the same space for every step, including the widest reward dock.
+				var bottom=size.y-UI.safe_insets(20).bottom-(104 if size.x<540 else 154)
+				world.position.y=minf(world.position.y,bottom-752*factor)
 			if outing or lesson:
-				puppy.activity_height=(245.0*PuppyActor.SCENE_ZOOM if scene_page=="Life:Playdate" else 300.0*PuppyActor.PLAY_ZOOM)
 				if outing:
-					puppy.activity_height*=1280.0/960.0
+					puppy.activity_height=300.0*PuppyActor.PLAY_ZOOM*1280.0/960.0
 					puppy.screen_width_limit=616.0
 					if scene_page=="Fetch":
 						puppy.activity_height = lerpf(625,695,Game.growth_fraction())
@@ -378,6 +362,8 @@ func _resize_world() -> void:
 						puppy.position = WalkArea.nearest(puppy.walk_area,puppy.position)
 						puppy.target = WalkArea.nearest(puppy.walk_area,puppy.target)
 				if lesson:
+					var paired_lesson=scene_page=="Life:Playdate"
+					puppy.activity_height=lerpf(320,364,Game.growth_fraction()) if paired_lesson else lerpf(420,465,Game.growth_fraction())
 					puppy.controlled=false
 					if not Game.resting and not puppy.has_meta("lesson_start"):
 						puppy.wake_briefly()
@@ -385,9 +371,12 @@ func _resize_world() -> void:
 						puppy.decision=3600
 					if not puppy.has_meta("lesson_start"):
 						puppy.set_meta("lesson_start",true)
-						puppy.position=Vector2(450 if scene_page=="Life:Playdate" else 640,600)
+						puppy.position=Vector2(405 if paired_lesson else 640,600)
 						puppy.target=puppy.position
-					if scene_page=="Life:Playdate": playmate_height=235.0
+					if paired_lesson:
+						# Allow Pippin's chase to return to the same spot as the greeting.
+						puppy.walk_area=PackedVector2Array([Vector2(405,540),Vector2(820,540),Vector2(820,600),Vector2(405,600)])
+						playmate_height=320.0
 			background.position=-world.position/factor
 			background.size=size/factor
 		if location=="Home" and not cinematic and is_instance_valid(puppy) and factor>0:
@@ -449,7 +438,7 @@ func _resize_world() -> void:
 			elif puppy.move_speed>0:
 				puppy.set_walk_pose()
 			else:
-				puppy.set_pose(Game.resting or (Game.is_puppy() and puppy.napping))
+				puppy.set_pose(Game.resting or puppy.napping)
 		if not (size.y>size.x and (cinematic or location!="Home")):
 			background.position.y = maxf(0,-world.position.y/factor) if location in ["Lighthouse","Keeper’s Cottage"] else 0.0
 		if portrait_room:
@@ -479,11 +468,30 @@ func fit_location_dog_width() -> void:
 	puppy.include_actor_scale_in_width_limit=true
 	puppy.fit_screen_width()
 
+var wake_frame := -1
+
+func cancel_picnic_drag() -> void:
+	if not ball_dragging: return
+	ball_dragging=false
+	ball.position=ball_origin
+	ball.rotation=0
+
 func _gui_input(event: InputEvent) -> void:
+	# A wake tap on the floor or dog shouldn't also send it walking or spend a pat.
+	if wake_frame==Engine.get_process_frames() and event is InputEventMouseButton and event.pressed:
+		# Tapping a placed item is as deliberate as using its action button.
+		if event.button_index==MOUSE_BUTTON_LEFT:
+			var wake_point=(event.position-world.position)/world.scale
+			for action in decor_targets:
+				if decor_contains(action,wake_point):
+					interact_decor(action)
+					break
+		accept_event()
+		return
 	if moment_input.is_valid() and moment_input.call(event):
 		accept_event()
 		return
-	if welcome_roll_ready and Game.can_explore() and Game.paused_at <= 0:
+	if welcome_roll_ready and Game.can_explore() and Game.paused_at <= 0 and not has_meta("dialog_paused"):
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			var point = (event.position - world.position) / world.scale
 			if event.pressed and ball.get_rect().grow(16.0 / maxf(0.01,ball.scale.x)).has_point(ball.to_local(world.to_global(point))):
@@ -491,16 +499,23 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 				return
 			if not event.pressed and ball_dragging:
+				if event.canceled:
+					cancel_picnic_drag()
+					accept_event()
+					return
 				ball_dragging = false
 				if point.distance_to(buddy_origin()) <= 85 and point.distance_to(ball_origin) >= 45:
-					welcome_roll_ready = false
 					welcome_ball_rolled.emit()
 				else:
 					ball.position = ball_origin
 				accept_event()
 				return
 		elif event is InputEventMouseMotion and ball_dragging:
-			roll_ball_to(WalkArea.nearest(puppy.walk_area, (event.position - world.position) / world.scale))
+			# The blanket extends past the club's normal walking area to Momo's paws.
+			var point=(event.position-world.position)/world.scale
+			var right=maxf(puppy.bounds.end.x,buddy_origin().x)
+			var bottom=maxf(puppy.bounds.end.y,ball_origin.y)
+			roll_ball_to(point.clamp(puppy.bounds.position,Vector2(right,bottom)))
 			accept_event()
 			return
 	if event is InputEventMouseButton and event.pressed and (not puppy.controlled or puppy.location_portrait):
@@ -590,7 +605,7 @@ func buddy_origin() -> Vector2:
 	if scene_page=="Home" and size.y>size.x:
 		var baseline=minf(size.y*.78,size.y-UI.safe_insets(20).bottom-280)
 		return (Vector2(size.x*.77,baseline)-world.position)/world.scale
-	if size.y>size.x and scene_page=="Life:Welcome Day": return Vector2(905,580)
+	if size.y>size.x and scene_page=="Life:Welcome Day": return Vector2(930,580)
 	if size.y>size.x and scene_page=="Life:Playdate": return Vector2(865,580)
 	return Vector2(775, 505) if location == "Home" else Vector2(770, 580)
 
@@ -765,9 +780,9 @@ func roll_sand_ball() -> void:
 	ball.rotation = 0
 	size_fetch_ball()
 	playdate_tween = create_tween()
-	playdate_tween.tween_method(roll_ball_to,origin,destination,1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	playdate_tween.tween_method(roll_ball_to,origin,destination,1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	playdate_tween.tween_callback(func(): puppy.target = origin)
-	playdate_tween.tween_method(roll_ball_to,destination,origin,1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	playdate_tween.tween_method(roll_ball_to,destination,origin,1.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	playdate_tween.tween_callback(func():
 		ball.visible=false
 		puppy.location_portrait=location_presentation
@@ -777,7 +792,26 @@ func roll_sand_ball() -> void:
 		puppy.target=origin
 	)
 
+var last_bite := 0.0
+
+func update_bowl() -> void:
+	if not decor_sprites.has("Feed"): return
+	var eaten=last_bite
+	if puppy.pending_decor_action=="Feed":
+		eaten=0.0
+	elif puppy.reaction_kind=="Feed" and puppy.reaction_duration>0:
+		var elapsed=puppy.reaction_duration-puppy.reaction_time-puppy.FIRST_BITE
+		# The three dips of the muzzle are .56 seconds apart.
+		var beat=clampf(elapsed/.56,0,3)
+		eaten=(floorf(beat)+smoothstep(.25,.8,fposmod(beat,1.0)))/3.0
+		if Game.reduce_motion: eaten=1.0 if beat>=3 else 0.0
+	if not is_equal_approx(last_bite,eaten):
+		last_bite=eaten
+		decor_sprites.Feed.material.set_shader_parameter("eaten",eaten)
+
 func _process(delta: float) -> void:
+	if Game.paused_at>0: cancel_picnic_drag()
+	if scene_page=="Home": update_bowl()
 	update_buddy_turn(delta)
 	if scene_page=="Home" and not cinematic:
 		var key=home_visitor()
@@ -793,9 +827,7 @@ func _process(delta: float) -> void:
 				playmate_height=170.0
 			_resize_world()
 	if welcome_roll_ready and not Game.can_explore():
-		welcome_roll_ready = false
-		ball_dragging = false
-		ball.visible = false
+		end_welcome_roll()
 	if shared_clock >= 0 and Game.paused_at<=0:
 		shared_clock += delta
 		if shared_kind.begins_with("Welcome"):
@@ -955,7 +987,8 @@ func update_welcome_picnic() -> void:
 		playmate.texture = Art.walk_sheet(breed)
 		playmate.region_rect = Art.WALK_REGIONS[breed][frame]
 		playmate.scale = Vector2.ONE * (playmate_height / Art.WALK_HEIGHTS[breed])
-		playmate.position = buddy_origin()+Vector2(45*(1.0-shared_clock/1.4),0)
+		var approach=10 if size.y>size.x else 45
+		playmate.position = buddy_origin()+Vector2(approach*(1.0-shared_clock/1.4),0)
 		playmate.flip_h = true
 		var anchor: float = Art.WALK_ANCHORS[breed][frame]
 		playmate.offset.x = anchor - playmate.region_rect.size.x * 0.5
@@ -969,6 +1002,11 @@ func update_welcome_picnic() -> void:
 	playmate.offset.y = -playmate.region_rect.size.y * 0.5
 	if shared_kind == "Welcome2":
 		roll_ball_to((buddy_origin()-Vector2(45,2)).lerp(Vector2(595,578),1.0 if Game.reduce_motion else smoothstep(0,2.4,shared_clock)))
+
+func end_welcome_roll() -> void:
+	welcome_roll_ready = false
+	cancel_picnic_drag()
+	ball.hide()
 
 func prepare_welcome_roll() -> void:
 	shared_clock = -1
